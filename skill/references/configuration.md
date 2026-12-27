@@ -431,7 +431,8 @@ encoding of the request caching it, beside the uncompressed payload, so a hit in
 | `RATE_LIMIT_SKIP_ON_ERROR`        | boolean   | `true`   | Skip rate limiting instead of failing requests with `503 MEMORY_UNAVAILABLE` when the store errors, e.g. while Redis is down.           |
 | `RATE_LIMIT_SECURE_SKIP_ON_ERROR` | boolean   | `false`  | The same for the secure routes (`rateLimit.secure`).                                                                                    |
 
-The limit counts a request before its authentication, so the refused ones (`401`, `403`) count too.
+The limit counts a request before its authentication, so the refused ones (`401`, `403`) count too, unless the
+`rateLimit` of the route has a function, which may read the user.
 
 A route marked `rateLimit: { secure: true }` fails closed while the store is unavailable, the others skip the limit.
 The login, password change, email verification and reset emails, and 2FA code routes are secure; mark the routes

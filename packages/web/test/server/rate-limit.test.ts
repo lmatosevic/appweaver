@@ -134,6 +134,36 @@ describe('rate-limit', () => {
       expect((await get('/unlimited')).statusCode).toBe(401);
     });
 
+    test('counts by a function of the route once its user is known', async () => {
+      server = createTestServer();
+      registerRateLimit(server);
+      server.after(() => {
+        server.get(
+          '/per-user',
+          {
+            config: {
+              rateLimit: {
+                max: 1,
+                keyGenerator: (request) => (request as any).userId
+              }
+            },
+            onRequest: async (request) => {
+              (request as any).userId = request.headers['x-user'];
+            }
+          },
+          async () => 'ok'
+        );
+      });
+      await server.ready();
+      const as = async (user: string) =>
+        (await server.inject({ url: '/per-user', headers: { 'x-user': user } }))
+          .statusCode;
+
+      expect([await as('a'), await as('b'), await as('a')]).toEqual([
+        200, 200, 429
+      ]);
+    });
+
     test('counts in the process with the local store', async () => {
       overrides.RATE_LIMIT_STORE = 'local';
       await start();

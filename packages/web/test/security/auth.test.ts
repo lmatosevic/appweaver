@@ -396,6 +396,21 @@ describe('auth', () => {
       expect(response.json().user).toBeNull();
     });
 
+    test('leaves a request past the limit of the password sign-ins anonymous', async () => {
+      await start(async () => {
+        throw new common.RequestError(
+          common.ErrorCode.RateLimited,
+          'Rate limit exceeded',
+          { retryAfter: 60 }
+        );
+      });
+
+      const response = await getMe({ authorization: 'Bearer valid' });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().user).toBeNull();
+    });
+
     test('fails on an error other than an authentication one', async () => {
       await start(async () => {
         throw new Error('Database down');
