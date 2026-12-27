@@ -2566,7 +2566,7 @@
           "properties": {
             "adminInitialEmail": {
               "type": "string",
-              "default": "admin@appweaver.co"
+              "default": "admin@example.com"
             },
             "adminInitialPassword": {
               "type": "string"

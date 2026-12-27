@@ -303,7 +303,7 @@ export async function createAdminUser(): Promise<void> {
     data: {
       firstName: 'Admin',
       lastName: 'Admin',
-      email: 'admin@appweaver.co',
+      email: 'admin@example.com',
       roles: {
         connectOrCreate: [
           {

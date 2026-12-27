@@ -54,13 +54,13 @@ npm run seed              # roles, the admin, and demo content
 npm run dev               # http://localhost:5001, Swagger UI at http://localhost:5001/swagger
 ```
 
-The seeder prints the generated admin password (`admin@appweaver.co`), unless `SYSTEM_ADMIN_INITIAL_PASSWORD` is set.
+The seeder prints the generated admin password (`admin@example.com`), unless `SYSTEM_ADMIN_INITIAL_PASSWORD` is set.
 
 ## Try it out
 
 ```bash
 TOKEN=$(curl -s localhost:5001/auth/login -H 'content-type: application/json' \
-  -d '{"username":"admin@appweaver.co","password":"<admin-password>"}' | jq -r .accessToken)
+  -d '{"username":"admin@example.com","password":"<admin-password>"}' | jq -r .accessToken)
 
 # Anyone can search the published posts, each with its category
 curl -s localhost:5001/api/posts/query -H 'content-type: application/json' \

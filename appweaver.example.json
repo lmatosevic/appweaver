@@ -860,7 +860,7 @@
       "path": "./locales"
     },
     "system": {
-      "adminInitialEmail": "admin@appweaver.co",
+      "adminInitialEmail": "admin@example.com",
       "adminInitialPassword": "Password1!"
     }
   },

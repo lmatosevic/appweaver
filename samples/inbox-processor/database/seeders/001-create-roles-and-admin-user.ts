@@ -29,7 +29,9 @@ export async function createRolesAndAdminUser(): Promise<void> {
 
   if (!password) {
     password = randomString(16, { extra: false });
-    console.log(`Generated admin password: ${password}`);
+    console.log(
+      `Generated admin account: ${systemConfig.ADMIN_INITIAL_EMAIL} / ${password}`
+    );
   }
 
   const passwordHash = await hashPassword(password);

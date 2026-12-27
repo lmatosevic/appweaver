@@ -1391,10 +1391,10 @@ With `@appweaver/opentelemetry`:
 
 ### System (SYSTEM\_\*)
 
-| Property                        | Type    | Default                | Description                                       |
-| ------------------------------- | ------- | ---------------------- | ------------------------------------------------- |
-| `SYSTEM_ADMIN_INITIAL_EMAIL`    | string  | `'admin@appweaver.co'` | Initial admin account email created on first run. |
-| `SYSTEM_ADMIN_INITIAL_PASSWORD` | string? | -                      | Initial admin account password.                   |
+| Property                        | Type    | Default               | Description                                       |
+| ------------------------------- | ------- | --------------------- | ------------------------------------------------- |
+| `SYSTEM_ADMIN_INITIAL_EMAIL`    | string  | `'admin@example.com'` | Initial admin account email created on first run. |
+| `SYSTEM_ADMIN_INITIAL_PASSWORD` | string? | -                     | Initial admin account password.                   |
 
 ---
 
