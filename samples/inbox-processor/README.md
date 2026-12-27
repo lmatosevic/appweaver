@@ -60,7 +60,7 @@ cat outbox.txt
 The same through the API, which also triggers the jobs:
 
 ```bash
-# Anyone submits lines and follows them
+# Anyone submits lines and follows them. The entries of the emails and of the inbox file are for a signed-in user only
 curl -s localhost:5007/api/inbox -H 'content-type: application/json' \
   -d '{"lines":["Meeting tomorrow about the crash","How do I get a refund?"]}' | jq '[.entries[] | {id, status}]'
 curl -s localhost:5007/api/inbox/stats
@@ -86,7 +86,7 @@ In development the channel is a `memory` mailbox kept in the process, which an a
 ```bash
 curl -s localhost:5007/api/inbox/mail/simulate -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"from":"jane@example.com","subject":"Urgent: the invoice is broken","text":"The payment failed twice.\nCan we have a call tomorrow?"}'
-curl -s localhost:5007/api/entries/query -H 'content-type: application/json' \
+curl -s localhost:5007/api/entries/query -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"filter":{"source":"Email"},"sort":"id"}' | jq '.items[] | {reference, status, tags, text}'
 # {"reference":"mail:memory-1#0","status":"Processed","tags":["bug","invoice","urgent"],"text":"Urgent: the invoice is broken"}
 # {"reference":"mail:memory-1#1","status":"Processed","tags":["invoice"],"text":"The payment failed twice."}
