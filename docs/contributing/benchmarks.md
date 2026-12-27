@@ -38,7 +38,7 @@ on one machine: the file holds one `environment`, the one of the last run.
 | `latency`   | The latency at a fixed rate, below saturation                                                      |
 | `scaling`   | 10k, 100k and 1m products                                                                          |
 | `cache`     | The response cache off, in memory and in Redis, compressed or not, and the cost of a miss          |
-| `databases` | PostgreSQL, MySQL, SQL Server and SQLite                                                           |
+| `databases` | PostgreSQL, MySQL, SQL Server and SQLite, the last one with its write-ahead log too (`wal`)        |
 | `features`  | Authentication, rate limit, compression, audit log and telemetry, one turned on at a time          |
 | `runtimes`  | Node.js and Bun                                                                                    |
 | `startup`   | The time to readiness, and the memory and CPU of an idle server, of ten starts                     |
@@ -59,6 +59,11 @@ request with Argon2id, slow on purpose, so its result is the cost of that hash a
   and the throughput doubles meanwhile. Each scenario then warms up (`--warmup`) before it is measured (`--duration`).
 - The load is a closed loop with autocannon, each connection waiting for its answer. The `latency` suite sends its
   requests on a fixed schedule instead, and counts the latency from the scheduled time, so a stall is never left out.
+- Everything is timed with the monotonic clock, since the system clock jumps when it is synchronized. In WSL2 the
+  monotonic clock may run slow too, by 6% in one run, which nothing can correct: each run compares it with the CPU time
+  of a busy thread, and warns when they differ.
+- The writes wait for the disk to flush every commit, so their result is the one of the disk as much as of the
+  framework. A virtual disk may be slow to flush (WSL2), or skip it (a filesystem mounted with `nobarrier`).
 - `fastify-prisma` runs the same SQL statements as the application, with the schemas of the requests and responses, but
   none of the authentication, policies, events or security headers the framework adds.
 
@@ -73,3 +78,4 @@ request with Argon2id, slow on purpose, so its result is the cost of that hash a
 | `requestsPerCpuSecond`   | The requests a second of CPU of the server answers, comparable when the server was not saturated  |
 | `eventLoopDelayP99Ms`    | The delay of the event loop, missing on Bun                                                       |
 | `cpuStealPercent`        | The CPU the host gave to other virtual machines, the noise of a shared machine                    |
+| `clockLagPercent`        | How slow the clock ran in the worst round. Over 2 the result is unreliable, so run its suite again |

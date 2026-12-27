@@ -327,6 +327,7 @@
       "aiDangerousActionsEnabled": true,
       "logEvents": ["query", "info", "warn", "error"],
       "slowQueryThreshold": 0,
+      "sqliteJournalMode": "wal",
       "provider": "auto"
     },
     "storage": {

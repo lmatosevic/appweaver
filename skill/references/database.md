@@ -245,6 +245,7 @@ new` records them in a Prisma migration of their own first ([resources.md](./res
 | `DATABASE_MIGRATIONS_DIR_PATH`  | `string`  | `'./database/migrations'`    | Path to the migrations directory                               |
 | `DATABASE_TRANSACTION_MAX_WAIT` | `int`     | `2000`                       | Max time (ms) to wait to acquire a transaction                 |
 | `DATABASE_TRANSACTION_TIMEOUT`  | `int`     | `5000`                       | Max time (ms) a transaction may run                            |
+| `DATABASE_SQLITE_JOURNAL_MODE`  | `enum`    | —                            | `wal` or `delete`, the mode of the SQLite file when not set    |
 | `DATABASE_PROVIDER`             | `string`  | `'auto'`                     | `auto`/`prisma`, or `none` for no database                     |
 
 Configure the URL in `appweaver.json`, referencing the password of the gitignored `.env` (`DB_PASSWORD=myapp`), a
@@ -500,6 +501,12 @@ synchronously on the event loop, so measured on `cms-api` at 100k posts:
   index of the sort), the cursor instead of deep offset pages (`resource.maxOffset`), `from`/`to` on `aggregate`.
 - **Index what the policies filter and sort on**: the `readRestrictions` of a public listing run on every request; an
   index on `(status, createdAt, id)` took the anonymous listing of `cms-api` from 7 to 296 requests a second.
+- **Set `database.sqliteJournalMode: 'wal'` for writes**: by default SQLite flushes the disk about 4 times on a create,
+  one write at a time. With the write-ahead log it is about 2 times on Bun, and only once in a while on Node.js, where a
+  power loss, not a crash of the application, may then lose the last writes, without corrupting the database. The file
+  keeps its mode, so removing the key changes nothing: set `delete` once to go back, with no other process using the
+  database. The `-wal` and `-shm` files beside the database belong to it, in a backup too, and it must be on a local
+  disk, not a network one. `weaver migration reset` and `weaver test reset` are refused while the application has it open.
 - **One instance**: the database is a file of the instance; for several instances, heavy writes, or a text search over
   large tables, use PostgreSQL, MySQL or SQL Server.
 

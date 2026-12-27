@@ -86,6 +86,12 @@ export const databaseConfig = defineConfig('database', {
   /** Duration from which a query is logged as a warning by the `database` logger, milliseconds or a duration string,
    * `0` to disable it. Default: `0`. */
   SLOW_QUERY_THRESHOLD: Duration({ default: 0, minimum: 0 }),
+  /** Journal mode of a SQLite database: `wal` flushes the disk far less on a write, and lets the reads run beside it,
+   * `delete` is the default of SQLite. The database file keeps its mode, so without a value it stays as it is.
+   * Ignored by the other databases. */
+  SQLITE_JOURNAL_MODE: Type.Optional(
+    Type.Union([Type.Literal('wal'), Type.Literal('delete')])
+  ),
   /** Database provider: `auto` or `prisma`, or `none` for an application without a database. Default: `'auto'`. */
   PROVIDER: Type.String({ default: 'auto' })
 });

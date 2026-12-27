@@ -15,6 +15,7 @@ import {
   seriesInDatabase,
   setAiDangerousActionConsent
 } from '../utils';
+import { prepareReset } from '../migrate/prepare-reset';
 import { runSqlMigrations } from '../migrate/sql-migrations';
 import { runTestsAction } from '../tooling/tooling-commands';
 
@@ -164,11 +165,11 @@ export function testingCommand(program: Command): void {
       setAiDangerousActionConsent();
       // A database server keeps the tables and the migrations of the last run,
       // which the new migration would conflict with
-      const resetStatus = await runProcess(
-        'prisma',
-        ['migrate', 'reset', '--force'],
-        { quiet }
-      );
+      const resetStatus =
+        (await prepareReset('test setup')) ||
+        (await runProcess('prisma', ['migrate', 'reset', '--force'], {
+          quiet
+        }));
       if (resetStatus !== 0) {
         console.error('Failed to reset the test database');
         process.exit(resetStatus);
@@ -234,11 +235,9 @@ export function testingCommand(program: Command): void {
           console.log(introspectedTestDatabase('reset'));
         } else {
           setAiDangerousActionConsent();
-          const migrateStatus = await runProcess(
-            'prisma',
-            ['migrate', 'reset', '-f'],
-            { quiet }
-          );
+          const migrateStatus =
+            (await prepareReset('test reset')) ||
+            (await runProcess('prisma', ['migrate', 'reset', '-f'], { quiet }));
           if (migrateStatus !== 0) {
             console.error('Failed to migrate database');
             process.exit(migrateStatus);

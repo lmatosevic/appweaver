@@ -23,6 +23,9 @@ jest.mock('../../migration/check-drift', () => ({
 jest.mock('../../migration/generated-columns-migration', () => ({
   recordGeneratedColumns: (...args: any[]) => recordGeneratedColumns(...args)
 }));
+jest.mock('../../migrate/prepare-reset', () => ({
+  prepareReset: (...args: any[]) => prepareReset(...args)
+}));
 jest.mock('../../migrate/sql-migrations', () => ({
   runSqlMigrations: (...args: any[]) => runSqlMigrations(...args)
 }));
@@ -43,6 +46,7 @@ jest.mock('../../migration/external-tables', () => ({
 }));
 
 const runProcess = jest.fn<Promise<number>, any[]>();
+const prepareReset = jest.fn<Promise<number>, any[]>();
 const setAiDangerousActionConsent = jest.fn();
 
 jest.mock('../../utils', () => ({
@@ -73,6 +77,7 @@ describe('migrationCommand', () => {
     fs.mkdirSync(path.join(dir, '20261201000000_init'));
     configOverrides.DATABASE_MIGRATIONS_DIR_PATH = dir;
     runProcess.mockReset().mockResolvedValue(0);
+    prepareReset.mockReset().mockResolvedValue(0);
     checkSqlDrops.mockReset().mockResolvedValue({ code: 0, models });
     checkMigration.mockReset().mockResolvedValue(0);
     checkDrift.mockReset().mockResolvedValue(0);
@@ -334,6 +339,16 @@ describe('migrationCommand', () => {
         command: 'migration reset'
       });
       expect(process.exit).toHaveBeenCalledWith(0);
+    });
+
+    test('resets no database it cannot prepare', async () => {
+      prepareReset.mockResolvedValue(1);
+
+      await run('reset', '--force');
+
+      expect(prepareReset).toHaveBeenCalledWith('migration reset');
+      expect(runProcess).not.toHaveBeenCalled();
+      expect(process.exit).toHaveBeenCalledWith(1);
     });
 
     test('skips the SQL migrations when the reset fails', async () => {

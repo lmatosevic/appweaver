@@ -13,6 +13,7 @@ import {
 } from '../utils';
 import { runDatabaseSetup } from '../migrate/migrate-command';
 import { localMigrations, planMigrations } from '../migrate/plan-migrations';
+import { prepareReset } from '../migrate/prepare-reset';
 import { runSqlMigrations } from '../migrate/sql-migrations';
 import { projectPrismaConfig } from './external-tables';
 
@@ -110,14 +111,18 @@ export async function verifyDeployment(
 
     const count = `${migrations.length} migration${migrations.length === 1 ? '' : 's'}`;
     console.log(`Applying ${count} to the scratch database...`);
+    let code = 0;
     if (reset) {
       setAiDangerousActionConsent();
+      code = await prepareReset(COMMAND);
     }
-    let code = await runProcess('prisma', [
-      'migrate',
-      ...(reset ? ['reset', '--force'] : ['deploy']),
-      ...configArgs
-    ]);
+    if (code === 0) {
+      code = await runProcess('prisma', [
+        'migrate',
+        ...(reset ? ['reset', '--force'] : ['deploy']),
+        ...configArgs
+      ]);
+    }
     if (code === 0) {
       code = await runSqlMigrations({ command: COMMAND });
     }

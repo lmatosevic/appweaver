@@ -6,6 +6,7 @@ import { configOverrides } from '@appweaver/common';
 
 const loadModels = jest.fn();
 const runProcess = jest.fn();
+const prepareReset = jest.fn();
 const generatePrismaSchema = jest.fn();
 const validateRelations = jest.fn();
 const mockDatabaseConfig: Record<string, unknown> = {};
@@ -26,6 +27,9 @@ jest.mock('../../utils', () => ({
 jest.mock('../../generate', () => ({
   generatePrismaSchema: (...args: any[]) => generatePrismaSchema(...args),
   validateRelations: (...args: any[]) => validateRelations(...args)
+}));
+jest.mock('../../migrate/prepare-reset', () => ({
+  prepareReset: (...args: any[]) => prepareReset(...args)
 }));
 jest.mock('../../migrate/sql-migrations', () => ({
   runSqlMigrations: async () => 0
@@ -54,6 +58,7 @@ describe('testingCommand', () => {
     validateRelations.mockReset().mockReturnValue([]);
     generatePrismaSchema.mockReset().mockResolvedValue(0);
     runProcess.mockReset().mockResolvedValue(0);
+    prepareReset.mockReset().mockResolvedValue(0);
     exit = jest
       .spyOn(process, 'exit')
       .mockImplementation((() => undefined) as never);
@@ -193,6 +198,19 @@ describe('testingCommand', () => {
       await reset('--database');
       expect(runProcess).toHaveBeenCalledTimes(1);
       expect(fs.existsSync(path.join(tempDir, 'storage'))).toBe(true);
+    });
+
+    test('resets no database it cannot prepare', async () => {
+      prepareReset.mockResolvedValue(1);
+      exit.mockImplementation(() => {
+        throw new Error('exit');
+      });
+
+      await expect(reset('--database')).rejects.toThrow('exit');
+      await expect(setup()).rejects.toThrow('exit');
+
+      expect(exit.mock.calls).toEqual([[1], [1]]);
+      expect(runProcess).not.toHaveBeenCalled();
     });
 
     test('exits with the code of a failing reset', async () => {
