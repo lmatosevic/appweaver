@@ -11,7 +11,8 @@ import {
   ResourceModel,
   resourceModelProps,
   ScalarField,
-  softDeleteCascadeErrors
+  softDeleteCascadeErrors,
+  ResourceId
 } from '@appweaver/common';
 import { injectModel } from '@appweaver/core';
 
@@ -303,4 +304,15 @@ function matchesPattern(value: string, pattern: string): boolean {
   } catch {
     return true;
   }
+}
+
+/**
+ * The id of a record as the services take and return it. The database client reads a `bigInt` id as a `bigint`, which
+ * equals no id of a request and has no JSON form.
+ *
+ * @param {ResourceId | bigint} id - The id as read from the database.
+ * @return {ResourceId} The id, a number for a `bigint`.
+ */
+export function toResourceId(id: ResourceId | bigint): ResourceId {
+  return typeof id === 'bigint' ? Number(id) : id;
 }

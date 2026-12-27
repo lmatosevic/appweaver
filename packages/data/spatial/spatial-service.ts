@@ -33,6 +33,7 @@ import {
   SpatialEngine
 } from './spatial-engine';
 import { boxWithinFilter, existsFilter } from './utils/box-util';
+import { toResourceId } from '../utils/model-util';
 
 const logger = createLogger('spatial');
 
@@ -274,7 +275,9 @@ export class SpatialService implements OnInit {
       if (distances && condition.operator === 'near') {
         distances.set(
           field,
-          new Map(matches.map((match) => [match.id, match.distance!]))
+          new Map(
+            matches.map((match) => [toResourceId(match.id), match.distance!])
+          )
         );
       }
       // Fingerprinted as the operator, so a cursor outlives a change of the

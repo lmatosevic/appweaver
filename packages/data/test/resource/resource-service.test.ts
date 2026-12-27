@@ -286,6 +286,87 @@ describe('resource-service', () => {
     });
   });
 
+  describe('with a related model without a service', () => {
+    test('applies the policy of the related model', async () => {
+      createModel(
+        {
+          name: 'Post',
+          scalars: { title: { type: 'string' } },
+          relations: {
+            tags: {
+              model: 'Tag',
+              type: 'manyToMany',
+              input: { type: 'all', allowCreate: true }
+            }
+          }
+        },
+        { override: true }
+      );
+      linkModels();
+      createPolicy({
+        modelName: 'Tag',
+        readRestrictions: () => ({ hidden: false }),
+        writeRestrictions: () => ({ name: 'Restricted' }),
+        checkAccess: (_user, tag: any) => tag.locked !== true
+      });
+      db.setResult('Tag', 'count', 0);
+      db.setResult('Post', 'findFirst', { id: 1, title: 'First', tags: [] });
+      db.setResult('Post', 'create', { id: 2, title: 'a', tags: [] });
+
+      await service.find(1);
+      expect(db.lastQuery('findFirst').args.include).toEqual({
+        tags: { where: { hidden: false } }
+      });
+
+      await expect(
+        service.create({ title: 'a', tags: [5] })
+      ).rejects.toMatchObject({ code: 'RESOURCE_INVALID_RELATION' });
+      await service.create({ title: 'a', tags: [{ name: 'b' }] });
+      expect(db.lastQuery('create').args.data.tags.create[0].name).toBe(
+        'Restricted'
+      );
+    });
+  });
+
+  describe('with a bigInt id', () => {
+    beforeEach(() => {
+      createModel(
+        {
+          name: 'Post',
+          id: { type: 'bigInt' },
+          scalars: { title: { type: 'string' } }
+        },
+        { override: true }
+      );
+      linkModels();
+      for (const method of ['findFirst', 'update', 'delete'] as const) {
+        db.setResult('Post', method, { id: 1n, title: 'First' });
+      }
+      db.setResult('Post', 'findMany', [{ id: 1n }, { id: 2n }]);
+    });
+
+    test('finds, updates and deletes a record by its number', async () => {
+      await expect(service.find(1)).resolves.toMatchObject({ id: 1 });
+      await expect(service.update(1, { title: 'b' })).resolves.toMatchObject({
+        id: 1
+      });
+      await expect(service.delete(1)).resolves.toMatchObject({ id: 1 });
+      await expect(service.find(2)).rejects.toMatchObject({
+        code: 'RESOURCE_NOT_FOUND'
+      });
+    });
+
+    test('pages through the records', async () => {
+      const filter = { id: { gt: 0n } } as any;
+
+      const page = await service.query({ filter, size: 1 });
+      await service.query({ filter, size: 1, cursor: page.nextCursor });
+
+      expect(page.items).toEqual([{ id: 1 }]);
+      expect(db.lastQuery('findMany').args.cursor).toEqual({ id: 1 });
+    });
+  });
+
   describe('relation filters', () => {
     test('match the related records the policy of their model lets the user read only', async () => {
       createModel(
@@ -947,6 +1028,28 @@ describe('resource-service', () => {
       const conditions = db.lastQuery('findMany').args.where.AND;
       expect(conditions).toContainEqual({ title: { contains: 'news' } });
       expect(conditions[0]).toEqual({});
+    });
+
+    test('leaves the filter of the caller as it is, so the next page searches too', async () => {
+      class SearchService extends PostService {
+        protected textSearchQuery(searchText: string): any {
+          return { title: { contains: searchText } };
+        }
+      }
+      const filter: any = { searchText: 'news' };
+      const searching = new SearchService();
+      db.setResult('Post', 'findMany', [
+        { id: 1, title: 'news 1' },
+        { id: 2, title: 'news 2' }
+      ]);
+
+      const first = await searching.query({ filter, size: 1 });
+      await searching.query({ filter, size: 1, cursor: first.nextCursor });
+
+      expect(filter).toEqual({ searchText: 'news' });
+      expect(db.lastQuery('findMany').args.where.AND).toContainEqual({
+        title: { contains: 'news' }
+      });
     });
 
     test('includes only the relations allowed for the query action', async () => {

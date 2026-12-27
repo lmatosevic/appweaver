@@ -625,12 +625,13 @@ service called directly applies the same rules, throwing `RESOURCE_INVALID_RELAT
 `missingFields` of the payload.
 
 The policy of the related model applies to the records a relation input reaches, as through the model's own routes. A
-connect (and the existing record a `uniqueKey` matches) needs a record its `readRestrictions` let the user read, under
-the `update` action when the connect writes the foreign key of the related record (a `oneToMany` list) and the `query`
-action otherwise. A record a relation write changes needs the `readRestrictions` and the `checkAccess` of an `update`:
-an inline update, which also gets the `writeRestrictions` of an `update` merged into its data, and a record an update
-detaches by clearing its foreign key (left out of a `oneToMany` list, or a single relation set to `null` on the side
-without the key). An orphan an update deletes (`orphanRemoval`) needs those of a `delete`. Detaching a `manyToMany`
+connect (and the existing record a `uniqueKey` matches) needs a record its `readRestrictions` let the user read. A
+record a relation write changes needs the `readRestrictions` and the `checkAccess` of an `update`: an inline update,
+which also gets the `writeRestrictions` of an `update` merged into its data, and a record attached or detached by
+writing its foreign key (added to or left out of a `oneToMany` list, or a single relation of the side without the key).
+The `writeRestrictions` of an `update` run for an attached record too, with its `id` only, so one that throws refuses
+it, while the values it returns are not written. The policy and the tenant of a related model apply without a
+`service.ts` of its own. An orphan an update deletes (`orphanRemoval`) needs those of a `delete`. Detaching a `manyToMany`
 record, or the record of the side holding the key, changes no related record and is not checked. A record the policy
 hides is rejected like a missing one, with a `400` `RESOURCE_INVALID_RELATION` error, so the response never tells it
 exists. A record created inline (and the create of a `uniqueKey` connect-or-create, even when it matches an existing
@@ -1350,16 +1351,23 @@ function createService(
 | `beforeFind`      | `(id) => void`                 | Hook called before finding a single resource.                                                                                                                 |
 | `beforeQuery`     | `(options) => void`            | Hook called before querying resources, with the query options as given. Mutate `options` to change the query.                                                 |
 | `beforeAggregate` | `(options) => void`            | Hook called before aggregation, with the aggregation options as given. Mutate `options` to change the aggregation.                                            |
-| `beforeCreate`    | `(data) => void`               | Hook called before creating a resource. Mutate `data` to modify input.                                                                                        |
-| `beforeUpdate`    | `(id, data) => void`           | Hook called before updating or replacing a resource.                                                                                                          |
-| `beforeDelete`    | `(id) => void`                 | Hook called before deleting a resource.                                                                                                                       |
+| `beforeCreate`    | `(data) => void`               | Hook called before creating a resource, once its policy allows it. Mutate `data` to modify input.                                                             |
+| `beforeUpdate`    | `(id, data) => void`           | Hook called before updating or replacing a resource, once its policy allows it.                                                                               |
+| `beforeDelete`    | `(id) => void`                 | Hook called before deleting a resource, once its policy allows it.                                                                                            |
 | `afterFind`       | `(resource) => void`           | Hook called after finding a resource.                                                                                                                         |
 | `afterQuery`      | `(response) => void`           | Hook called after querying resources.                                                                                                                         |
 | `afterAggregate`  | `(response) => void`           | Hook called after aggregation.                                                                                                                                |
-| `afterCreate`     | `(resource) => void`           | Hook called after creating a resource.                                                                                                                        |
+| `afterCreate`     | `(resource, data) => void`     | Hook called after creating a resource, with the data it was created from.                                                                                     |
 | `afterUpdate`     | `(resource, previous) => void` | Hook called after updating or replacing a resource, with the state the resource had before the update.                                                        |
 | `afterDelete`     | `(resource) => void`           | Hook called after deleting a resource.                                                                                                                        |
 | `textSearch`      | object \| function             | The full-text index of fields (`{ mode: 'fts', fields }`), a Prisma filter object (`'{input}'` as the placeholder) or a function `(input: string) => filter`. |
+
+The hooks before a write run after the policy of the model: `beforeCreate` once the `writeRestrictions` are merged into
+the data and `checkAccess` allows it, `beforeUpdate` and `beforeDelete` once the record is found under the
+`readRestrictions` and passes `checkAccess`. A refused request never reaches a hook, and a hook sees the values the
+policy sets (i.e. the `author` of a create). The restrictions win over what the hook writes, and `checkAccess` runs
+again on the data a `beforeCreate` leaves. A field only a hook sets is therefore missing from the first `checkAccess`
+of a `create`: set the owner of a record in `writeRestrictions`.
 
 All hooks can be synchronous or return a `Promise`. Every operation also emits a resource event once committed,
 received with `onResourceEvent` ([events.md](./events.md)), and the service calls made inside `runTransaction` commit

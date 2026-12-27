@@ -381,22 +381,6 @@ describe('relation-util', () => {
       ).resolves.toBeUndefined();
     });
 
-    test('checks the update restrictions of a record whose foreign key a connect sets', async () => {
-      defineModels();
-      const { delegateOf } = delegates({ 3: 1 });
-      const restrictionsOf = jest.fn().mockResolvedValue(hidden);
-
-      await expect(
-        assertAccessibleRelationTargets(
-          delegateOf,
-          'Project',
-          { tasks: { connect: [{ id: 3 }, { id: 4 }] } },
-          restrictionsOf
-        )
-      ).rejects.toMatchObject({ code: 'RESOURCE_INVALID_RELATION' });
-      expect(restrictionsOf).toHaveBeenCalledWith('Task', undefined, 'update');
-    });
-
     test('leaves the records the current record holds connected unchecked', async () => {
       defineModels();
       const { delegateOf, count } = delegates({});
@@ -405,9 +389,9 @@ describe('relation-util', () => {
       await assertAccessibleRelationTargets(
         delegateOf,
         'Project',
-        { tasks: { connect: [{ id: 4 }] } },
+        { tags: { connect: [{ id: 4 }] } },
         restrictionsOf,
-        { tasks: [{ id: 4 }] }
+        { tags: [{ id: 4 }] }
       );
 
       expect(count).not.toHaveBeenCalled();
@@ -581,6 +565,71 @@ describe('relation-util', () => {
         run({ tasks: { update: { where: { id: 9 }, data: {} } } }, [])
       ).rejects.toMatchObject({ code: 'RESOURCE_INVALID_RELATION' });
       expect(policy.assertAccess).not.toHaveBeenCalled();
+    });
+
+    test('checks a connect setting the foreign key of the related record as an update of it', async () => {
+      defineModels();
+      const findMany = jest.fn().mockResolvedValue([{ id: 3, done: false }]);
+      const policy = policyOf(open);
+      const connect = (ids: number[]) =>
+        applyRelatedChangePolicies(
+          () => ({ findMany }),
+          'Project',
+          { tasks: { connect: ids.map((id) => ({ id })) } },
+          policy,
+          { tasks: [{ id: 1, done: true }] }
+        );
+
+      await connect([1, 3]);
+
+      // The held record stays connected unchecked
+      expect(findMany).toHaveBeenCalledWith({
+        where: { AND: [{ id: { in: [3] } }, open] }
+      });
+      expect(policy.assertAccess).toHaveBeenCalledTimes(1);
+      expect(policy.assertAccess).toHaveBeenCalledWith(
+        'Task',
+        'brief',
+        'update',
+        { id: 3, done: false }
+      );
+      expect(policy.updateDataOf).toHaveBeenCalledWith('Task', 'brief', 3, {});
+
+      await expect(connect([3, 4])).rejects.toMatchObject({
+        code: 'RESOURCE_INVALID_RELATION'
+      });
+
+      policy.assertAccess.mockRejectedValueOnce(new Error('denied'));
+      await expect(connect([3])).rejects.toThrow('denied');
+      policy.updateDataOf.mockRejectedValueOnce(new Error('refused'));
+      await expect(connect([3])).rejects.toThrow('refused');
+    });
+
+    test('checks the existing record a connect-or-create moves', async () => {
+      defineModels();
+      const findMany = jest.fn().mockResolvedValue([{ id: 5 }]);
+      const policy = policyOf();
+
+      await applyRelatedChangePolicies(
+        () => ({ findMany }),
+        'Project',
+        {
+          tasks: {
+            connectOrCreate: [{ where: { title: 'a' }, create: { title: 'a' } }]
+          }
+        },
+        policy
+      );
+
+      expect(findMany).toHaveBeenCalledWith({
+        where: { OR: [{ title: 'a' }] }
+      });
+      expect(policy.assertAccess).toHaveBeenCalledWith(
+        'Task',
+        'brief',
+        'update',
+        { id: 5 }
+      );
     });
 
     test('leaves the disconnect of the side holding the key unchecked', async () => {

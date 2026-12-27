@@ -87,11 +87,12 @@ export type ResourceServiceConfig<T = any, C = any, U = any> = {
   beforeAggregate?: (
     options: AggregateOptions<T, AggregateSelect<T>>
   ) => ServiceHookResponse;
-  /** Hook called before creating a resource */
+  /** Hook called before creating a resource, once the policy allows it, with the data its write restrictions leave */
   beforeCreate?: (data: C) => ServiceHookResponse;
-  /** Hook called before updating or replacing a resource */
+  /** Hook called before updating or replacing a resource, once the policy allows it, with the data its write
+   * restrictions leave */
   beforeUpdate?: (id: ResourceId, data: U) => ServiceHookResponse;
-  /** Hook called before deleting a resource */
+  /** Hook called before deleting a resource, once the policy allows it */
   beforeDelete?: (id: ResourceId) => ServiceHookResponse;
   /** Hook called after fetching a single resource */
   afterFind?: (resource: T) => ServiceHookResponse;
@@ -99,8 +100,8 @@ export type ResourceServiceConfig<T = any, C = any, U = any> = {
   afterQuery?: (response: QueryResponse<T>) => ServiceHookResponse;
   /** Hook called after an aggregate query */
   afterAggregate?: (response: AggregateResponse<T>) => ServiceHookResponse;
-  /** Hook called after creating a resource */
-  afterCreate?: (resource: T) => ServiceHookResponse;
+  /** Hook called after creating a resource, with the data it was created from, as `beforeCreate` left it */
+  afterCreate?: (resource: T, data: C) => ServiceHookResponse;
   /** Hook called after updating or replacing a resource, with the state it had before the update */
   afterUpdate?: (resource: T, previous: T) => ServiceHookResponse;
   /** Hook called after deleting a resource */
