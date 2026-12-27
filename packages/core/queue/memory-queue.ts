@@ -66,7 +66,7 @@ export class MemoryQueue extends CommonQueue {
   public async onShutdown(): Promise<void> {
     await Promise.all(
       Array.from(this._queues.values(), (processor) => {
-        // The jobs the services sent while stopping, i.e. the last batch of the audit log
+        // The jobs the services sent while stopping, which no worker started yet
         processor.startJobs();
         return processor.drain();
       })

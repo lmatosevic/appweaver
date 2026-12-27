@@ -136,8 +136,8 @@ type HookFailure = { service: string; hook: string; error: unknown };
 
 /**
  * Runs a lifecycle hook of every service at once, logging how long the hook of each one took, and waits for all of
- * them, so a failing hook never leaves another one running unawaited. A hook running longer than the timeout, when there
- * is one, fails and is left behind.
+ * them, so a failing hook never leaves another one running unawaited. A hook running longer than the timeout, when
+ * there is one, fails and is left behind.
  */
 async function runHooks<T extends object>(
   hook: string,
