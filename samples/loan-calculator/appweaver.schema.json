@@ -239,6 +239,43 @@
               "items": {
                 "type": "string"
               }
+            },
+            "metrics": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "sampleInterval": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 100
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 100,
+                  "default": 1000
+                },
+                "diskPaths": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [
+                    "."
+                  ]
+                },
+                "stream": {
+                  "type": "boolean",
+                  "default": true
+                }
+              }
             }
           }
         },
@@ -782,6 +819,10 @@
                   "default": true
                 },
                 "messaging": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "process": {
                   "type": "boolean",
                   "default": true
                 }
