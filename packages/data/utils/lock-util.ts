@@ -1,4 +1,5 @@
 import { ConfigurationError, DatabaseType, ErrorCode } from '@appweaver/common';
+import { runOutsideTransaction } from '@appweaver/core/internal';
 
 /** The transaction holding a lock while the work runs, waiting for another run: a day, under the 24.8 days a timer
  * can wait. */
@@ -58,7 +59,7 @@ function lockStatements(
  * Runs a function holding a lock of the database (an advisory lock on PostgreSQL, `GET_LOCK` on MySQL,
  * `sp_getapplock` on SQL Server), so two runs started together, i.e. by two instances of a deployment, run it one
  * after the other. The lock is held by a transaction of its own, kept open until the function ends, which runs on
- * the other connections of the client. SQLite has no such lock, the function running at once.
+ * the other connections of the client, so the client needs two at least. SQLite has no such lock, the function running at once.
  *
  * @param {LockClient} client - The Prisma client.
  * @param {DatabaseType} type - The database.
@@ -93,7 +94,8 @@ export async function withDatabaseLock<T>(
       }
     }
     try {
-      return await fn();
+      // Its queries, and its own transactions, are none of the one holding the lock
+      return await runOutsideTransaction(fn);
     } finally {
       if (statements.release) {
         await tx.$queryRawUnsafe(statements.release);

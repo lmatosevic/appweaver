@@ -424,6 +424,39 @@ function testConcurrentRuns(type: DatabaseType, url: string | undefined): void {
 
       expect(runs.map((run) => run.applied.length).sort()).toEqual([0, 1]);
     }, 60_000);
+
+    test('keeps the files applied before a failing one', async () => {
+      write(`2_kept.${type}.sql`, `CREATE INDEX kept ON ${created} (x);`);
+      write(`3_fails.${type}.sql`, 'SELECT * FROM missing_table;');
+      const client = migrationClient(db.client<any>());
+
+      await expect(
+        applySqlMigrations(client, [{ dir: root }], type)
+      ).rejects.toThrow('3_fails');
+
+      const names = (await client.sqlMigration.findMany()).map(
+        ({ name }) => name
+      );
+      expect(names).toContain('2_kept');
+      expect(names).not.toContain('3_fails');
+    });
+
+    if (type === DatabaseType.PostgreSQL) {
+      test('runs a file outside of any transaction', async () => {
+        write(
+          `4_index.${type}.sql`,
+          `-- appweaver:no-transaction\nCREATE INDEX CONCURRENTLY beside ON ${created} (x);`
+        );
+
+        const { applied } = await applySqlMigrations(
+          migrationClient(db.client<any>()),
+          [{ dir: root }],
+          type
+        );
+
+        expect(applied.map(({ name }) => name)).toEqual(['4_index']);
+      });
+    }
   });
 }
 
