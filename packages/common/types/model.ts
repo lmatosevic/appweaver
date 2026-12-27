@@ -294,6 +294,9 @@ export type ImageConfig = {
    * `'inside'` (default) preserves an aspect ratio within the given dimensions.
    * Other options: `'contain'`, `'cover'`, `'fill'`, `'outside'`. */
   fit?: ImageFit;
+  /** The most pixels of an upload, its width times its height. A larger one is rejected before it is decoded.
+   * Default: the `image.maxPixels` config. */
+  maxPixels?: number;
   /** When the images are processed, `'inline'` or `'background'`. Default: the `image.processing` config. */
   processing?: FileProcessingMode;
 } & FileOriginalConfig;

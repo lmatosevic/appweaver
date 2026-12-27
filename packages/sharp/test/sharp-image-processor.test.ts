@@ -51,6 +51,26 @@ describe('sharp-image-processor', () => {
       expect(processor.process(stream, 'text/plain')).toBe(stream);
     });
 
+    test('rejects an image above its most pixels', async () => {
+      const upload = await image('png', 100, 100);
+      const limited = (maxPixels: number) =>
+        read(
+          processor.process(Readable.from([upload]), 'image/png', { maxPixels })
+        );
+
+      await expect(limited(9_999)).rejects.toThrow('pixel limit');
+      await expect(limited(10_000)).resolves.toBeInstanceOf(Buffer);
+      // Without a config too: 1 KB decoded into 80 megapixels
+      await expect(
+        read(
+          processor.process(
+            Readable.from([await image('png', 10_000, 8_000)]),
+            'image/png'
+          )
+        )
+      ).rejects.toThrow('pixel limit');
+    });
+
     test('resizes and compresses an image by its config', async () => {
       const output = await read(
         processor.process(

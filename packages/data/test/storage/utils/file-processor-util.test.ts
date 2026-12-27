@@ -30,11 +30,9 @@ describe('file-processor-util', () => {
 
       expect(selected).toMatchObject({ media: 'image', mode: 'inline' });
       expect(selected!.output).toBeUndefined();
-      expect(image.process).toHaveBeenCalledWith(
-        stream,
-        'image/png',
-        undefined
-      );
+      expect(image.process).toHaveBeenCalledWith(stream, 'image/png', {
+        maxPixels: 64_000_000
+      });
     });
 
     test('selects the audio processor only for a field with an audio config', () => {

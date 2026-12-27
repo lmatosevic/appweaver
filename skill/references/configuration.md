@@ -823,10 +823,11 @@ or `IMAGE_PROCESSING`, `AUDIO_PROCESSING` and `VIDEO_PROCESSING`), see [storage.
 
 ### Image processing (IMAGE\_\*)
 
-| Property           | Type   | Default    | Description                                                                                                                                                                      |
-| ------------------ | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IMAGE_PROVIDER`   | string | `'auto'`   | Image processor of the uploads: `auto` (`sharp` with `@appweaver/sharp`, otherwise none, keeping the images as uploaded), `sharp`, `none`, or a module path.                     |
-| `IMAGE_PROCESSING` | enum   | `'inline'` | When the images are processed: `inline` in the upload, or `background` by a job of the queue, the upload answering at once. The `image.processing` of a file field overrides it. |
+| Property           | Type    | Default    | Description                                                                                                                                                                      |
+| ------------------ | ------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IMAGE_PROVIDER`   | string  | `'auto'`   | Image processor of the uploads: `auto` (`sharp` with `@appweaver/sharp`, otherwise none, keeping the images as uploaded), `sharp`, `none`, or a module path.                     |
+| `IMAGE_PROCESSING` | enum    | `'inline'` | When the images are processed: `inline` in the upload, or `background` by a job of the queue, the upload answering at once. The `image.processing` of a file field overrides it. |
+| `IMAGE_MAX_PIXELS` | integer | `64000000` | The most pixels of an uploaded image, its width times its height, a larger one rejected before it is decoded. The `image.maxPixels` of a file field overrides it.                |
 
 ### Audio processing (AUDIO\_\*)
 
@@ -1239,7 +1240,7 @@ The transactions the application sends, stored and followed with `@appweaver/dat
 | -------------------------------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `BLOCKCHAIN_TRANSACTIONS_ENABLED`            | boolean  | `true`  | Store the sent transactions as `BlockchainTransaction` records and follow them until they are final, telling the handlers of `onBlockchainTransaction`. `false`: the model gets no table, the transactions are sent without a record. |
 | `BLOCKCHAIN_TRANSACTIONS_MONITOR_INTERVAL`   | duration | `'15s'` | How often the stored transactions that are not final are read from their network again.                                                                                                                                               |
-| `BLOCKCHAIN_TRANSACTIONS_DROP_AFTER`         | duration | `'1h'`  | How long a sent transaction no node knows may stay unconfirmed before it is marked as `dropped`.                                                                                                                                      |
+| `BLOCKCHAIN_TRANSACTIONS_DROP_AFTER`         | duration | `'1h'`  | How long after it was sent a transaction no node knows, whose nonce another one took, is marked as `dropped`.                                                                                                                         |
 | `BLOCKCHAIN_TRANSACTIONS_EVENT_MAX_ATTEMPTS` | integer  | `5`     | The attempts of delivering a final transaction to the handlers of `onBlockchainTransaction`.                                                                                                                                          |
 | `BLOCKCHAIN_TRANSACTIONS_RETENTION`          | duration | `0`     | How long the final transactions are kept, `0` to keep them.                                                                                                                                                                           |
 

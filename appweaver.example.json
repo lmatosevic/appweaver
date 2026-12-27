@@ -350,7 +350,8 @@
     },
     "image": {
       "provider": "auto",
-      "processing": "inline"
+      "processing": "inline",
+      "maxPixels": 64000000
     },
     "audio": {
       "provider": "auto",

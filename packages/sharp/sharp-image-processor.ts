@@ -12,6 +12,9 @@ const IMAGE_MIME_FORMATS: Record<string, string> = {
   'image/tiff': 'tiff'
 };
 
+/** The most pixels decoded without a limit in the config, far below the 268 megapixels of sharp. */
+const DEFAULT_MAX_PIXELS = 64_000_000;
+
 /** Transforms the uploaded images with sharp. */
 export class SharpImageProcessor extends ImageProcessor {
   public supports(mimeType: string): boolean {
@@ -20,7 +23,8 @@ export class SharpImageProcessor extends ImageProcessor {
 
   /**
    * Applies the EXIF-based autorotation, then resizes and compresses the image by its config, writing it in the format
-   * of its MIME type without its metadata. When no config is provided, only the autorotation is applied.
+   * of its MIME type without its metadata. When no config is provided, only the autorotation is applied. An image of more
+   * pixels than `maxPixels` fails before it is decoded.
    */
   public process(
     stream: Readable,
@@ -32,7 +36,10 @@ export class SharpImageProcessor extends ImageProcessor {
     }
     const format = IMAGE_MIME_FORMATS[mimeType];
 
-    let pipeline = Sharp().rotate();
+    let pipeline = Sharp({
+      limitInputPixels: config?.maxPixels ?? DEFAULT_MAX_PIXELS,
+      sequentialRead: true
+    }).rotate();
 
     if (config) {
       const width = config.width ?? config.maxWidth;
