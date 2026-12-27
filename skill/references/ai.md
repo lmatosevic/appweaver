@@ -160,7 +160,8 @@ await ai.generate({ prompt: 'Where is my order 42?', tools: [getOrder] });
 
 The model is called again with the tool results until it answers or `maxSteps` (`ai.maxSteps`) calls ran. Invalid
 arguments, thrown errors and unknown tools are sent back as failed results, and the arguments the schema does not
-declare are dropped before `execute` runs. A tool without `execute` ends the call and
+declare are dropped before `execute` runs. A model of an alias failing between the steps is followed by the next one,
+which goes on from the tool results, so no tool runs twice. A tool without `execute` ends the call and
 returns its `toolCalls`. Registered tools can be named (`tools: ['getOrder']`), which queued prompts must do.
 
 ### Embeddings
@@ -173,8 +174,9 @@ const best = rankBySimilarity(queryVector, docs, (doc) => doc.embedding, 3); // 
 ### Queue
 
 `enqueue` and `generateQueued` run the call on any instance's `ai` worker (`ai.queueConcurrency`), with the queue's
-retries; `generateQueued` gets the result through the `PubSub`. `streamQueued` relays the worker's parts through the
-`PubSub`, is attempted once, and aborting it aborts the worker's call. Queued prompts are JSON, naming their tools.
+retries, which start the call over, its tools too: give a queued call whose tools must not run twice `{ attempts: 1 }`.
+`generateQueued` gets the result through the `PubSub`, waiting `ai.queueTimeout` (`10m`) for it. `streamQueued` relays the worker's parts through the
+`PubSub`, is attempted once, is given up after `ai.queueTimeout` without a part, and aborting it aborts the worker's call. Queued prompts are JSON, naming their tools.
 The job carries the auth context of the call queuing it (the id of the user and of the roles and permissions the call
 held, narrowed to its API key, the auth type and source, and the id of the API key), never the record of the user. The
 worker loads the user as they are now and runs its tools as that user (`runAs`), holding only the roles and permissions

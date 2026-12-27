@@ -570,6 +570,7 @@
       "logPrompts": false,
       "healthCheckEndpoints": [],
       "queueConcurrency": 4,
+      "queueTimeout": "10m",
       "streamFlushInterval": 50
     },
     "mailer": {

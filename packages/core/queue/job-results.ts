@@ -90,12 +90,15 @@ export class JobResults<Data = any, Response = any> {
    * also bounds the subscription to the results.
    *
    * @param {Function} send - Sends the job with the given job ID.
+   * @param {Function} [activeAt] - When the job last told of its progress, in milliseconds since the epoch: the
+   * timeout then counts from it, i.e. from the last part of a stream.
    * @return {Promise<Response>} The result of the job.
    * @throws {Error} The error of the job, created by the `toError` option.
    * @throws {QueueError} `QUEUE_JOB_TIMEOUT` when no result comes within the timeout, the job left to run.
    */
   public async wait(
-    send: (jobId: string) => Promise<QueueJob<Data, Response>>
+    send: (jobId: string) => Promise<QueueJob<Data, Response>>,
+    activeAt?: () => number
   ): Promise<Response> {
     const timeout = this.options.timeout ?? queueConfig.WAIT_TIMEOUT;
     const deadline = Date.now() + timeout;
@@ -105,7 +108,8 @@ export class JobResults<Data = any, Response = any> {
         JobResultMessage<Response>
       >(this._channel, (message) => this.settle(message)));
       try {
-        await this.within(subscription, timeout, timeout);
+        const limit = Math.min(timeout, queueConfig.WAIT_TIMEOUT);
+        await this.within(subscription, limit, limit);
       } catch (error) {
         // Subscribed again by the next call, instead of waiting on a subscription that never comes
         if (this._subscription === subscription) {
@@ -129,7 +133,8 @@ export class JobResults<Data = any, Response = any> {
     return this.within(
       result,
       Math.max(deadline - Date.now(), 0),
-      timeout
+      timeout,
+      activeAt
     ).finally(() => this._waiting.delete(jobId));
   }
 
@@ -161,29 +166,37 @@ export class JobResults<Data = any, Response = any> {
   }
 
   /**
-   * Rejects with `QUEUE_JOB_TIMEOUT` once the remaining time runs out, naming the timeout of the wait.
+   * Rejects with `QUEUE_JOB_TIMEOUT` once the remaining time runs out, naming the timeout of the wait, unless the job
+   * was active since.
    *
    * @internal
    */
   private within<T>(
     promise: Promise<T>,
     remaining: number,
-    timeout: number
+    timeout: number,
+    activeAt?: () => number
   ): Promise<T> {
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () =>
+      const start = (delay: number) => {
+        timer = setTimeout(() => {
+          const left = activeAt ? activeAt() + timeout - Date.now() : 0;
+          if (left > 0) {
+            start(left);
+            return;
+          }
           reject(
             new QueueError(
               ErrorCode.QueueJobTimeout,
               `No result of the job of the queue '${this._name}' within ${timeout} ms`,
               { queue: this._name, timeout }
             )
-          ),
-        remaining
-      );
-      timer.unref();
+          );
+        }, delay);
+        timer.unref();
+      };
+      start(remaining);
     });
     return Promise.race([promise, timedOut]).finally(() => clearTimeout(timer));
   }
