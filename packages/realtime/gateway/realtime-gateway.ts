@@ -14,6 +14,7 @@ import {
   ResourceId,
   SpanKind,
   telemetryEnabled,
+  uncapitalize,
   uuidv4,
   withSpan
 } from '@appweaver/common';
@@ -93,6 +94,8 @@ const USERS_CHANNEL = `${PUBSUB_CHANNEL_PREFIX}_users`;
 type UserMessage = {
   userId: string;
   change: 'revoke' | 'refresh';
+  /** Only the connections and the calls of this API key of the user */
+  apiKeyId?: string;
   from?: string;
 };
 
@@ -1591,8 +1594,9 @@ export class RealtimeGateway implements OnReady, OnDestroy {
   }
 
   /**
-   * Revokes the connections of the users of the auth model who log out, are disabled or deleted, refreshes the ones of
-   * the users changed otherwise, and applies the changes every instance publishes to its own connections.
+   * Revokes the connections of the users of the auth model who log out, are disabled or deleted, and the ones of an API
+   * key changed or deleted, whose client connects again with the key as it is now. Refreshes the ones of the users
+   * changed otherwise, and applies the changes every instance publishes to its own connections.
    *
    * @internal
    */
@@ -1605,10 +1609,11 @@ export class RealtimeGateway implements OnReady, OnDestroy {
 
     const publish = (
       user: Pick<AuthUser, 'id'>,
-      change: UserMessage['change']
+      change: UserMessage['change'],
+      apiKeyId?: string
     ) =>
-      this.publishUser({ userId: String(user.id), change }).catch((e) =>
-        logger.error(e, 'Realtime user change publish failed')
+      this.publishUser({ userId: String(user.id), change, apiKeyId }).catch(
+        (e) => logger.error(e, 'Realtime user change publish failed')
       );
 
     if (events && service) {
@@ -1628,6 +1633,21 @@ export class RealtimeGateway implements OnReady, OnDestroy {
           ({ current }) => void publish(current, 'revoke')
         )
       );
+      const ownerKey = `${uncapitalize(service.modelName)}Id`;
+      for (const action of ['update', 'delete'] as const) {
+        this._listeners.push(
+          events.onResourceEvent<Record<string, ResourceId>>(
+            'ApiKey',
+            action,
+            ({ current }) =>
+              void publish(
+                { id: current[ownerKey] },
+                'revoke',
+                String(current.id)
+              )
+          )
+        );
+      }
     }
 
     // Also without an auth model, so `revoke` closes the connections of a user authenticated otherwise
@@ -1692,17 +1712,20 @@ export class RealtimeGateway implements OnReady, OnDestroy {
   private async applyUserChange({
     userId,
     change,
+    apiKeyId,
     from
   }: UserMessage): Promise<void> {
     // Applied already by this instance, whose publish of it failed
     if (from === this._instanceId) {
       return;
     }
+    const ofKey = (apiKey?: ApiKeyScope | null) =>
+      apiKeyId === undefined || String(apiKey?.id) === apiKeyId;
     const connections = [...this._connections.values()].filter(
-      (c) => c.user && String(c.user.id) === userId
+      (c) => c.user && String(c.user.id) === userId && ofKey(c.auth.apiKey)
     );
     const calls = [...this._calls.values()].filter(
-      (call) => call.userId === userId
+      (call) => call.userId === userId && ofKey(call.apiKey)
     );
     if (connections.length === 0 && calls.length === 0) {
       return;

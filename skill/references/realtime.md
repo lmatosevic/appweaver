@@ -460,7 +460,8 @@ A browser cannot send the `Authorization` header with an `EventSource` or a `Web
 with its credentials, used once and valid `realtime.ticketTtl` milliseconds on every instance (kept in the `Memory`,
 with the user but never their password hash). The user is loaded again when the ticket is redeemed, refused once
 deleted, disabled or logged out since. A connection opened by an API key keeps the scope of the key (its roles and
-permissions), and closes when the key expires.
+permissions), and closes when the key expires. Changing or deleting the key closes its connections, whose clients
+connect again with the key as it is now.
 
 | Route                                              | Description                                                                                                    |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |

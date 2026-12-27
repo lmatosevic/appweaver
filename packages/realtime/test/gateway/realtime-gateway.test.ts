@@ -737,6 +737,28 @@ describe('RealtimeGateway', () => {
       call.cancel();
     });
 
+    test.each(['update', 'delete'] as const)(
+      'reconnects the connections of an API key on its %s',
+      async (event) => {
+        const apiKey = { id: 9 };
+        define(new StreamHub(), StreamHub);
+        const ofKey = openOf(user());
+        ofKey.auth.apiKey = apiKey;
+        const ofOtherKey = openOf(user());
+        ofOtherKey.auth.apiKey = { id: 10 };
+        const ofUser = openOf(user());
+
+        inject(Events).emitResourceEvent('ApiKey', event, {
+          current: { ...apiKey, userId: 1 }
+        });
+        await wait(20);
+
+        expect(ofKey.closedWith?.[0]).toBe(RealtimeCloseCode.Reauthenticate);
+        expect(ofOtherKey.closed).toBe(false);
+        expect(ofUser.closed).toBe(false);
+      }
+    );
+
     test('leaves the connections of the other users', async () => {
       const other = openOf(user({ id: 2 }));
 
