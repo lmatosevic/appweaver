@@ -1037,6 +1037,18 @@
               "unit": "duration",
               "default": 0
             },
+            "sqliteJournalMode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "wal"
+                },
+                {
+                  "type": "string",
+                  "const": "delete"
+                }
+              ]
+            },
             "provider": {
               "type": "string",
               "default": "auto"
