@@ -741,6 +741,10 @@ Start the application.
 | `-w, --watch`          | Run in watch mode (recompiles and restarts on file changes) | `false`               |
 | `-p, --project <path>` | TypeScript project config file of the watch mode            | `tsconfig.build.json` |
 
+The command exits with the exit code of the application, so a start that fails (an invalid config, a port in use, an
+unreachable database with `database.requiredOnStart`) fails the command too, for a container restarted on failure or
+a script. The watch mode keeps running and restarts the application instead.
+
 In watch mode the server also restarts when a file of the template or translation directories (`TEMPLATE_PATH`,
 `LOCALE_PATH`) changes, the Node runtime only while the last build succeeded.
 

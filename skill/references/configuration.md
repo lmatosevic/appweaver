@@ -821,11 +821,17 @@ you generated yourself, or provide the team ID, key ID and `.p8` private key and
 | `DATABASE_LOG_EVENTS`                   | enum[]   | `[]`                         | List of database events to log. Values: `query`, `info`, `warn`, `error`                                                                                                            |
 | `DATABASE_SLOW_QUERY_THRESHOLD`         | duration | `0`                          | Duration from which a query is logged as a warning by the `database` logger, milliseconds or a duration string, `0` to disable it.                                                  |
 | `DATABASE_SQLITE_JOURNAL_MODE`          | enum?    | -                            | Journal mode of a SQLite database: `wal` for faster writes, `delete` for the default of SQLite; unset, the file keeps its mode ([database.md](./database.md#sqlite-in-production)). |
+| `DATABASE_REQUIRED_ON_START`            | boolean  | `false`                      | Fail the start when the database cannot be reached, instead of logging the error and serving the requests until it can.                                                             |
 | `DATABASE_PROVIDER`                     | string   | `'auto'`                     | `auto` or `prisma`, or `none` for an application without a database.                                                                                                                |
 
 The application starts and keeps running while the database is unreachable, whatever its type. The connection is
 checked on startup, an unreachable database is logged as an error naming its URL without the password, and its queries
 fail until it is reachable again.
+
+`DATABASE_REQUIRED_ON_START=true` fails the start instead, with a `DATABASE_UNAVAILABLE` error naming the same URL: a
+wrong host or password stops the deployment rather than an instance answering its requests with errors. It checks the
+start only, so a database lost later still fails its queries until it is back, and an orchestrator restarting the
+instances restarts them until the database is reachable.
 
 ### File storage (STORAGE\_\*)
 

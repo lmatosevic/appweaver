@@ -336,6 +336,7 @@
       "logEvents": ["query", "info", "warn", "error"],
       "slowQueryThreshold": 0,
       "sqliteJournalMode": "wal",
+      "requiredOnStart": false,
       "provider": "auto"
     },
     "storage": {

@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import { startProject } from './start-project';
 
 /**
- * Registers the `start` command, starting the application.
+ * Registers the `start` command, starting the application and exiting with its exit code.
  *
  * @param {Command} program - The program to register the command on.
  */
@@ -24,6 +24,7 @@ export function startCommand(program: Command): void {
       const projectFile = command.getOptionValue('project');
       const watch = command.getOptionValue('watch');
 
-      await startProject(projectFile, watch);
+      // The exit code of the application, so a failed start fails the command
+      process.exitCode = await startProject(projectFile, watch);
     });
 }

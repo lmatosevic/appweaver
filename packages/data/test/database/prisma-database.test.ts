@@ -64,6 +64,7 @@ describe('prisma-database', () => {
     afterEach(() => {
       error.mockRestore();
       delete overrides.DATABASE_URL;
+      delete overrides.DATABASE_REQUIRED_ON_START;
     });
 
     test('connects and checks the connection', async () => {
@@ -93,6 +94,37 @@ describe('prisma-database', () => {
       (createClient as jest.Mock).mockReturnValue(next);
       await db.client<any>().post.create({});
       expect(next.post.create).toHaveBeenCalled();
+    });
+
+    test('fails the start on an unreachable database the start requires', async () => {
+      overrides.DATABASE_REQUIRED_ON_START = true;
+      overrides.DATABASE_URL =
+        'postgresql://helpdesk:secret@localhost:5432/helpdesk';
+      const failure = new Error('ECONNREFUSED');
+      root.$connect.mockRejectedValue(failure);
+
+      const rejection = await db.onInit().catch((e: unknown) => e);
+
+      expect(rejection).toBeInstanceOf(DatabaseError);
+      expect(rejection).toMatchObject({
+        code: ErrorCode.DatabaseUnavailable,
+        message:
+          'Cannot connect to the postgresql database at ' +
+          'postgresql://helpdesk:********@localhost:5432/helpdesk, which the start requires ' +
+          '(database.requiredOnStart)',
+        cause: failure
+      });
+      // The error is the one of the start, not logged twice
+      expect(error).not.toHaveBeenCalled();
+      expect(root.$disconnect).toHaveBeenCalled();
+    });
+
+    test('starts with a reachable database the start requires', async () => {
+      overrides.DATABASE_REQUIRED_ON_START = true;
+
+      await expect(db.onInit()).resolves.toBeUndefined();
+
+      expect(root.$queryRaw).toHaveBeenCalled();
     });
 
     test('fails the start on a client that cannot be loaded', async () => {
