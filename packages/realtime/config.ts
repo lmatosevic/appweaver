@@ -65,6 +65,6 @@ export const realtimeConfig = defineConfig('realtime', {
   STREAM_INPUT_MAX_SIZE: Size({ default: '10MB', minimum: 1 }),
   /** How long a shutting down instance waits for its calls to end, i.e. the answers of an LLM, after moving its
    * clients to the other instances (close code `1012`), milliseconds or a duration string, `0` to end them at once.
-   * Default: `30000` (30 sec). */
+   * Never more than 70 % of `app.shutdownTimeout`: raise both. Default: `30000` (30 sec). */
   SHUTDOWN_GRACE_PERIOD: Duration({ default: 30000 })
 });

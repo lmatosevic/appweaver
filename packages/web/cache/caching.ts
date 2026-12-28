@@ -265,8 +265,11 @@ function buildCacheKey(
   cache: RouteCache,
   cacheService: CacheService
 ): string {
-  // An entry per user only in the user scope, the default of an authenticated route
-  const scope = cache.scope ?? (config.public ? 'public' : 'user');
+  // An entry per user only in the user scope, the default of an authenticated route. A public route also knows a user
+  // sending credentials, whose response is never the one of the anonymous requests
+  const requested = cache.scope ?? (config.public ? 'public' : 'user');
+  const scope =
+    requested === 'public' && currentAuthUser() ? 'user' : requested;
   const user: AuthUser | undefined =
     scope === 'user' ? (currentAuthUser() ?? undefined) : undefined;
   // A custom key replaces the request, never the scope or the models evicting the entry

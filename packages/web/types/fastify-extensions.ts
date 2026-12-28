@@ -27,6 +27,10 @@ declare module 'fastify' {
       reply: FastifyReply
     ) => Promise<void>;
     authenticate: (authTypes?: AuthType[]) => any;
+    /** Authenticates a request of a public route carrying credentials, anonymous without them or with invalid ones. */
+    authenticateOptional: (
+      authTypes?: AuthType[]
+    ) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
     currentUser: () => AuthUser;
   }
 }

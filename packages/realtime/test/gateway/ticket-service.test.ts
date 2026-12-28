@@ -1,6 +1,7 @@
 // The users of the auth model as they are now, `undefined` for no auth model
 const mockUsers: { current?: Map<number, object | null> } = {};
 jest.mock('../../utils/auth-user', () => ({
+  ...jest.requireActual('../../utils/auth-user'),
   loadAuthUser: async (id: number) =>
     mockUsers.current ? (mockUsers.current.get(id) ?? null) : undefined
 }));
@@ -63,6 +64,25 @@ describe('TicketService', () => {
       const { ticket: token } = await tickets.issue(ticket);
 
       expect((await tickets.redeem(token)).user).toEqual(now);
+    });
+
+    test('keeps the user of a scoped API key narrowed to its scope', async () => {
+      const role = (id: number, name: string) => ({
+        id,
+        name,
+        permissions: []
+      });
+      mockUsers.current = new Map([
+        [1, { ...ticket.user, roles: [role(1, 'admin'), role(2, 'viewer')] }]
+      ]);
+      const { ticket: token } = await tickets.issue({
+        ...ticket,
+        apiKey: { id: 5, roles: [{ id: 2 }] }
+      });
+
+      const { user } = await tickets.redeem(token);
+
+      expect(user.roles.map(({ name }) => name)).toEqual(['viewer']);
     });
 
     test.each([

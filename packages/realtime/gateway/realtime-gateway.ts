@@ -1,4 +1,5 @@
 import {
+  appConfig,
   AuthUser,
   clientTraceContext,
   createLogger,
@@ -18,6 +19,7 @@ import {
   ResourceId,
   SpanKind,
   telemetryEnabled,
+  uncapitalize,
   uuidv4,
   withSpan
 } from '@appweaver/common';
@@ -56,7 +58,7 @@ import {
   SubscriptionRequest
 } from '../types';
 import { hasAccess } from '../utils/access';
-import { loadAuthUser } from '../utils/auth-user';
+import { ApiKeyScope, loadAuthUser, narrowUser } from '../utils/auth-user';
 import { subscriberRecord } from '../utils/event-record';
 import { resourceEventActions } from '../utils/resource-events';
 import { validatePayload } from '../utils/validate';
@@ -97,6 +99,8 @@ const USERS_CHANNEL = `${PUBSUB_CHANNEL_PREFIX}_users`;
 type UserMessage = {
   userId: string;
   change: 'revoke' | 'refresh';
+  /** Only the connections and the calls of this API key of the user */
+  apiKeyId?: string;
   from?: string;
 };
 
@@ -241,13 +245,20 @@ export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
    * Shuts the realtime connections of the instance down without losing the calls running on it, i.e. on a rolling
    * update: the new connections and calls are refused, the clients are told to reconnect to another instance (`1012`),
    * where they resume the streams of their calls relayed from this one, the ones streaming an input kept until it
-   * ends, then it waits for the calls to end, at most `realtime.shutdownGracePeriod` milliseconds, and closes the rest.
+   * ends, then it waits for the calls to end, at most `realtime.shutdownGracePeriod` milliseconds and 70 % of
+   * `app.shutdownTimeout`, and closes the rest.
    *
    * @return {Promise<void>} Resolves once every connection is closed.
    */
   public async drain(): Promise<void> {
     this._draining = true;
-    const deadline = Date.now() + realtimeConfig.SHUTDOWN_GRACE_PERIOD;
+    // Ended here before the stop of the application is, so the clients are told
+    const deadline =
+      Date.now() +
+      Math.min(
+        realtimeConfig.SHUTDOWN_GRACE_PERIOD,
+        appConfig.SHUTDOWN_TIMEOUT * 0.7 || Infinity
+      );
 
     for (;;) {
       for (const connection of [...this._connections.values()]) {
@@ -514,7 +525,7 @@ export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
    * @param {unknown} payload - The payload of the call.
    * @param {RealtimeActionContext} actionContext - The user and the transport of the call.
    * @param {Object} [options] - The subscriber of the stream, the receiver of the bytes the client may send again,
-   * and the `traceparent` of the message of a WebSocket client.
+   * the API key of the user, and the `traceparent` of the message of a WebSocket client.
    * @return {ActionCall} The call, its `done` settling with the result of an action without a stream.
    * @throws {RealtimeError} `REALTIME_ACTION_UNKNOWN`, `REALTIME_ACTION_DENIED`, `REALTIME_PAYLOAD_INVALID`, or
    * `REALTIME_MESSAGE_INVALID` for an action without a stream or an input, or with an input over HTTP.
@@ -526,6 +537,7 @@ export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
     options: {
       sink?: StreamSink;
       onCredit?: (bytes: number) => void;
+      apiKey?: ApiKeyScope | null;
       traceparent?: string;
     } = {}
   ): ActionCall & { done: Promise<unknown> } {
@@ -557,6 +569,7 @@ export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
       : undefined;
     const call = new ActionCall(action, user, output, input);
     call.connectionId = actionContext.connectionId;
+    call.apiKey = options.apiKey;
 
     this._calls.set(call.id, call);
     call.signal.addEventListener(
@@ -627,6 +640,10 @@ export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
     connection: RealtimeConnection,
     data: string
   ): Promise<void> {
+    // The socket of a closed connection still delivers messages until its client closes it too
+    if (connection.closed) {
+      return;
+    }
     let message: RealtimeClientMessage | undefined;
 
     try {
@@ -654,7 +671,11 @@ export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
         // messages, while its actions run at once
         const queued = (this._queues.get(connection.id) ?? Promise.resolve())
           .catch(() => undefined)
-          .then(() => this.dispatchMessage(connection, current));
+          .then(() =>
+            connection.closed
+              ? undefined
+              : this.dispatchMessage(connection, current)
+          );
         this._queues.set(connection.id, queued);
         await queued;
       } else {
@@ -692,6 +713,9 @@ export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
     connection: RealtimeConnection,
     data: Uint8Array
   ): boolean {
+    if (connection.closed) {
+      return true;
+    }
     const length = data[1] ?? 0;
     if (data[0] !== INPUT_FRAME || data.length < 2 + length || length === 0) {
       return false;
@@ -866,6 +890,7 @@ export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
       },
       {
         sink,
+        apiKey: connection.auth.apiKey,
         traceparent: message.traceparent,
         // The bytes read are given back in halves of the window
         onCredit: (bytes) => {
@@ -1410,7 +1435,8 @@ export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
               }
             }
 
-            const userKey = String(connection.user?.id ?? '');
+            // The connections of an API key see less than the others of its owner
+            const userKey = `${connection.user?.id ?? ''}:${connection.auth.apiKey?.id ?? ''}`;
             if (!access.has(userKey)) {
               access.set(userKey, this.resourceAccess(connection.user, event));
             }
@@ -1594,8 +1620,9 @@ export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
   }
 
   /**
-   * Revokes the connections of the users of the auth model who log out, are disabled or deleted, refreshes the ones of
-   * the users changed otherwise, and applies the changes every instance publishes to its own connections.
+   * Revokes the connections of the users of the auth model who log out, are disabled or deleted, and the ones of an API
+   * key changed or deleted, whose client connects again with the key as it is now. Refreshes the ones of the users
+   * changed otherwise, and applies the changes every instance publishes to its own connections.
    *
    * @internal
    */
@@ -1608,10 +1635,11 @@ export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
 
     const publish = (
       user: Pick<AuthUser, 'id'>,
-      change: UserMessage['change']
+      change: UserMessage['change'],
+      apiKeyId?: string
     ) =>
-      this.publishUser({ userId: String(user.id), change }).catch((e) =>
-        logger.error(e, 'Realtime user change publish failed')
+      this.publishUser({ userId: String(user.id), change, apiKeyId }).catch(
+        (e) => logger.error(e, 'Realtime user change publish failed')
       );
 
     if (events && service) {
@@ -1631,6 +1659,21 @@ export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
           ({ current }) => void publish(current, 'revoke')
         )
       );
+      const ownerKey = `${uncapitalize(service.modelName)}Id`;
+      for (const action of ['update', 'delete'] as const) {
+        this._listeners.push(
+          events.onResourceEvent<Record<string, ResourceId>>(
+            'ApiKey',
+            action,
+            ({ current }) =>
+              void publish(
+                { id: current[ownerKey] },
+                'revoke',
+                String(current.id)
+              )
+          )
+        );
+      }
     }
 
     // Also without an auth model, so `revoke` closes the connections of a user authenticated otherwise
@@ -1695,17 +1738,20 @@ export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
   private async applyUserChange({
     userId,
     change,
+    apiKeyId,
     from
   }: UserMessage): Promise<void> {
     // Applied already by this instance, whose publish of it failed
     if (from === this._instanceId) {
       return;
     }
+    const ofKey = (apiKey?: ApiKeyScope | null) =>
+      apiKeyId === undefined || String(apiKey?.id) === apiKeyId;
     const connections = [...this._connections.values()].filter(
-      (c) => c.user && String(c.user.id) === userId
+      (c) => c.user && String(c.user.id) === userId && ofKey(c.auth.apiKey)
     );
     const calls = [...this._calls.values()].filter(
-      (call) => call.userId === userId
+      (call) => call.userId === userId && ofKey(call.apiKey)
     );
     if (connections.length === 0 && calls.length === 0) {
       return;
@@ -1724,13 +1770,13 @@ export class RealtimeGateway implements OnReady, OnDestroy, IMetricsSource {
     }
 
     for (const call of calls) {
-      call.user = user;
-      if (!hasAccess(user, call.action.config)) {
+      call.user = narrowUser(user, call.apiKey);
+      if (!hasAccess(call.user, call.action.config)) {
         call.fail(deniedAction(call.action.name));
       }
     }
     for (const connection of connections) {
-      connection.auth.user = user;
+      connection.auth.user = narrowUser(user, connection.auth.apiKey);
       await this.recheckSubscriptions(connection);
     }
     logger.debug({ userId }, 'Realtime connections of a user refreshed');

@@ -43,7 +43,7 @@ await orderShipped.publish({ orderId: 7, customerId: 1, carrier: 'DHL' }); // va
 ```
 
 | Option                           | Description                                                                               |
-|----------------------------------|-------------------------------------------------------------------------------------------|
+| -------------------------------- | ----------------------------------------------------------------------------------------- |
 | `name`                           | `[a-zA-Z0-9][\w.:-]*`, unique, never starting with `resource:`                            |
 | `payload`, `params`              | TypeBox schemas of the payloads and of the subscription parameters                        |
 | `public`, `roles`, `permissions` | Who may subscribe, see [Access](#access)                                                  |
@@ -129,9 +129,10 @@ The records of the pub/sub messages hold the hidden fields, so the Redis server 
 > ```ts
 > createPolicy({
 >   modelName: 'post',
->   readRestrictions: (user) => ({
->     team: { members: { some: { userId: user?.id } } }
->   }),
+>   readRestrictions: (user) =>
+>     user
+>       ? { team: { members: { some: { userId: user.id } } } }
+>       : { id: { in: [] } },
 >   events: (user, { current }) =>
 >     !!user && userTeamIds(user).includes(current.teamId)
 > });
@@ -257,7 +258,7 @@ radio.open('jazz').write(frame, { sync: true }); // a chunk a listener can start
 ```
 
 | Option                           | Description                                                                                                         |
-|----------------------------------|---------------------------------------------------------------------------------------------------------------------|
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `name`                           | `[a-zA-Z0-9][\w.:-]*`, unique, subscribed to as the channel `stream:<name>`                                         |
 | `codec`                          | `text` (default), `json` or `binary`                                                                                |
 | `mimeType`                       | The media type of a `binary` stream, told to the clients                                                            |
@@ -319,7 +320,7 @@ createRealtimeAction({
 ```
 
 | Option     | Description                                                                                                                        |
-|------------|------------------------------------------------------------------------------------------------------------------------------------|
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `codec`    | `text` (default), `json` or `binary` (`Uint8Array` chunks)                                                                         |
 | `mimeType` | The media type of a `binary` input, told to the clients                                                                            |
 | `chunk`    | The TypeBox schema of the chunks of a `json` input, checked in every environment                                                   |
@@ -342,7 +343,7 @@ createRealtimeAction({
 ### Costs
 
 | Per chunk      | Streams                                                                    |
-|----------------|----------------------------------------------------------------------------|
+| -------------- | -------------------------------------------------------------------------- |
 | Access checks  | None (once per subscription)                                               |
 | Encoding       | One `JSON.stringify`, shared by every subscriber                           |
 | Pub/sub, Redis | None locally; one publish per batch only while another instance subscribes |
@@ -424,7 +425,8 @@ Every check of a stream runs once, when a client subscribes, and again when its 
 ```ts
 createPolicy({
   modelName: 'chatRoom',
-  readRestrictions: (user) => ({ members: { some: { userId: user?.id } } })
+  readRestrictions: (user) =>
+    user ? { members: { some: { userId: user.id } } } : { id: { in: [] } }
 });
 
 export const roomAnswer = createStream({
@@ -444,7 +446,7 @@ the user does not (a member removed from a room) applies at the next subscriptio
 A change of a user reaches their connections and their calls on every instance, over the WebSocket and HTTP alike:
 
 | Change                                 | Subscriptions to streams                           | Calls (streaming actions, inputs)                                        |
-|----------------------------------------|----------------------------------------------------|--------------------------------------------------------------------------|
+| -------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------ |
 | Logout (`logoutAt`, a password change) | Their connections closed (`4401`), no reconnection | Ended at once with `REALTIME_ACTION_DENIED`, never left to linger        |
 | Disabling, deletion                    | The same                                           | The same                                                                 |
 | Other roles or permissions             | Checked again, the lost ones removed with an error | Ended with `REALTIME_ACTION_DENIED` when the action is no longer allowed |
@@ -467,18 +469,19 @@ the readiness answers `503`, then the realtime part of the instance drains befor
    relayed from the draining instance, which keeps generating it, checked as the same user. Cancelling it on the new
    instance cancels it on the owner;
 4. it waits for its calls to end, the ones over HTTP too, at most `realtime.shutdownGracePeriod` milliseconds
-   (`30000`), ends the rest with `REALTIME_SHUTTING_DOWN`, and closes what remains with `1001`.
+   (`30000`) and 70 % of `app.shutdownTimeout` (`10s`, so 7 seconds unless raised), ends the rest with `REALTIME_SHUTTING_DOWN`, and closes what remains with `1001`.
 
 | Part                                 | On a rolling update                                                                                                                                                      |
-|--------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Channels, resource events            | Subscribed again on another instance; the events published during the reconnection are lost                                                                              |
 | Streams of a key (`createStream`)    | Subscribed again, a stream of a surviving instance resumed from its last chunk; the producer of a stream on the stopping instance stops with it (`REALTIME_STREAM_LOST`) |
 | Streaming actions over the WebSocket | Resumed on another instance, relayed from the draining one until they end, within the grace period                                                                       |
 | Streaming actions over HTTP          | Kept on their connection until they end, within the grace period                                                                                                         |
 | Inputs                               | Their connection kept until the client ends the input, within the grace period                                                                                           |
 
-Set the termination grace period of the platform (`terminationGracePeriodSeconds` of Kubernetes) above
-`realtime.shutdownGracePeriod`, and the generations to fit in it. A crash or a kill loses the calls of the instance:
+For generations longer than 7 seconds raise `app.shutdownTimeout` (`45s` gives them the 30 seconds of
+`realtime.shutdownGracePeriod`), and the termination grace period of the platform (`terminationGracePeriodSeconds` of
+Kubernetes) to it. A crash or a kill loses the calls of the instance:
 the clients get `REALTIME_STREAM_NOT_FOUND` when resuming, and call again. The tickets and the relay between the
 instances need the `redis` providers of `Memory` and `PubSub`.
 
@@ -487,10 +490,12 @@ instances need the `redis` providers of `Memory` and `PubSub`.
 A browser cannot send the `Authorization` header with an `EventSource` or a `WebSocket`, so the client asks for a ticket
 with its credentials, used once and valid `realtime.ticketTtl` milliseconds on every instance (kept in the `Memory`,
 with the user but never their password hash). The user is loaded again when the ticket is redeemed, refused once
-deleted, disabled or logged out since.
+deleted, disabled or logged out since. A connection opened by an API key keeps the scope of the key (its roles and
+permissions), and closes when the key expires. Changing or deleting the key closes its connections, whose clients
+connect again with the key as it is now.
 
 | Route                                              | Description                                                                                                    |
-|----------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `POST <api>/realtime/ticket`                       | `{ ticket, expiresIn }`, any authentication                                                                    |
 | `GET <api>/realtime/ws?ticket=`                    | The WebSocket, described by the `x-appweaver-realtime` extension                                               |
 | `GET <api>/realtime/events?ticket=&subscriptions=` | The SSE stream of the subscriptions of the query, a JSON array; a change reopens it                            |
@@ -522,7 +527,7 @@ they end (the expiry of their ticket's token, `realtime.connectionMaxAge`).
 Every message is a JSON object: a WebSocket text frame, or the `data` of an SSE event whose `id` is the `eventId`.
 
 | Client → server (WebSocket)                                                   | Answer                                                             |
-|-------------------------------------------------------------------------------|--------------------------------------------------------------------|
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `{ type: 'subscribe', id, channel, params?, filter? }`                        | `{ type: 'subscribed', id }`                                       |
 | `{ type: 'subscribe', id, channel: 'stream:<name>', key?, params?, resume? }` | `{ type: 'subscribed', id }`, then the streams                     |
 | `{ type: 'unsubscribe', id }`                                                 | `{ type: 'unsubscribed', id }`                                     |
@@ -548,15 +553,15 @@ receives the same encoded frame: `{ type: 'chunk', sid, seq, data, sync? }` (`da
 `{ type: 'stream.error', sid, seq, error }`. A subscription resumes a stream of its key with
 `resume: { streamId, seq }`, from the chunks kept.
 
-| Close code | Meaning                                          |
-|------------|--------------------------------------------------|
-| `1001`     | The server shuts down                            |
-| `1012`     | The server restarts, reconnect at once elsewhere |
-| `1008`     | A binary message                                 |
-| `4401`     | The authentication expired                       |
-| `4403`     | The ticket is missing or invalid                 |
-| `4408`     | The client reads too slowly                      |
-| `4429`     | Too many connections of the instance, user or IP |
+| Close code | Meaning                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| `1001`     | The server shuts down                                                                                   |
+| `1012`     | The server restarts, reconnect at once elsewhere                                                        |
+| `1008`     | A binary message                                                                                        |
+| `4401`     | The authentication expired                                                                              |
+| `4403`     | The ticket is missing or invalid                                                                        |
+| `4408`     | The client reads too slowly (an event over `realtime.sendBufferLimit`; its own messages wait meanwhile) |
+| `4429`     | Too many connections of the instance, user or IP                                                        |
 
 ## Client
 

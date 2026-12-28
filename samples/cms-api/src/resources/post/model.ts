@@ -93,7 +93,8 @@ export default createModel({
         }
       }
     },
-    // Matched by slug, so an existing tag is reused instead of duplicated
+    // Matched by slug, so an existing tag is reused instead of duplicated. It is
+    // shared by every post, so it is renamed by an admin through its own routes
     tags: {
       model: 'Tag',
       type: 'manyToMany',
@@ -102,8 +103,7 @@ export default createModel({
       input: {
         type: 'all',
         uniqueKey: 'slug',
-        allowCreate: true,
-        allowUpdate: true
+        allowCreate: true
       }
     },
     comments: {
@@ -116,7 +116,8 @@ export default createModel({
       },
       output: {
         type: 'single',
-        count: true
+        count: true,
+        view: 'public'
       }
     },
     pinnedComment: {
@@ -127,7 +128,8 @@ export default createModel({
       required: false,
       onDelete: 'setNull',
       output: {
-        type: 'single'
+        type: 'single',
+        view: 'public'
       }
     }
   },

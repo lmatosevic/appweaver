@@ -32,7 +32,8 @@ describe('createAuthModel', () => {
         type: 'oneToMany',
         mappedBy: 'user',
         input: { type: 'none' },
-        output: { type: 'none' }
+        output: { type: 'none' },
+        filter: false
       });
     }
   );

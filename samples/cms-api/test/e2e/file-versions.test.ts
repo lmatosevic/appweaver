@@ -94,6 +94,14 @@ describe('File versions', () => {
         update: {},
         create: { name: 'User' }
       });
+    // Only an admin changes the comments
+    const admin = await inject<any>(Database)
+      .client()
+      .role.upsert({
+        where: { name: 'Admin' },
+        update: {},
+        create: { name: 'Admin' }
+      });
 
     // Registered without a password, so signed in with tokens of its own,
     // signed by the server once its plugins are loaded
@@ -104,6 +112,7 @@ describe('File versions', () => {
       undefined,
       { firstName: 'File', lastName: 'Versions' }
     );
+    await injectService('User').update(user.id, { roles: [{ id: admin.id }] });
     const { accessToken } = await inject(AuthService).generateAuthTokens(user);
     auth = { authorization: `Bearer ${accessToken}` };
     authorId = user.id as number;

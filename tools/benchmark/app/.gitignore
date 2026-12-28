@@ -1,0 +1,6 @@
+/dist
+/data
+/database/*/
+!/database/seeders/
+/src/types
+/appweaver.schema.json

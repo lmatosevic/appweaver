@@ -21,6 +21,10 @@ export default apiKeyConfig.ENABLED
         }
         return resource[`${authFieldName}Id`] === user.id;
       },
+      writeRestrictions: (user, _data, action) =>
+        user && action === 'create'
+          ? { [authModelField()]: { id: user.id } }
+          : null,
       readRestrictions: (user) =>
         user
           ? { [authModelField()]: { id: user.id } }

@@ -15,6 +15,7 @@ import { recordGeneratedColumns } from './generated-columns-migration';
 import { createSqlMigration } from './sql-migration';
 import { verifyDeployment } from './verify-migration';
 import { localMigrations } from '../migrate/plan-migrations';
+import { prepareReset } from '../migrate/prepare-reset';
 import { runSqlMigrations } from '../migrate/sql-migrations';
 
 /**
@@ -183,7 +184,9 @@ export function migrationCommand(program: Command): void {
       }
 
       setAiDangerousActionConsent();
-      const code = await runProcess('prisma', args);
+      const code =
+        (await prepareReset('migration reset')) ||
+        (await runProcess('prisma', args));
       if (code !== 0) {
         return process.exit(code);
       }

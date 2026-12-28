@@ -23,6 +23,7 @@ export enum ErrorCode {
   ContextDefinitionMissing = 'CONTEXT_DEFINITION_MISSING',
   ContextDefinitionDuplicate = 'CONTEXT_DEFINITION_DUPLICATE',
   ContextServerUnavailable = 'CONTEXT_SERVER_UNAVAILABLE',
+  ContextShutdownTimeout = 'CONTEXT_SHUTDOWN_TIMEOUT',
 
   // Modules
   ModuleInvalid = 'MODULE_INVALID',

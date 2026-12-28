@@ -71,6 +71,9 @@ describe('resources', () => {
     expect(modelSchema('Payment')).toMatch(
       /idempotencyKey\s+String\?\s+@unique/
     );
+    expect(modelSchema('PaymentSubscription')).toMatch(
+      /idempotencyKey\s+String\?\s+@unique/
+    );
     expect(modelSchema('PaymentWebhookEvent')).toContain(
       '@@unique([provider, providerEventId])'
     );

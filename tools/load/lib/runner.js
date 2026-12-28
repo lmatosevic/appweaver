@@ -90,7 +90,7 @@ async function runScenario({ baseUrl, scenario, context, headers, connections, d
   };
 }
 
-const adminEmail = process.env.LOAD_ADMIN_EMAIL || 'admin@appweaver.co';
+const adminEmail = process.env.LOAD_ADMIN_EMAIL || 'admin@example.com';
 const adminPassword = process.env.LOAD_ADMIN_PASSWORD || 'Load-test-password-1';
 
 /**

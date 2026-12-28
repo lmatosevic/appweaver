@@ -6,6 +6,7 @@
       "description": "Appweaver - the backend framework for AI-first development",
       "hostname": "http://localhost:5000",
       "typeBase": "urn:appweaver",
+      "shutdownTimeout": "10s",
       "runtime": "node",
       "buildPath": "./dist",
       "sourcePath": "./src",
@@ -334,6 +335,7 @@
       "aiDangerousActionsEnabled": true,
       "logEvents": ["query", "info", "warn", "error"],
       "slowQueryThreshold": 0,
+      "sqliteJournalMode": "wal",
       "provider": "auto"
     },
     "storage": {
@@ -357,7 +359,8 @@
     },
     "image": {
       "provider": "auto",
-      "processing": "inline"
+      "processing": "inline",
+      "maxPixels": 65000000
     },
     "audio": {
       "provider": "auto",
@@ -575,6 +578,7 @@
       "logPrompts": false,
       "healthCheckEndpoints": [],
       "queueConcurrency": 4,
+      "queueTimeout": "10m",
       "streamFlushInterval": 50
     },
     "mailer": {
@@ -868,7 +872,7 @@
       "path": "./locales"
     },
     "system": {
-      "adminInitialEmail": "admin@appweaver.co",
+      "adminInitialEmail": "admin@example.com",
       "adminInitialPassword": "Password1!"
     }
   },

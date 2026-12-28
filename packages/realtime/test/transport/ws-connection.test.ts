@@ -11,11 +11,18 @@ class FakeSocket extends EventEmitter {
   public bufferedAmount = 5;
   public sent: string[] = [];
   public pings = 0;
+  public isPaused = false;
   public terminated = false;
   public closedWith?: [number, string];
 
   send(data: string) {
     this.sent.push(data);
+  }
+  pause() {
+    this.isPaused = true;
+  }
+  resume() {
+    this.isPaused = false;
   }
   ping() {
     this.pings++;
@@ -76,5 +83,46 @@ describe('WsConnection', () => {
 
     expect(socket.closedWith).toEqual([1001, 'Bye']);
     expect(socket.pings).toBe(0);
+  });
+
+  describe('with fake timers', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    test('destroys the socket of a client not answering its close', () => {
+      const ignoring = new FakeSocket();
+      const answering = new FakeSocket();
+      for (const socket of [ignoring, answering]) {
+        new WsConnection(auth, socket as never).close(
+          RealtimeCloseCode.GoingAway,
+          'Bye'
+        );
+      }
+
+      answering.emit('close');
+      jest.advanceTimersByTime(2000);
+
+      expect(ignoring.terminated).toBe(true);
+      expect(answering.terminated).toBe(false);
+    });
+
+    test('reads no message of a client over the limit until its buffer empties', () => {
+      const socket = new FakeSocket();
+      const connection = new WsConnection(auth, socket as never);
+
+      connection.throttle(5);
+      expect(socket.isPaused).toBe(false);
+
+      socket.bufferedAmount = 6;
+      connection.throttle(5);
+      connection.throttle(5);
+      jest.advanceTimersByTime(200);
+      expect(socket.isPaused).toBe(true);
+
+      socket.bufferedAmount = 5;
+      jest.advanceTimersByTime(50);
+      expect(socket.isPaused).toBe(false);
+      expect(jest.getTimerCount()).toBe(0);
+    });
   });
 });

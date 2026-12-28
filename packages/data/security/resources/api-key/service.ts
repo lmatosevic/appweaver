@@ -2,8 +2,11 @@ import { makeHash, randomString, uncapitalize } from '@appweaver/common';
 import { apiKeyConfig } from '../../auth-config';
 import { createService } from '../../../factory/create-service';
 import { checkApiKeyScope, resourceAuthModel } from '../../helper';
-import { injectService, currentAuthUser } from '@appweaver/core';
+import { currentAuthUser } from '@appweaver/core';
 import { ApiKey } from '../../../types/generated';
+
+/** The secrets of the keys being created, by the data they are created from. */
+const secrets = new WeakMap<object, string>();
 
 export default apiKeyConfig.ENABLED
   ? createService({
@@ -11,12 +14,15 @@ export default apiKeyConfig.ENABLED
       beforeCreate: (data: ApiKey) => {
         checkScope(data);
 
-        data.key = randomString(64, {
+        const secret = randomString(64, {
           numbers: true,
           lowercase: true,
           uppercase: true
         });
-        data.keyHash = makeHash(data.key);
+        secrets.set(data, secret);
+        // The secret is returned once and never stored, only its hash and a mask to recognize it by
+        data.key = `${secret.slice(0, 4)}...${secret.slice(-4)}`;
+        data.keyHash = makeHash(secret);
 
         // The owner is the current user, or the one the application's own call gives
         const user = currentAuthUser();
@@ -41,12 +47,8 @@ export default apiKeyConfig.ENABLED
       beforeUpdate: (_id, data: Partial<ApiKey>) => {
         checkScope(data);
       },
-      afterCreate: async (data: ApiKey) => {
-        const service = injectService('ApiKey');
-        await service.update(data.id, {
-          key: `${data.key.slice(0, 4)}...${data.key.slice(-4)}`
-        });
-        data.key = `${data.id}${apiKeyConfig.DELIMITER}${data.key}`;
+      afterCreate: (apiKey: ApiKey, data: ApiKey) => {
+        apiKey.key = `${apiKey.id}${apiKeyConfig.DELIMITER}${secrets.get(data)}`;
       }
     })
   : undefined;

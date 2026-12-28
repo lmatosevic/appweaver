@@ -30,8 +30,10 @@ export const apiKeyConfig = defineConfig('security.apiKey', {
 });
 
 export const systemConfig = defineConfig('system', {
-  /** Initial admin account email created on the first run. Default: `'admin@appweaver.co'`. */
-  ADMIN_INITIAL_EMAIL: Type.String({ default: 'admin@appweaver.co' }),
+  /**
+   * Initial admin account email created on the first run. An address of your own domain, since the
+   * password reset of the account is sent to it. Default: `'admin@example.com'`, which receives no mail. */
+  ADMIN_INITIAL_EMAIL: Type.String({ default: 'admin@example.com' }),
   /** Initial admin account password. */
   ADMIN_INITIAL_PASSWORD: Type.Optional(Type.String())
 });

@@ -148,9 +148,15 @@ export class PaymentSync {
       if (!local) {
         return { record: null, events };
       }
+      // Closed here without an answer of the gateway, i.e. by `payments.pendingTtl`, though it took the money
+      const from: PaymentStatus =
+        local.status === 'canceled' &&
+        !local.providerPaymentId &&
+        PAID.includes(payment.status)
+          ? 'pending'
+          : local.status;
       const pays =
-        PAID.includes(payment.status) &&
-        canTransition(local.status, payment.status);
+        PAID.includes(payment.status) && canTransition(from, payment.status);
       const mismatch =
         pays && !accepted ? amountMismatch(local, payment) : null;
       if (mismatch) {
@@ -190,7 +196,7 @@ export class PaymentSync {
       }
       const previous = local.status;
       const moves =
-        payment.status !== previous && canTransition(previous, payment.status);
+        payment.status !== previous && canTransition(from, payment.status);
       if (moves) {
         const now = new Date();
         const moved = await this._store.payments.updateWhere(
@@ -198,8 +204,8 @@ export class PaymentSync {
           {
             ...patch,
             status: payment.status,
-            ...(payment.status === 'succeeded' ? { paidAt: now } : {}),
-            ...(payment.status === 'canceled' ? { canceledAt: now } : {})
+            canceledAt: payment.status === 'canceled' ? now : null,
+            ...(payment.status === 'succeeded' ? { paidAt: now } : {})
           }
         );
         if (moved === 0) {
@@ -446,7 +452,8 @@ export class PaymentSync {
 
   /**
    * Applies a subscription of a gateway to its record: the one with its ID, the one its metadata or the given ID
-   * names, or a new one for a known customer. A canceled subscription never changes again.
+   * names, or a new one for a known customer. A canceled subscription never changes again, but one closed here without
+   * an answer of the gateway, which started it.
    *
    * @param {string} provider - The name of the gateway.
    * @param {GatewaySubscription} subscription - The subscription of the gateway.
@@ -471,7 +478,8 @@ export class PaymentSync {
         return { record: null, events };
       }
       const { local, created } = found;
-      if (local.status === 'canceled' && !created) {
+      const lost = !local.providerSubscriptionId;
+      if (local.status === 'canceled' && !created && !lost) {
         return { record: local, events };
       }
 
@@ -514,7 +522,7 @@ export class PaymentSync {
       const refs = { userId: record.userId, subscriptionId: record.id };
       const started =
         STARTED.includes(record.status) &&
-        (created || previous === 'incomplete');
+        (created || lost || previous === 'incomplete');
       if (started) {
         events.push(await this.event('subscription.created', provider, refs));
       } else if (record.status !== previous && record.status === 'canceled') {
@@ -759,9 +767,13 @@ export class PaymentSync {
       {
         providerPaymentId: payment.id,
         livemode: payment.livemode,
-        status: canTransition(local.status, 'processing')
-          ? 'processing'
-          : local.status,
+        // A canceled one is held only when it was closed here without an answer of its gateway
+        status:
+          local.status === 'canceled' ||
+          canTransition(local.status, 'processing')
+            ? 'processing'
+            : local.status,
+        canceledAt: null,
         failureCode: AMOUNT_MISMATCH,
         failureMessage: reason
       }

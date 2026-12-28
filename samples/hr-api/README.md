@@ -19,7 +19,7 @@ performance reviews. Every company is a tenant, seeing and changing its own reco
 | Self-relation for the reporting line (`manager` / `reports` with a count)              | [`resources/employee/model.ts`](src/resources/employee/model.ts)                          |
 | **Permission** based access instead of roles, roles only group permissions             | [`features/access/permissions.ts`](src/features/access/permissions.ts)                    |
 | Row level read restrictions: own records, the team's, or everyone's                    | [`features/access/team-restriction.ts`](src/features/access/team-restriction.ts)          |
-| Write restrictions guarding the fields only HR may change                              | [`resources/employee/policy.ts`](src/resources/employee/policy.ts)                        |
+| Write restrictions guarding the fields only HR may change, never above their permissions                              | [`resources/employee/policy.ts`](src/resources/employee/policy.ts)                        |
 | Protected files with custom `canAccess` checks (contracts, doctor's notes)             | [`resources/employee-document/policy.ts`](src/resources/employee-document/policy.ts)      |
 | Custom routes with a transactional workflow (approve, reject, cancel)                  | [`features/leave/`](src/features/leave/leave-routes.ts)                                   |
 | Service hooks: generated employee numbers, business day counting, overlap checks       | [`resources/leave-request/service.ts`](src/resources/leave-request/service.ts)            |
@@ -70,6 +70,10 @@ The roles and their permissions are shared by every company: a role holder acts 
 | `Payroll`  | `payroll:read`, `payroll:write`                                                                              |
 | `Manager`  | `leave:approve`, `review:write`                                                                              |
 | `Employee` | none, every employee holds it                                                                                |
+
+HR opens and changes the accounts, but nobody grants a role with a permission they do not hold, or changes the roles,
+the sign-in or the status of an account holding one ([`grants.ts`](src/features/access/grants.ts)): HR makes a
+`Manager`, only an `Admin` makes a `Payroll` user or another `Admin`.
 
 ## Getting started
 

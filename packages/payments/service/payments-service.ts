@@ -29,7 +29,11 @@ import {
   PaymentTransactionRecord
 } from '../types';
 import { normalizeCurrency, validateAmount } from '../utils/money-util';
-import { isFinalStatus, OPEN_STATUSES } from '../utils/status-util';
+import {
+  isFinalStatus,
+  isResendable,
+  OPEN_STATUSES
+} from '../utils/status-util';
 import { traceGatewayCall } from '../utils/telemetry';
 import { PaymentEvents } from './payment-events';
 import { isUniqueViolation, PaymentStore } from './payment-store';
@@ -300,15 +304,17 @@ export class PaymentsService implements OnInit, IHealthCheck {
   ): Promise<PaymentResult> {
     const currency = this.currency(input);
     const existing = await this.findByKey(input, currency, 'createPayment');
-    if (existing) {
+    if (existing && !isUnsent(existing)) {
       return this.resume(existing);
     }
     validateAmount(input.amount, currency);
-    const provider = this._registry.select({
-      ...input,
-      currency,
-      userId: toId(input.userId)
-    });
+    const provider =
+      existing?.provider ??
+      this._registry.select({
+        ...input,
+        currency,
+        userId: toId(input.userId)
+      });
     const customer = await this.customerOf(input, provider);
     const method = input.paymentMethodId
       ? await this.methodOf(input.paymentMethodId, customer)
@@ -318,17 +324,19 @@ export class PaymentsService implements OnInit, IHealthCheck {
       await this.require(provider, 'manualCapture');
     }
 
-    const created = await this.createRecord(input, {
-      provider,
-      currency,
-      captureMethod,
-      customerId: customer?.id ?? null,
-      paymentMethodId: method?.id ?? null
-    });
-    if (!created.created) {
-      return this.resume(created.record);
+    const created =
+      existing ??
+      (await this.createRecord(input, {
+        provider,
+        currency,
+        captureMethod,
+        customerId: customer?.id ?? null,
+        paymentMethodId: method?.id ?? null
+      }));
+    if (!isUnsent(created)) {
+      return this.resume(created);
     }
-    const { record } = created;
+    const record = resendable(created);
 
     let payment: GatewayPayment;
     try {
@@ -387,29 +395,33 @@ export class PaymentsService implements OnInit, IHealthCheck {
   ): Promise<PaymentResult> {
     const currency = this.currency(input);
     const existing = await this.findByKey(input, currency, 'createCheckout');
-    if (existing) {
+    if (existing && !isUnsent(existing)) {
       return this.resume(existing);
     }
     validateAmount(input.amount, currency);
-    const provider = this._registry.select({
-      ...input,
-      currency,
-      userId: toId(input.userId)
-    });
+    const provider =
+      existing?.provider ??
+      this._registry.select({
+        ...input,
+        currency,
+        userId: toId(input.userId)
+      });
     await this.require(provider, 'checkout');
     const captureMethod = input.captureMethod ?? 'automatic';
     const customer = await this.customerOf(input, provider);
-    const created = await this.createRecord(input, {
-      provider,
-      currency,
-      captureMethod,
-      customerId: customer?.id ?? null,
-      paymentMethodId: null
-    });
-    if (!created.created) {
-      return this.resume(created.record);
+    const created =
+      existing ??
+      (await this.createRecord(input, {
+        provider,
+        currency,
+        captureMethod,
+        customerId: customer?.id ?? null,
+        paymentMethodId: null
+      }));
+    if (!isUnsent(created)) {
+      return this.resume(created);
     }
-    const { record } = created;
+    const record = resendable(created);
 
     const checkout = await this.call(provider, 'createCheckout', (gateway) =>
       gateway.createCheckout({
@@ -962,13 +974,18 @@ export class PaymentsService implements OnInit, IHealthCheck {
     return method;
   }
 
-  /** Stores the payment before the gateway is called, so its webhooks always find it. @internal */
+  /**
+   * Stores the payment before the gateway is called, so its webhooks always find it, or returns the one another call
+   * stored with the idempotency key first.
+   *
+   * @internal
+   */
   private async createRecord(
     input: CreatePaymentInput | CreateCheckoutInput,
     data: Partial<PaymentRecord>
-  ): Promise<{ record: PaymentRecord; created: boolean }> {
+  ): Promise<PaymentRecord> {
     try {
-      const record = await this._store.payments.create({
+      return await this._store.payments.create({
         ...data,
         status: 'pending',
         amount: input.amount,
@@ -980,7 +997,6 @@ export class PaymentsService implements OnInit, IHealthCheck {
         idempotencyKey: input.idempotencyKey ?? null,
         metadata: input.metadata ?? null
       });
-      return { record, created: true };
     } catch (e) {
       const existing = isUniqueViolation(e)
         ? await this.findByKey(input, data.currency!, 'createPayment')
@@ -988,7 +1004,7 @@ export class PaymentsService implements OnInit, IHealthCheck {
       if (!existing) {
         throw e;
       }
-      return { record: existing, created: false };
+      return existing;
     }
   }
 
@@ -1189,6 +1205,26 @@ function isHeld(record: PaymentRecord): boolean {
   return (
     record.failureCode === AMOUNT_MISMATCH && !isFinalStatus(record.status)
   );
+}
+
+/**
+ * Tells whether the gateway never answered the call creating a payment, i.e. an unreachable one: a retry with the
+ * idempotency key of the payment sends it again, with the key of its first call, so the gateway creates it once.
+ */
+function isUnsent(record: PaymentRecord): boolean {
+  return (
+    record.status === 'pending' &&
+    !record.providerPaymentId &&
+    !record.providerCheckoutId
+  );
+}
+
+/** Refuses to send a payment again whose first call the gateway may have forgotten, which would charge it twice. */
+function resendable(record: PaymentRecord): PaymentRecord {
+  if (!isResendable(record)) {
+    throw invalidState(record, 'retry');
+  }
+  return record;
 }
 
 function invalidState(record: PaymentRecord, action: string): PaymentError {

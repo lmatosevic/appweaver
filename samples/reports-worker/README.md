@@ -48,6 +48,7 @@ npx weaver run report 2026-10-01 2026-10-31
 
 # Import a bank export: run it twice, the second run skips every reference it imported
 npx weaver run import fixtures/transactions.csv
+# The rows of a day already archived are left out, its report keeps the totals of the deleted transactions
 npx weaver run report 2026-10-01 2026-10-04
 
 # The health of the running worker: the database, memory, storage and queue

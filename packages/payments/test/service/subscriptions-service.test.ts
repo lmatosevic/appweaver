@@ -1,4 +1,9 @@
-import { configOverrides, createLogger } from '@appweaver/common';
+import {
+  configOverrides,
+  createLogger,
+  ErrorCode,
+  PaymentError
+} from '@appweaver/common';
 import { resetContext } from '@appweaver/testing';
 import { onFakePaymentEvent } from '../../gateway/fake-gateway';
 import { onPaymentEvent } from '../../service/payment-handlers';
@@ -290,17 +295,164 @@ describe('SubscriptionsService', () => {
 
     test('ends the record of a subscription the gateway refused', async () => {
       await withPlan();
-      jest
-        .spyOn(app.gateway, 'createSubscription')
-        .mockRejectedValue(new Error('down'));
+      jest.spyOn(app.gateway, 'createSubscription').mockRejectedValue(
+        new PaymentError(ErrorCode.PaymentRequestInvalid, 'No such price', {
+          gateway: 'fake'
+        })
+      );
 
       await expect(
         app.subscriptions.subscribe({ userId: 1, plan: 'pro' })
-      ).rejects.toThrow('down');
+      ).rejects.toThrow('No such price');
 
       expect(app.tables.PaymentSubscription.one()).toMatchObject({
         status: 'canceled',
         endedAt: expect.any(Date)
+      });
+    });
+
+    test.each([
+      new Error('timeout'),
+      new PaymentError(ErrorCode.PaymentGatewayUnavailable, 'timeout', {
+        gateway: 'fake'
+      })
+    ])(
+      'activates a subscription the gateway started without its answer arriving (%s)',
+      async (error) => {
+        await withPlan();
+        const create = app.gateway.createSubscription.bind(app.gateway);
+        jest
+          .spyOn(app.gateway, 'createSubscription')
+          .mockImplementationOnce(async (input) => {
+            await create(input);
+            throw error;
+          });
+
+        await expect(
+          app.subscriptions.subscribe({ userId: 1, plan: 'pro' })
+        ).rejects.toThrow('timeout');
+        await app.settle();
+
+        await expect(app.subscriptions.isActive(1, 'pro')).resolves.toBe(true);
+        expect(app.tables.PaymentSubscription.rows).toHaveLength(1);
+        expect(types()).toContain('subscription.created');
+      }
+    );
+
+    describe('with an idempotency key', () => {
+      const input = { userId: 1, plan: 'pro', idempotencyKey: 'form-1' };
+      const lost = new PaymentError(
+        ErrorCode.PaymentGatewayUnavailable,
+        'timeout',
+        { gateway: 'fake' }
+      );
+
+      test('returns the subscription of the first call', async () => {
+        await withPlan();
+        const create = jest.spyOn(app.gateway, 'createSubscription');
+
+        const first = await app.subscriptions.subscribe(input);
+        const second = await app.subscriptions.subscribe(input);
+
+        expect(second.subscription.id).toBe(first.subscription.id);
+        expect(second.subscription.status).toBe('active');
+        expect(create).toHaveBeenCalledTimes(1);
+      });
+
+      test('sends a subscription without an answer again, never starting two', async () => {
+        await withPlan();
+        const create = app.gateway.createSubscription.bind(app.gateway);
+        const call = jest
+          .spyOn(app.gateway, 'createSubscription')
+          .mockImplementationOnce(async (sent) => {
+            await create(sent);
+            throw lost;
+          });
+
+        await expect(app.subscriptions.subscribe(input)).rejects.toThrow(
+          'timeout'
+        );
+        const { subscription } = await app.subscriptions.subscribe(input);
+        await app.settle();
+
+        expect(subscription.status).toBe('active');
+        expect(app.tables.PaymentSubscription.rows).toHaveLength(1);
+        expect(call.mock.calls.map(([sent]) => sent.idempotencyKey)).toEqual([
+          `subscription-${subscription.id}`,
+          `subscription-${subscription.id}`
+        ]);
+        await expect(call.mock.results[1].value).resolves.toMatchObject({
+          id: subscription.providerSubscriptionId
+        });
+      });
+
+      test('keeps the subscription open when sending it again is refused', async () => {
+        await withPlan();
+        jest
+          .spyOn(app.gateway, 'createSubscription')
+          .mockRejectedValueOnce(lost)
+          .mockRejectedValueOnce(
+            new PaymentError(ErrorCode.PaymentRequestInvalid, 'Key in use', {
+              gateway: 'fake'
+            })
+          );
+
+        await expect(app.subscriptions.subscribe(input)).rejects.toThrow();
+        await expect(app.subscriptions.subscribe(input)).rejects.toThrow(
+          'Key in use'
+        );
+
+        expect(app.tables.PaymentSubscription.one()!.status).toBe('incomplete');
+      });
+
+      test('refuses to send it again once the gateway may have forgotten the key', async () => {
+        await withPlan();
+        const call = jest
+          .spyOn(app.gateway, 'createSubscription')
+          .mockRejectedValueOnce(lost);
+        await expect(app.subscriptions.subscribe(input)).rejects.toThrow();
+        app.tables.PaymentSubscription.rows[0].createdAt = new Date(
+          Date.now() - DAY
+        );
+
+        await expect(app.subscriptions.subscribe(input)).rejects.toMatchObject({
+          code: 'PAYMENT_INVALID_STATE',
+          details: { action: 'retry' }
+        });
+        expect(call).toHaveBeenCalledTimes(1);
+      });
+
+      test('creates one subscription for two calls at once', async () => {
+        await withPlan();
+
+        const results = await Promise.all([
+          app.subscriptions.subscribe(input),
+          app.subscriptions.subscribe(input)
+        ]);
+
+        expect(results[0].subscription.id).toBe(results[1].subscription.id);
+        expect(app.tables.PaymentSubscription.rows).toHaveLength(1);
+      });
+
+      test('refuses the key of another call', async () => {
+        await withPlan();
+        await app.subscriptions.subscribe(input);
+
+        for (const other of [
+          { ...input, userId: 2 },
+          { ...input, plan: 'basic' },
+          { ...input, quantity: 2 }
+        ]) {
+          await expect(
+            app.subscriptions.subscribe(other)
+          ).rejects.toMatchObject({
+            code: 'PAYMENT_REQUEST_INVALID',
+            details: { param: 'idempotencyKey' }
+          });
+        }
+        await expect(
+          app.subscriptions.createCheckout(input)
+        ).rejects.toMatchObject({ code: 'PAYMENT_REQUEST_INVALID' });
       });
     });
 
@@ -377,6 +529,41 @@ describe('SubscriptionsService', () => {
           cancelUrl: 'https://app.test/back'
         })
       );
+    });
+
+    test('returns the same page for the same idempotency key', async () => {
+      await withPlan(false);
+      const input = { userId: 1, plan: 'pro', idempotencyKey: 'page-1' };
+      const create = app.gateway.createCheckout.bind(app.gateway);
+      jest
+        .spyOn(app.gateway, 'createCheckout')
+        .mockImplementationOnce(async (sent) => {
+          await create(sent);
+          throw new PaymentError(
+            ErrorCode.PaymentGatewayUnavailable,
+            'timeout',
+            { gateway: 'fake' }
+          );
+        });
+
+      await expect(app.subscriptions.createCheckout(input)).rejects.toThrow(
+        'timeout'
+      );
+      const first = await app.subscriptions.createCheckout(input);
+      const second = await app.subscriptions.createCheckout(input);
+
+      expect(second).toEqual(first);
+      expect(app.tables.PaymentSubscription.rows).toHaveLength(1);
+
+      const { url } = first.nextAction as { url: string };
+      await app.gateway.completeCheckout(/cs_fake_\w+/.exec(url)![0]);
+      await app.settle();
+
+      await expect(
+        app.subscriptions.createCheckout(input)
+      ).resolves.toMatchObject({
+        subscription: { id: first.subscription.id, status: 'active' }
+      });
     });
 
     test('ends the record when the page cannot be created', async () => {

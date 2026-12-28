@@ -170,6 +170,27 @@ describe('file-service', () => {
       expect(storage.store).not.toHaveBeenCalled();
     });
 
+    test('stores a file without a cache provider', async () => {
+      context.definitions.splice(
+        context.definitions.findIndex(({ name }) => name === CacheService.name),
+        1
+      );
+      service = new FileService();
+
+      await service.saveBuffer(
+        'avatar',
+        {
+          name: 'avatar.bin',
+          mimeType: 'application/octet-stream',
+          data: Buffer.from('%PDF-1.7')
+        },
+        resource,
+        client
+      );
+
+      expect(storage.store).toHaveBeenCalled();
+    });
+
     test('stores a declared octet stream with the type of its content', async () => {
       await service.saveBuffer(
         'avatar',
@@ -1586,6 +1607,25 @@ describe('file-service versions', () => {
       files.findFirst.mockRejectedValueOnce(new Error('Database down'));
 
       await expect(save('gallery', 'a2', a.name)).rejects.toBeDefined();
+    });
+
+    test('handles a file rejected while the parts after it still arrive', async () => {
+      const unhandled = jest.fn();
+      process.on('unhandledRejection', unhandled);
+      async function* slowParts(): AsyncGenerator<any> {
+        yield { ...textFile('gallery', 'img'), mimetype: 'image/png' };
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        yield textFile('gallery', 'a1');
+      }
+
+      try {
+        await expect(
+          service.saveFiles(slowParts(), resource, users)
+        ).rejects.toMatchObject({ code: ErrorCode.FileUploadFailed });
+        expect(unhandled).not.toHaveBeenCalled();
+      } finally {
+        process.off('unhandledRejection', unhandled);
+      }
     });
 
     test('deletes the new files of a failed upload', async () => {

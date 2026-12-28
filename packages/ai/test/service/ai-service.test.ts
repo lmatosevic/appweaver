@@ -171,6 +171,48 @@ describe('ai-service', () => {
       expect(logger.warn).toHaveBeenCalled();
     });
 
+    test('goes on from the tool results with the next model, running no tool twice', async () => {
+      const execute = jest.fn(async () => 'charged');
+      const toolCalls = [{ id: '1', name: 'chargeCard', arguments: {} }];
+      const usage = { inputTokens: 10, outputTokens: 5, totalTokens: 15 };
+      ScriptedDriver.answers.push(
+        { text: '', toolCalls, finishReason: 'tool-calls', usage },
+        new AiError(ErrorCode.AiRateLimited, 'Slow down', {
+          model: 'main:model-a',
+          endpoint: 'main'
+        }),
+        { text: 'Paid', usage }
+      );
+
+      const result = await ai.generate({
+        model: 'failover',
+        prompt: 'Charge my card',
+        tools: [
+          createAiTool({
+            name: 'chargeCard',
+            description: 'Charges the card',
+            parameters: Type.Object({}),
+            execute
+          })
+        ]
+      });
+
+      expect(execute).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({
+        text: 'Paid',
+        model: 'backup:model-b',
+        usage: { totalTokens: 30 }
+      });
+      expect(result.steps).toHaveLength(2);
+      expect(result.messages.map(({ role }) => role)).toEqual([
+        'user',
+        'assistant',
+        'tool',
+        'assistant'
+      ]);
+      expect(ScriptedDriver.requests.at(-1)!.request.messages).toHaveLength(3);
+    });
+
     test('throws an error another model would not avoid', async () => {
       ScriptedDriver.answers.push(
         new AiError(ErrorCode.AiAuthFailed, 'Bad key', {
@@ -1016,6 +1058,65 @@ describe('ai-service', () => {
       await expect(stream.text()).resolves.toBe('Streamed from the worker');
       await expect(stream.result).resolves.toMatchObject({
         text: 'Streamed from the worker'
+      });
+    });
+
+    describe('with calls longer than queue.waitTimeout', () => {
+      beforeEach(() => {
+        configOverrides.QUEUE_WAIT_TIMEOUT = 20;
+      });
+
+      afterEach(() => {
+        delete configOverrides.QUEUE_WAIT_TIMEOUT;
+      });
+
+      const slow = (ms: number) => {
+        const stream = ScriptedDriver.prototype.stream;
+        const generate = ScriptedDriver.prototype.generate;
+        const delay = () => new Promise((resolve) => setTimeout(resolve, ms));
+        jest
+          .spyOn(ScriptedDriver.prototype, 'stream')
+          .mockImplementation(async function* (this: ScriptedDriver, ...args) {
+            for await (const part of stream.apply(this, args)) {
+              await delay();
+              yield part;
+            }
+          });
+        jest
+          .spyOn(ScriptedDriver.prototype, 'generate')
+          .mockImplementation(async function (this: ScriptedDriver, ...args) {
+            await delay();
+            return generate.apply(this, args);
+          });
+      };
+
+      test('waits ai.queueTimeout for the result', async () => {
+        ai = createService({ pubsub: true });
+        slow(80);
+        ScriptedDriver.answers.push({ text: 'Slow answer' });
+
+        await expect(
+          ai.generateQueued({ prompt: 'Hi' })
+        ).resolves.toMatchObject({ text: 'Slow answer' });
+      });
+
+      test('gives up a stream only after ai.queueTimeout without a part', async () => {
+        configOverrides.AI_STREAM_FLUSH_INTERVAL = 1;
+        configOverrides.AI_QUEUE_TIMEOUT = 150;
+        ai = createService({ pubsub: true });
+        slow(40);
+        const text = 'one two three four five six seven eight';
+        ScriptedDriver.answers.push({ text }, { text });
+
+        await expect(ai.streamQueued({ prompt: 'Hi' }).text()).resolves.toBe(
+          text
+        );
+
+        jest.restoreAllMocks();
+        slow(400);
+        await expect(
+          ai.streamQueued({ prompt: 'Hi' }).text()
+        ).rejects.toMatchObject({ code: ErrorCode.QueueJobTimeout });
       });
     });
 

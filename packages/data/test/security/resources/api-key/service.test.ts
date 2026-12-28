@@ -16,7 +16,11 @@ async function loadService() {
   const Service = (
     await import('../../../../security/resources/api-key/service')
   ).default as any;
-  return { hooks: Service[common.CONFIG], runAs: core.runAs, context };
+  return {
+    hooks: Service[common.CONFIG],
+    runAs: core.runAs,
+    makeHash: common.makeHash
+  };
 }
 
 const owner = {
@@ -40,7 +44,7 @@ describe('api-key service', () => {
 
       await runAs(owner, () => hooks.beforeCreate(data));
 
-      expect(data.key).toHaveLength(64);
+      expect(data.key).toMatch(/^[A-Za-z0-9]{4}\.\.\.[A-Za-z0-9]{4}$/);
       expect(data.user).toEqual({ id: 7 });
     });
 
@@ -50,7 +54,9 @@ describe('api-key service', () => {
       for (let i = 0; i < 20; i++) {
         const data: any = {};
         await runAs(owner, () => hooks.beforeCreate(data));
-        expect(data.key).toMatch(/^[A-Za-z0-9]{64}$/);
+        const created: any = { id: 1 };
+        hooks.afterCreate(created, data);
+        expect(created.key).toMatch(/^1AK[A-Za-z0-9]{64}$/);
       }
     });
 
@@ -87,17 +93,18 @@ describe('api-key service', () => {
   });
 
   describe('afterCreate', () => {
-    test('stores the key masked, and returns it whole with its id', async () => {
-      const { hooks, context } = await loadService();
-      const update = jest.fn(async () => ({}));
-      context.resource.services.set('ApiKey', { update } as any);
-      const secret = 'abcd' + 'x'.repeat(56) + 'wxyz';
-      const data: any = { id: 42, key: secret };
+    test('returns the secret with its id, of which only the hash and a mask are stored', async () => {
+      const { hooks, makeHash } = await loadService();
+      const data: any = {};
+      hooks.beforeCreate(data);
+      const created: any = { id: 42, key: data.key };
 
-      await hooks.afterCreate(data);
+      hooks.afterCreate(created, data);
 
-      expect(update).toHaveBeenCalledWith(42, { key: 'abcd...wxyz' });
-      expect(data.key).toBe(`42AK${secret}`);
+      const secret = created.key.slice('42AK'.length);
+      expect(makeHash(secret)).toBe(data.keyHash);
+      expect(data.key).toBe(`${secret.slice(0, 4)}...${secret.slice(-4)}`);
+      expect(Object.values(data)).not.toContain(secret);
     });
   });
 });

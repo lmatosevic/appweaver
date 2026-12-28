@@ -33,8 +33,11 @@ describe('oauth-routes', () => {
   let authService: Record<string, jest.Mock>;
   let twoFactorService: Record<string, jest.Mock>;
 
-  const sign = (scope: AuthScope, sub: number = 1) =>
-    server.jwt.sign({ scope, sub, source: AuthSource.OAuth2Google });
+  const sign = (
+    scope: AuthScope,
+    sub: number = 1,
+    aud: string | undefined = 'http://api.test/mcp'
+  ) => server.jwt.sign({ scope, sub, source: AuthSource.OAuth2Google, aud });
 
   const start = async (providers = [AuthSource.OAuth2Google]) => {
     const app = await startMcpApp(undefined, (instance) => {
@@ -245,7 +248,8 @@ describe('oauth-routes', () => {
       expect(authService.generateAuthTokens).toHaveBeenCalledWith(
         expect.objectContaining({ id: 1 }),
         AuthScope.Auth,
-        AuthSource.OAuth2Google
+        AuthSource.OAuth2Google,
+        'http://api.test/mcp'
       );
       // A code is used once
       expect((await token(exchange)).json()).toMatchObject({
@@ -310,13 +314,31 @@ describe('oauth-routes', () => {
         expect.objectContaining({ id: 3 }),
         '/auth/refresh',
         {},
-        expect.objectContaining({ scope: AuthScope.Refresh })
+        expect.objectContaining({ scope: AuthScope.Refresh, aud: undefined })
       );
       expect(authService.refreshTokens).toHaveBeenCalledWith(
         expect.objectContaining({ id: 3 }),
-        expect.objectContaining({ scope: AuthScope.Refresh })
+        expect.objectContaining({
+          scope: AuthScope.Refresh,
+          aud: 'http://api.test/mcp'
+        })
       );
       expect(authService.generateAuthTokens).not.toHaveBeenCalled();
+    });
+
+    test('rejects the refresh token of a login', async () => {
+      await start();
+
+      const response = await token({
+        grant_type: 'refresh_token',
+        refresh_token: sign(AuthScope.Refresh, 1, 'http://api.test/other')
+      });
+
+      expect(response.json()).toEqual({
+        error: 'invalid_grant',
+        error_description: 'The refresh token is not of http://api.test/mcp'
+      });
+      expect(authService.refreshTokens).not.toHaveBeenCalled();
     });
 
     test('uses a refresh token once, rejecting a replayed one', async () => {

@@ -22,6 +22,12 @@ import {
 
 const logger = createLogger('telemetry');
 
+/** How far the clock of a tracker may be ahead of the one of the server, in milliseconds. */
+export const MAX_AHEAD = 60_000;
+
+/** How long a tracker without a signal keeps its pings to report them later, in milliseconds. */
+export const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
 /** A reading of a tracker, as the telematics gateway reports it. */
 export type Ping = {
   /** The IMEI of the tracker */
@@ -50,7 +56,7 @@ export type IngestResult = {
   accepted: number;
   /** The pings older than the last one of their vehicle, kept in its history only */
   stale: number;
-  /** The pings of an unknown or retired tracker, by their index */
+  /** The pings of an unknown or retired tracker, or of an unlikely time, by their index */
   rejected: { index: number; deviceId: string; reason: string }[];
   /** The alerts raised */
   alerts: number;
@@ -93,36 +99,47 @@ export async function ingestPings(pings: Ping[]): Promise<IngestResult> {
   });
   const vehicleIds = new Map(vehicles.map((v) => [v.deviceId, v.id]));
 
-  const ordered = pings
-    .map((ping, index) => ({ ping, index, time: pingTime(ping) }))
+  const now = Date.now();
+  const timed = pings.map((ping, index) => ({
+    ping,
+    index,
+    time: pingTime(ping, now)
+  }));
+  const reject = (index: number, reason: string) =>
+    result.rejected.push({ index, deviceId: pings[index].deviceId, reason });
+
+  const ordered = timed
+    .filter(({ index, time }) => {
+      const reason = unlikelyTime(time.getTime(), now);
+      return !reason || !reject(index, reason);
+    })
     .sort((a, b) => a.time.getTime() - b.time.getTime());
 
   const points: Parameters<TimeSeriesService['write']>[1] = [];
-  for (const { ping, index, time } of ordered) {
-    const vehicleId = vehicleIds.get(ping.deviceId);
-    if (vehicleId === undefined) {
-      result.rejected.push({
-        index,
-        deviceId: ping.deviceId,
-        reason: 'Unknown or retired tracker'
-      });
-      continue;
-    }
+  try {
+    for (const { ping, index, time } of ordered) {
+      const vehicleId = vehicleIds.get(ping.deviceId);
+      if (vehicleId === undefined) {
+        reject(index, 'Unknown or retired tracker');
+        continue;
+      }
 
-    const applied = await runTransaction((tx: Prisma.TransactionClient) =>
-      applyPing(tx, vehicleId, ping, time)
-    );
-    if (applied === null) {
-      result.stale++;
-    } else {
-      result.accepted++;
-      result.alerts += applied;
+      const applied = await runTransaction((tx: Prisma.TransactionClient) =>
+        applyPing(tx, vehicleId, ping, time)
+      );
+      if (applied === null) {
+        result.stale++;
+      } else {
+        result.accepted++;
+        result.alerts += applied;
+      }
+      points.push({ resourceId: vehicleId, time, values: seriesValues(ping) });
     }
-    points.push({ resourceId: vehicleId, time, values: seriesValues(ping) });
-  }
-
-  if (points.length > 0) {
-    await inject(TimeSeriesService).write('Vehicle', points);
+  } finally {
+    // The applied pings are committed one by one, so their readings are kept when a later one fails
+    if (points.length > 0) {
+      await inject(TimeSeriesService).write('Vehicle', points);
+    }
   }
   return result;
 }
@@ -383,8 +400,22 @@ async function zonesAt(position: GeoPosition): Promise<Zone[]> {
 }
 
 /** The time of a ping, now when it has none. */
-function pingTime(ping: Ping): Date {
-  return ping.time === undefined ? new Date() : new Date(ping.time);
+function pingTime(ping: Ping, now: number): Date {
+  return new Date(ping.time ?? now);
+}
+
+/**
+ * Why a time cannot be the one of a ping. A time ahead would make every later ping of the vehicle stale, and each day
+ * of the past opens a chunk of the time series.
+ */
+export function unlikelyTime(time: number, now: number): string | undefined {
+  if (Number.isNaN(time)) {
+    return 'Invalid time';
+  }
+  if (time > now + MAX_AHEAD) {
+    return 'Time in the future';
+  }
+  return time < now - MAX_AGE ? 'Time too far in the past' : undefined;
 }
 
 function toPosition(position: Ping['position']): GeoPosition {

@@ -2,6 +2,7 @@
 jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
 
 const runProcess = jest.fn<Promise<number>, any[]>();
+const prepareReset = jest.fn<Promise<number>, any[]>();
 const setAiDangerousActionConsent = jest.fn();
 const planMigrations = jest.fn();
 const runSqlMigrations = jest.fn<Promise<number>, any[]>();
@@ -16,6 +17,9 @@ jest.mock('../../utils', () => ({
 jest.mock('../../migrate/plan-migrations', () => ({
   ...jest.requireActual('../../migrate/plan-migrations'),
   planMigrations: (...args: any[]) => planMigrations(...args)
+}));
+jest.mock('../../migrate/prepare-reset', () => ({
+  prepareReset: (...args: any[]) => prepareReset(...args)
 }));
 jest.mock('../../migrate/sql-migrations', () => ({
   runSqlMigrations: (...args: any[]) => runSqlMigrations(...args)
@@ -66,6 +70,7 @@ describe('verify-migration', () => {
 
     seeder = { seed: jest.fn(), close: jest.fn() };
     runProcess.mockReset().mockResolvedValue(0);
+    prepareReset.mockReset().mockResolvedValue(0);
     setAiDangerousActionConsent.mockReset();
     planMigrations.mockReset().mockResolvedValue({
       status: 'pending',
@@ -306,6 +311,17 @@ describe('verify-migration', () => {
           ...configArgs
         ]);
       });
+    });
+
+    test('resets no scratch database it cannot prepare', async () => {
+      prepareReset.mockResolvedValue(1);
+
+      await expect(
+        verifyDeployment({ databaseUrl: scratchUrl, reset: true })
+      ).resolves.toBe(1);
+
+      expect(runProcess).not.toHaveBeenCalled();
+      expect(fs.existsSync(wrapper())).toBe(false);
     });
 
     test('never resets the temporary SQLite file', async () => {

@@ -301,6 +301,46 @@ describe('PaymentSync', () => {
       expect(foreign.record).toBeNull();
     });
 
+    test('pays a payment closed here before its gateway ever answered, unlike one canceled there', async () => {
+      const lost = await payment({
+        providerPaymentId: null,
+        status: 'canceled',
+        canceledAt: new Date()
+      });
+      const canceled = await payment({
+        providerPaymentId: 'pi_2',
+        status: 'canceled'
+      });
+      const held = await payment({
+        providerPaymentId: null,
+        status: 'canceled'
+      });
+
+      const paid = await sync.applyPayment(
+        'fake',
+        gatewayPayment({ metadata: { [PAYMENT_METADATA_KEY]: lost.id } })
+      );
+      await sync.applyPayment('fake', gatewayPayment({ id: 'pi_2' }));
+      await sync.applyPayment(
+        'fake',
+        gatewayPayment({
+          id: 'pi_3',
+          amount: 5,
+          metadata: { [PAYMENT_METADATA_KEY]: held.id }
+        })
+      );
+
+      expect(paid.record).toMatchObject({
+        status: 'succeeded',
+        canceledAt: null
+      });
+      expect(types(paid.events)).toEqual(['payment.succeeded']);
+      const status = (id: string) =>
+        app.tables.Payment.rows.find((row) => row.id === id)!.status;
+      expect(status(canceled.id)).toBe('canceled');
+      expect(status(held.id)).toBe('processing');
+    });
+
     test('never moves a paid payment back', async () => {
       await payment();
       await sync.applyPayment('fake', gatewayPayment());
@@ -879,6 +919,33 @@ describe('PaymentSync', () => {
         record: { status: 'canceled' },
         events: []
       });
+    });
+
+    test('starts a subscription closed here before its gateway ever answered', async () => {
+      const { id: customerId } = await customer();
+      const local = await row('PaymentSubscription', {
+        provider: 'fake',
+        status: 'canceled',
+        customerId,
+        userId: '1',
+        providerPriceId: 'price_pro',
+        planKey: 'pro',
+        endedAt: new Date()
+      });
+
+      const { record, events } = await sync.applySubscription(
+        'fake',
+        gatewaySubscription({
+          metadata: { [SUBSCRIPTION_METADATA_KEY]: local.id }
+        })
+      );
+
+      expect(record).toMatchObject({
+        id: local.id,
+        status: 'active',
+        endedAt: null
+      });
+      expect(types(events)).toEqual(['subscription.created']);
     });
 
     test('records nothing when another call changed the subscription first', async () => {

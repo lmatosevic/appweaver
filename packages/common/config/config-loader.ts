@@ -22,7 +22,7 @@ export type ConfigEntry = {
  * Loads configuration values from the environment variables based on the provided schema object.
  * Supports parsing environment variables into scalar or array values as defined in the schema.
  * Automatically handles the loading of `.env` files (default and environment-specific).
- * Also expands `${VAR_NAME}` references between environment variables.
+ * Also expands the `${VAR_NAME}` references of the `.env` files to other environment variables.
  *
  * @param {TObject} schema The schema object that defines the expected structure and mapping of configuration
  * properties. Each property in the schema should include `type`, `mapFrom`, and optionally `default` definitions.
@@ -34,36 +34,34 @@ export function loadConfigFromEnv(schema: TObject): ConfigEntry {
   const config: Record<string, any> = {};
   const files: string[] = [];
 
+  // The values set by the files, never the ones the environment already had
+  const fileValues: Record<string, string> = {};
+  const environment = new Set(Object.keys(process.env));
+
   // Load variables from the default .env file.
-  if (!dotenvConfig({ quiet: true }).error) {
+  const base = dotenvConfig({ quiet: true });
+  if (!base.error) {
     files.push('.env');
+    for (const [key, value] of Object.entries(base.parsed ?? {})) {
+      if (!environment.has(key)) {
+        fileValues[key] = value;
+      }
+    }
   }
 
   // Load and override variables from the environment-specific .env.* file.
   const envFilePath = `.env.${resolveEnvironment(process.env.NODE_ENV)}`;
-  if (
-    !dotenvConfig({
-      path: envFilePath,
-      override: true,
-      quiet: true
-    }).error
-  ) {
+  const specific = dotenvConfig({
+    path: envFilePath,
+    override: true,
+    quiet: true
+  });
+  if (!specific.error) {
     files.push(envFilePath);
+    Object.assign(fileValues, specific.parsed);
   }
 
-  // Expand environment variables using $VAR_NAME or ${VAR_NAME} syntax
-  const parsed: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined) {
-      parsed[key] = value;
-    }
-  }
-  const expanded = dotenvExpand({ parsed });
-  if (expanded.parsed) {
-    for (const [key, value] of Object.entries(expanded.parsed)) {
-      process.env[key] = value;
-    }
-  }
+  expandFileValues(fileValues);
 
   const variables = Object.entries({ ...process.env });
 
@@ -101,6 +99,24 @@ export function loadConfigFromEnv(schema: TObject): ConfigEntry {
   }
 
   return { config, files };
+}
+
+/**
+ * Expands the `$VAR_NAME` and `${VAR_NAME}` references of the values of the `.env` files into the environment. A value
+ * the environment already had is kept as it is, also where a reference takes it: a `$` of a password is no reference.
+ */
+function expandFileValues(values: Record<string, string>): void {
+  // No environment variable holds a null character, so it stands for the `$` of the values taken as they are
+  const lookup = Object.fromEntries(
+    Object.entries(process.env).map(([key, value = '']) => [
+      key,
+      Object.hasOwn(values, key) ? value : value.replaceAll('$', '\0')
+    ])
+  );
+  const { parsed } = dotenvExpand({ parsed: values, processEnv: lookup });
+  for (const [key, value] of Object.entries(parsed ?? {})) {
+    process.env[key] = value.replaceAll('\0', () => '$');
+  }
 }
 
 /**

@@ -189,8 +189,52 @@ describe('create-service', () => {
 
       expect(beforeCreate).toHaveBeenCalledWith({ title: 'First' });
       expect(afterCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 1 })
+        expect.objectContaining({ id: 1 }),
+        { title: 'First' }
       );
+    });
+
+    test('runs the hooks before a write once the policy allows it, on the restricted data', async () => {
+      const hooks = {
+        beforeCreate: jest.fn((data: any) => {
+          data.title = 'Hooked';
+        }),
+        beforeUpdate: jest.fn(),
+        beforeDelete: jest.fn()
+      };
+      const checkAccess = jest.fn((): boolean => false);
+      define(
+        policy({
+          writeRestrictions: () => ({ title: 'Restricted' }),
+          checkAccess
+        }),
+        'Post',
+        'override'
+      );
+      const Service = createService({ modelName: 'Post', ...hooks });
+      const service = new Service();
+      const denied = { code: 'RESOURCE_FORBIDDEN' };
+
+      await expect(service.create({ title: 'a' } as any)).rejects.toMatchObject(
+        denied
+      );
+      await expect(
+        service.update(1, { title: 'a' } as any)
+      ).rejects.toMatchObject(denied);
+      await expect(service.delete(1)).rejects.toMatchObject(denied);
+      expect(hooks.beforeCreate).not.toHaveBeenCalled();
+      expect(hooks.beforeUpdate).not.toHaveBeenCalled();
+      expect(hooks.beforeDelete).not.toHaveBeenCalled();
+
+      checkAccess.mockReturnValue(true);
+      await service.update(1, { title: 'a' } as any);
+      expect(hooks.beforeUpdate).toHaveBeenCalledWith(1, {
+        title: 'Restricted'
+      });
+      await service.create({ title: 'a' } as any);
+      expect(hooks.beforeCreate).toHaveBeenCalledTimes(1);
+      // What the hook writes over a restriction is restricted again
+      expect(db.lastQuery('create').args.data.title).toBe('Restricted');
     });
 
     test('calls the update hooks', async () => {

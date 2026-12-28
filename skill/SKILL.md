@@ -90,6 +90,8 @@ task): one JSON document on stdout, the logs and errors on stderr.
   index arrays without an explicit requirement.
 - Every route needs an authenticated user unless it sets `public: true`; a policy narrows the records per user. A
   policy receives `null` for an anonymous request only: the application's own calls (jobs, seeders, tests) skip it.
+  Deny it with `{ id: { in: [] } }` unless the records are public: `null`, `{}` and `{ userId: user?.id }` restrict
+  nothing.
 - The config lives in `appweaver.json` (`config` and `environments.<env>`), overridden by `.env` and the environment;
   read it with the section objects (`serverConfig.PORT`), never `process.env`. A new key of a local module is declared
   with `defineConfig`.

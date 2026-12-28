@@ -1,14 +1,13 @@
 import { createRoutes } from '@appweaver/web';
 
+// The moderation of the admins, with the emails of the guests and the comments
+// waiting for it. Anyone comments, and reads the approved ones below
 export default createRoutes({
   modelName: 'Comment',
   path: '/comments',
   actions: ['crud', 'files', 'export'],
-  find: {
-    public: true
-  },
-  query: {
-    public: true
+  defaults: {
+    roles: ['Admin']
   },
   // Open to readers who are not signed in, so rate limited by IP
   create: {
@@ -18,11 +17,7 @@ export default createRoutes({
       timeWindow: '1 minute'
     }
   },
-  export: {
-    roles: ['Admin']
-  },
-  // An agent reads the comments and moderates them as an admin, never seeing
-  // the email of a guest
+  // An agent of an admin moderates the comments, never seeing the email of a guest
   mcp: {
     description:
       'The comments of the readers on the posts, Pending until approved or marked as Spam.',
@@ -31,10 +26,23 @@ export default createRoutes({
       'query',
       {
         action: 'update',
-        roles: ['Admin'],
         description: 'Moderates a comment: sets its status to Approved or Spam.'
       }
     ],
     exclude: ['guestEmail']
+  }
+});
+
+// The public site reads the approved comments through their public view
+export const publicCommentRoutes = createRoutes({
+  modelName: 'Comment',
+  view: 'public',
+  actions: ['find', 'query'],
+  defaults: {
+    public: true
+  },
+  mcp: {
+    description: 'The approved comments of the readers on the posts.',
+    actions: ['find', 'query']
   }
 });

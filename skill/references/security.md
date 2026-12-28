@@ -421,11 +421,11 @@ the address through the account routes like a password user. A local `verifiedEm
 of an existing user; the exchange marks the address verified only when the provider verified it.
 
 Whoever registers first with an address the provider did not verify may be someone else than its owner (pre-account
-takeover). So when the owner proves an address that was unverified, the accounts linked before are unlinked: a sign-in
-with a provider that verified it, on an account without a password or without the password confirming it, unlinks
-every other provider account of the user and signs out every session, and a password reset unlinks every provider
-account (and marks the address verified). A user who linked a Facebook or Microsoft account before verifying the
-address through the account routes keeps it. A provider of an
+takeover). So when the owner proves an address that was unverified, by a password reset or by a sign-in with a provider
+that verified it (on an account without a password or without the password confirming it), every way into the account
+set up before is removed: the sessions, the API keys, the other linked provider accounts and wallets, the 2FA methods,
+recovery codes and trusted devices, and a verified phone number (`AuthService.claimAccount`). A user who linked a
+Facebook or Microsoft account before verifying the address through the account routes keeps it. A provider of an
 application (`createOAuth2Plugin`) returns `emailVerified` from its `extractUserInfo`, unverified when left out.
 
 ### Connected accounts
@@ -1547,18 +1547,18 @@ An update changing the `email` (other than in letter case) or the `phone` of a u
 `createAuthService` (the resource routes, `AuthService.updateAuthUser`, the code of the application) dismisses what
 was proven for, sent to or linked by the previous one, so none of it carries over to the new one:
 
-| Dismissed                                 | `email` change                                                 | `phone` change                              |
-| ----------------------------------------- | -------------------------------------------------------------- | ------------------------------------------- |
-| Verification                              | `verifiedEmail` set to `false`                                 | `verifiedPhone` set to `false`              |
-| Sessions                                  | `logoutAt` set, every access and refresh token is rejected     | Kept                                        |
-| 2FA method                                | `Email` removed                                                | `Sms` removed                               |
-| Trusted devices                           | Forgotten                                                      | Forgotten                                   |
-| Recovery codes                            | Removed with the last 2FA method                               | Removed with the last 2FA method            |
-| OAuth2 provider accounts                  | Unlinked (the wallets are kept, an address never linked them)  | Kept                                        |
-| Verification links and codes              | The email verification links sent to the previous address      | The phone verification codes sent before it |
-| Password reset links                      | The ones sent to the previous address                          | Kept                                        |
-| 2FA challenges                            | The codes emailed to the previous address                      | The codes texted to the previous number     |
-| Exchange tokens (`/auth/exchange-token`)  | The ones issued before the change, i.e. by an OAuth2 callback  | Kept                                        |
+| Dismissed                                | `email` change                                                | `phone` change                              |
+| ---------------------------------------- | ------------------------------------------------------------- | ------------------------------------------- |
+| Verification                             | `verifiedEmail` set to `false`                                | `verifiedPhone` set to `false`              |
+| Sessions                                 | `logoutAt` set, every access and refresh token is rejected    | Kept                                        |
+| 2FA method                               | `Email` removed                                               | `Sms` removed                               |
+| Trusted devices                          | Forgotten                                                     | Forgotten                                   |
+| Recovery codes                           | Removed with the last 2FA method                              | Removed with the last 2FA method            |
+| OAuth2 provider accounts                 | Unlinked (the wallets are kept, an address never linked them) | Kept                                        |
+| Verification links and codes             | The email verification links sent to the previous address     | The phone verification codes sent before it |
+| Password reset links                     | The ones sent to the previous address                         | Kept                                        |
+| 2FA challenges                           | The codes emailed to the previous address                     | The codes texted to the previous number     |
+| Exchange tokens (`/auth/exchange-token`) | The ones issued before the change, i.e. by an OAuth2 callback | Kept                                        |
 
 A dismissed link, code or token fails with `401` `AUTH_INVALID_TOKEN`. The verification and the logout are written
 with the change itself, unless the update sets `verifiedEmail`, `verifiedPhone` or `logoutAt` on its own (the code of

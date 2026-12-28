@@ -1,6 +1,7 @@
 import { AuthSource, AuthType, AuthUser, uuidv4 } from '@appweaver/common';
 import { StreamFrameLike } from '../stream/types';
 import { RealtimeCloseCode, RealtimeServerMessage } from '../types';
+import { ApiKeyScope } from '../utils/auth-user';
 import { ActiveSubscription } from './subscription';
 
 /** The authentication a connection was opened with. */
@@ -13,6 +14,8 @@ export type ConnectionAuth = {
   authSource: AuthSource | null;
   /** The epoch milliseconds the credentials of the user expire at, null when they do not expire */
   expiresAt: number | null;
+  /** The API key the user authenticated with, its scope narrowing the user */
+  apiKey?: ApiKeyScope | null;
 };
 
 /**

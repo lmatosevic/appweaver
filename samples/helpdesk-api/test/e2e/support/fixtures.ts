@@ -83,13 +83,18 @@ export async function request(
   app: Application,
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
-  options: { headers?: Record<string, string>; payload?: object } = {}
+  options: {
+    headers?: Record<string, string>;
+    payload?: object;
+    ip?: string;
+  } = {}
 ): Promise<{ status: number; body: any }> {
   const response = await app.server.inject({
     method,
     url: `/api${url}`,
     headers: options.headers,
-    payload: options.payload
+    payload: options.payload,
+    remoteAddress: options.ip
   });
 
   return { status: response.statusCode, body: response.json() };

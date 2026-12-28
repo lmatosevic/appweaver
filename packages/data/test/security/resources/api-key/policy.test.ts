@@ -35,6 +35,14 @@ describe('api-key policy', () => {
     });
   });
 
+  test('creates the keys of the user themselves', () => {
+    expect(policy.writeRestrictions(user, {}, 'create')).toEqual({
+      user: { id: 7 }
+    });
+    expect(policy.writeRestrictions(user, {}, 'update')).toBeNull();
+    expect(policy.writeRestrictions(null, {}, 'create')).toBeNull();
+  });
+
   test('denies an anonymous call every key', () => {
     expect(policy.checkAccess(null, { userId: 7 }, 'find')).toBe(false);
     expect(policy.checkAccess(null, { user: { id: 7 } }, 'create')).toBe(false);

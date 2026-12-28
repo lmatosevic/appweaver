@@ -6,6 +6,7 @@ import {
   Memory
 } from '@appweaver/common';
 import { CacheService, define, runAs } from '@appweaver/core';
+import { context } from '@appweaver/core/internal';
 import { InMemory, MemoryCache } from '@appweaver/core/drivers';
 import { resetContext } from '@appweaver/testing';
 import { handleMcpMessage } from '../../server/mcp-server';
@@ -68,6 +69,19 @@ describe('tool-cache', () => {
     await new CacheService().invalidateCache('Post', 'create');
     await call('post_find', { id: 1 });
     expect(service.find).toHaveBeenCalledTimes(4);
+  });
+
+  test('calls a cached tool every time without a cache provider', async () => {
+    context.definitions.splice(
+      context.definitions.findIndex(({ name }) => name === CacheService.name),
+      1
+    );
+    const service = usePosts({ actions: ['find'] });
+
+    await call('post_find', { id: 1 });
+    await call('post_find', { id: 1 });
+
+    expect(service.find).toHaveBeenCalledTimes(2);
   });
 
   test('caches the results of a user apart from the ones of their API keys', async () => {

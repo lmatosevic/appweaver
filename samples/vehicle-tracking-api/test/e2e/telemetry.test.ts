@@ -1,4 +1,4 @@
-import { Application, createApp } from '@appweaver/core';
+import { Application, createApp, injectService, runAs } from '@appweaver/core';
 import { Role } from '@/features/access/roles';
 import { endSilentTrips } from '@/features/trips/end-silent-trips';
 import { resetTestData } from './support/reset';
@@ -264,6 +264,55 @@ describe('Telemetry', () => {
       { time: at(start, 30), speed: 30 },
       { time: at(start, 60), speed: 30 }
     ]);
+  });
+
+  test('hides the vehicles and their trips from an anonymous call', async () => {
+    await vehicle();
+
+    for (const model of ['Vehicle', 'Trip', 'User'] as const) {
+      const { items } = await runAs(null, () => injectService(model).query({}));
+      expect(items).toEqual([]);
+    }
+  });
+
+  test('rejects a ping of the future or of long ago, applying the others', async () => {
+    const car = await vehicle();
+    const ping = (time: string | number | undefined, speed: number) => ({
+      deviceId: car.deviceId,
+      time,
+      position: [16.5, 45.5],
+      speed,
+      ignition: false
+    });
+
+    const { status, body } = await report([
+      ping('2099-01-01T00:00:00Z', 10),
+      ping('1984-01-01T00:00:00Z', 20),
+      ping(9e16, 30),
+      ping(undefined, 40)
+    ]);
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      accepted: 1,
+      stale: 0,
+      rejected: [
+        { index: 0, reason: 'Time in the future' },
+        { index: 1, reason: 'Time too far in the past' },
+        { index: 2, reason: 'Invalid time' }
+      ]
+    });
+    const state = await db().vehicle.findUnique({ where: { id: car.id } });
+    expect(state.speed).toBe(40);
+    expect(state.lastSeenAt.getTime()).toBeLessThanOrEqual(Date.now());
+
+    const series = await request(
+      app,
+      'GET',
+      `/vehicles/${car.id}/series?fields=speed`,
+      { headers: dispatcher }
+    );
+    expect(series.body.items).toHaveLength(1);
   });
 
   test('rejects the pings of an unknown or retired tracker', async () => {

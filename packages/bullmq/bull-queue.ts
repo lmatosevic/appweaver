@@ -83,6 +83,18 @@ export class BullQueue extends CommonQueue {
     return true;
   }
 
+  /** Finishes the running jobs and takes no other one, while the services are not destroyed yet. */
+  public async onShutdown(): Promise<void> {
+    const results = await Promise.allSettled(
+      Array.from(this._queues.values(), (processor) => processor.drain())
+    );
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        throw result.reason;
+      }
+    }
+  }
+
   public async closeAll(): Promise<void> {
     const failures: unknown[] = [];
     for (const queueName of [...this._queues.keys()]) {
@@ -375,6 +387,16 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     return true;
   }
 
+  /** Takes no other job and waits for the running ones, the queue still open for the jobs to send. */
+  public async drain(): Promise<void> {
+    const failures = await this.closeWorkers(
+      this._connection.status === 'ready'
+    );
+    if (failures.length) {
+      throw failures[0];
+    }
+  }
+
   public close(): Promise<void> {
     this._closing ??= this.closeQueue();
     return this._closing;
@@ -395,14 +417,7 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
       });
 
     await attempt(() => this._queue.close());
-
-    for (const worker of this._workers) {
-      // Running jobs cannot finish while Redis is down, nor while the worker
-      // reconnects its blocking connection
-      await attempt(async () =>
-        worker.close(!connected || !(await this.isBlockingReady(worker)))
-      );
-    }
+    failures.push(...(await this.closeWorkers(connected)));
 
     // BullMQ does not close a connection it was given
     if (connected) {
@@ -419,6 +434,20 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     if (failures.length) {
       throw failures[0];
     }
+  }
+
+  /** Closes the workers, returning the failures. A worker closed already closes at once. @internal */
+  private async closeWorkers(connected: boolean): Promise<unknown[]> {
+    const results = await Promise.allSettled(
+      this._workers.map(async (worker) =>
+        // Running jobs cannot finish while Redis is down, nor while the worker
+        // reconnects its blocking connection
+        worker.close(!connected || !(await this.isBlockingReady(worker)))
+      )
+    );
+    return results.flatMap((result) =>
+      result.status === 'rejected' ? [result.reason] : []
+    );
   }
 
   /**

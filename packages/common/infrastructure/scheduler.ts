@@ -1,4 +1,4 @@
-import { OnDestroy } from '../interfaces';
+import { OnDestroy, OnShutdown } from '../interfaces';
 import { LIFECYCLE } from '../constants';
 
 /** A scheduled job, the same for every scheduler. */
@@ -15,10 +15,17 @@ export type JobParams = {
   providerOptions?: Record<string, unknown>;
 };
 
-export abstract class Scheduler<Job = unknown> implements OnDestroy {
+export abstract class Scheduler<Job = unknown>
+  implements OnDestroy, OnShutdown
+{
   static [LIFECYCLE] = true;
 
   abstract onDestroy(): Promise<void>;
+
+  /** Finishes the running jobs, while the services are not destroyed yet. */
+  public async onShutdown(): Promise<void> {
+    await this.stopAll();
+  }
 
   /** Starts all registered jobs. */
   abstract startAll(): void;

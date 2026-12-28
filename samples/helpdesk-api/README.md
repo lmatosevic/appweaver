@@ -160,7 +160,8 @@ the application is behind a proxy, since Twilio signs the URL it calls.
 
 ```bash
 # Anyone opens a ticket through the support form, and gets the reference back. With a phone number the customer
-# is also texted about the ticket and its replies, and answers by a text message
+# is also texted about the ticket and its replies, and answers by a text message. The number of the first request
+# is kept, as anyone knowing an email can send the form
 curl -s localhost:5004/api/support/tickets -H 'content-type: application/json' -d '{
   "name": "Zoran", "email": "zoran@example.com", "phone": "+15005550006",
   "subject": "Order not arrived", "description": "My order from last week has not arrived yet."

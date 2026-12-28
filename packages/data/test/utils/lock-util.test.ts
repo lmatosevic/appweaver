@@ -1,4 +1,5 @@
 import { DatabaseType } from '@appweaver/common';
+import { currentTransaction, runInTransaction } from '@appweaver/core/internal';
 import { DatabaseLock, withDatabaseLock } from '../../utils/lock-util';
 
 describe('lock-util', () => {
@@ -52,6 +53,31 @@ describe('lock-util', () => {
       expect(client.transactions).toEqual([
         { maxWait: 60_000, timeout: 86_400_000 }
       ]);
+    });
+
+    test('runs the function outside of the transaction holding the lock', async () => {
+      const client = createClient();
+      const transaction = client.$transaction;
+      // As the client of the database, whose queries run in the transaction of the call
+      client.$transaction = (fn, options) =>
+        runInTransaction(
+          { tx: {}, commitCallbacks: new Map(), rollbackCallbacks: [] },
+          () => transaction(fn, options)
+        );
+      const current: unknown[] = [];
+
+      await withDatabaseLock(
+        client,
+        DatabaseType.PostgreSQL,
+        lock,
+        async () => {
+          current.push(currentTransaction());
+          await Promise.resolve();
+          current.push(currentTransaction());
+        }
+      );
+
+      expect(current).toEqual([undefined, undefined]);
     });
 
     test('takes the application lock of SQL Server, failing in the database when it is not granted', async () => {

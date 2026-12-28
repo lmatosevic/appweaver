@@ -89,7 +89,7 @@ export function registerMcpRoutes(): void {
         notAllowed as never
       );
     },
-    { public: true, apiPrefix: false, compress: false }
+    { public: true, auth: [], apiPrefix: false, compress: false }
   );
 }
 

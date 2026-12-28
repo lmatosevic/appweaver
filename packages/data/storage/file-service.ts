@@ -120,7 +120,7 @@ export class FileService implements IMetricsSource {
   /** @internal */
   private readonly _storage = inject(Storage);
   /** @internal */
-  private readonly _cacheService = inject(CacheService);
+  private readonly _cacheService = inject(CacheService, false);
   /** @internal */
   private readonly _imageProcessor = inject(ImageProcessor, false);
   /** @internal */
@@ -353,7 +353,7 @@ export class FileService implements IMetricsSource {
       );
     }
 
-    await this._cacheService.invalidateCache(client.name, 'deleteFiles');
+    await this._cacheService?.invalidateCache(client.name, 'deleteFiles');
 
     return deleted;
   }
@@ -504,7 +504,10 @@ export class FileService implements IMetricsSource {
       if (part.type === 'file') {
         const replace = replaces.get(part.fieldname);
         replaces.delete(part.fieldname);
-        saveActions.push(this.saveUpload(part, resource, client, replace));
+        const saveAction = this.saveUpload(part, resource, client, replace);
+        // A file rejected while the parts after it still arrive is settled below, never an unhandled rejection
+        saveAction.catch(() => undefined);
+        saveActions.push(saveAction);
       } else if (part.fieldname.endsWith(FILE_REPLACE_SUFFIX)) {
         const field = part.fieldname.slice(0, -FILE_REPLACE_SUFFIX.length);
         const name = typeof part.value === 'string' ? part.value : '';
@@ -565,7 +568,7 @@ export class FileService implements IMetricsSource {
       await this.pruneVersions(file);
     }
 
-    await this._cacheService.invalidateCache(client.name, 'uploadFiles');
+    await this._cacheService?.invalidateCache(client.name, 'uploadFiles');
 
     return savedFiles;
   }
@@ -684,7 +687,7 @@ export class FileService implements IMetricsSource {
       );
     }
 
-    await this._cacheService.invalidateCache(client.name, 'deleteFiles');
+    await this._cacheService?.invalidateCache(client.name, 'deleteFiles');
 
     return deletedFiles;
   }

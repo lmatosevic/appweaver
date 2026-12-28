@@ -43,6 +43,7 @@ import {
   currentAuthUser,
   inject,
   injectModel,
+  injectPolicy,
   injectService,
   CacheService,
   TimeSeriesService
@@ -54,7 +55,7 @@ import {
   restrictInclusions,
   restrictRelationFilters
 } from './utils/inclusion-util';
-import { liveRecordFilter } from '../utils/model-util';
+import { liveRecordFilter, plainResourceId } from '../utils/model-util';
 import { projectReadRecord } from '../utils/virtual-util';
 import { PrismaDatabase } from '../database/prisma-database';
 import { toDatabaseError } from '../database/database-error';
@@ -130,6 +131,13 @@ import { AuditService } from '../audit/audit-service';
 
 const logger = createLogger('resource');
 
+/** The hooks of a service run before a write, once the policies of its model allow it. */
+export type WriteHooks = {
+  beforeCreate?: (data: any) => unknown;
+  beforeUpdate?: (id: ResourceId, data: any) => unknown;
+  beforeDelete?: (id: ResourceId) => unknown;
+};
+
 export abstract class ResourceService<
   ReadOne = Resource,
   ReadMany = Resource,
@@ -153,7 +161,7 @@ export abstract class ResourceService<
   /** @internal */
   private readonly _events = inject(Events);
   /** @internal */
-  private readonly _cacheService = inject(CacheService);
+  private readonly _cacheService = inject(CacheService, false);
   /** @internal */
   private readonly _modelKey: string;
 
@@ -643,19 +651,18 @@ export abstract class ResourceService<
     const createdBy = createdByConnect(this._client.name);
 
     const restrictions = await this.applyWriteRestrictions('create', data);
+    const restricted = () => removeUndefined({ ...data, ...restrictions });
 
-    const createData = removeUndefined({
-      ...data,
-      ...restrictions
-    });
+    let createData = restricted();
+    await this.assertAccess('create', createData as ReadOne);
 
-    const access = await this.applyAccessCheck('create', createData as ReadOne);
-    if (!access) {
-      throw new ResourceError(
-        ErrorCode.ResourceForbidden,
-        `${this._client.name} create action is forbidden`,
-        { model: this._client.name, action: 'create' }
-      );
+    const { beforeCreate } = this.writeHooks();
+    if (beforeCreate) {
+      // The hook receives the data the policy leaves, and the policy has the last word on what the hook writes
+      Object.assign(data as object, createData);
+      await beforeCreate(data);
+      createData = restricted();
+      await this.assertAccess('create', createData as ReadOne);
     }
 
     const sanitizedData = this.sanitizeData('create', createData);
@@ -692,7 +699,7 @@ export abstract class ResourceService<
       throw this.databaseError(e);
     }
 
-    await this._cacheService.invalidateCache(this._client.name, 'create');
+    await this._cacheService?.invalidateCache(this._client.name, 'create');
 
     const [visible] = await this.hideRestricted([resource], inclusions);
     const projected = this.projectResource(visible);
@@ -806,6 +813,14 @@ export abstract class ResourceService<
     const inclusions = await this.relationInclusions('delete');
     const includeRelations = inclusions.include;
 
+    const { beforeDelete } = this.writeHooks();
+    if (beforeDelete) {
+      await this.writableRecord('delete', id, restrictions, options, {
+        include: softDelete ? includeRelations : undefined
+      });
+      await beforeDelete(id);
+    }
+
     let resource: ReadOne;
     let deleted: DeletedRecords;
     try {
@@ -814,33 +829,16 @@ export abstract class ResourceService<
 
         // A soft deleted record is read with its relations up front, as a
         // database delete returns them before the cascade removes them
-        const current = await txModel.findFirst({
-          where: {
-            id,
-            ...restrictions,
-            ...liveRecordFilter(this._client.name)
-          },
-          include: softDelete ? includeRelations : undefined
-        });
-        if (!current || current.id !== id) {
-          throw new ResourceError(
-            ErrorCode.ResourceNotFound,
-            `${this._client.name} not found`,
-            { model: this._client.name, id }
-          );
-        }
-
-        const access = await this.applyAccessCheck('delete', current);
-        if (!access) {
-          throw new ResourceError(
-            ErrorCode.ResourceForbidden,
-            `${this._client.name} delete action is forbidden`,
-            { model: this._client.name, action: 'delete' }
-          );
-        }
-        if (options.ifMatch !== undefined) {
-          assertVersion(this._client.name, id, current, options.ifMatch);
-        }
+        const current = await this.writableRecord(
+          'delete',
+          id,
+          restrictions,
+          options,
+          {
+            client: txModel,
+            include: softDelete ? includeRelations : undefined
+          }
+        );
         const version = this.versionWhere(current, options);
 
         const data = softDeleteData();
@@ -1053,15 +1051,20 @@ export abstract class ResourceService<
       ...data
     });
 
-    const updateData = removeUndefined({
-      ...data,
-      ...writeRestrictions
-    });
-
-    const sanitizedData = this.sanitizeData('update', updateData);
-
     const inclusions = await this.relationInclusions('update');
     const includeRelations = inclusions.include;
+
+    const restricted = () => removeUndefined({ ...data, ...writeRestrictions });
+    const { beforeUpdate } = this.writeHooks();
+    if (beforeUpdate) {
+      await this.writableRecord('update', id, readRestrictions, options, {
+        include: includeRelations
+      });
+      Object.assign(data as object, restricted());
+      await beforeUpdate(id, data);
+    }
+
+    const sanitizedData = this.sanitizeData('update', restricted());
 
     let updateResource: ReadOne;
     let resource: ReadOne;
@@ -1072,33 +1075,13 @@ export abstract class ResourceService<
         .$transaction(async (tx) => {
           const txModel = delegateOf(tx, this._client.name);
 
-          const current = await txModel.findFirst({
-            where: {
-              id,
-              ...readRestrictions,
-              ...liveRecordFilter(this._client.name)
-            },
-            include: includeRelations
-          });
-          if (!current || current.id !== id) {
-            throw new ResourceError(
-              ErrorCode.ResourceNotFound,
-              `${this._client.name} not found`,
-              { model: this._client.name, id }
-            );
-          }
-
-          const access = await this.applyAccessCheck('update', current);
-          if (!access) {
-            throw new ResourceError(
-              ErrorCode.ResourceForbidden,
-              `${this._client.name} update action is forbidden`,
-              { model: this._client.name, action: 'update' }
-            );
-          }
-          if (options.ifMatch !== undefined) {
-            assertVersion(this._client.name, id, current, options.ifMatch);
-          }
+          const current = await this.writableRecord(
+            'update',
+            id,
+            readRestrictions,
+            options,
+            { client: txModel, include: includeRelations }
+          );
 
           const setRelations = this.updateRelationActions(
             sanitizedData,
@@ -1136,7 +1119,7 @@ export abstract class ResourceService<
       throw this.databaseError(e, id);
     }
 
-    await this._cacheService.invalidateCache(this._client.name, 'update');
+    await this._cacheService?.invalidateCache(this._client.name, 'update');
     await this.cleanupDeletedRecords(orphans);
 
     const [previous, current] = await this.hideRestricted(
@@ -1200,7 +1183,8 @@ export abstract class ResourceService<
    * `RESOURCE_FORBIDDEN` code or an `ApplicationError` with a code of the
    * application.
    *
-   * Not called for the calls run with internal access (see `withoutPolicies`).
+   * Applies the `readRestrictions` of the policy of the model by default. Not
+   * called for the calls run with internal access (see `withoutPolicies`).
    *
    * @param {ActionType} action The called action method on this service (find,
    * query, aggregate, update, or delete)
@@ -1221,7 +1205,14 @@ export abstract class ResourceService<
     action: Exclude<ActionType, 'create'>,
     data: any
   ): Promise<any> {
-    return {};
+    const policy = injectPolicy(this._client.name, false);
+    return (
+      (await policy?.readRestrictions?.(
+        currentAuthUser() ?? null,
+        data,
+        action
+      )) ?? {}
+    );
   }
 
   /**
@@ -1234,7 +1225,8 @@ export abstract class ResourceService<
    * `RESOURCE_FORBIDDEN` code or an `ApplicationError` with a code of the
    * application.
    *
-   * Not called for the calls run with internal access (see `withoutPolicies`).
+   * Applies the `writeRestrictions` of the policy of the model by default. Not
+   * called for the calls run with internal access (see `withoutPolicies`).
    *
    * @param {'create'|'update'} action The called action method on this service
    * (create or update)
@@ -1250,7 +1242,12 @@ export abstract class ResourceService<
     action: 'create' | 'update',
     data: any
   ): Promise<Partial<Create & Update>> {
-    return {};
+    const policy = injectPolicy(this._client.name, false);
+    return ((await policy?.writeRestrictions?.(
+      currentAuthUser() ?? null,
+      data,
+      action
+    )) ?? {}) as Partial<Create & Update>;
   }
 
   /**
@@ -1259,7 +1256,8 @@ export abstract class ResourceService<
    *  a currently authenticated user or other logic, this method should return
    * false. Otherwise, it returns true and continues with the request execution.
    *
-   * Not called for the calls run with internal access (see `withoutPolicies`).
+   * Runs the `checkAccess` of the policy of the model by default. Not called
+   * for the calls run with internal access (see `withoutPolicies`).
    *
    * @param {ActionType} action The called action method on this service (find,
    * query, aggregate, create, update, or delete)
@@ -1271,14 +1269,17 @@ export abstract class ResourceService<
     action: ActionType,
     resource: ReadOne
   ): Promise<boolean> {
-    return true;
+    const policy = injectPolicy(this._client.name, false);
+    return policy?.checkAccess
+      ? policy.checkAccess(currentAuthUser() ?? null, resource as any, action)
+      : true;
   }
 
   /**
-   * Checks whether the current user may receive a resource event. By default
-   * the user must pass the {@link ResourceService.checkAccess} of a `find` of
-   * the resource, which must match the {@link ResourceService.readRestrictions}
-   * of the `find`. The restrictions are matched in memory, and by the database
+   * Checks whether the current user may receive a resource event: the `events`
+   * of the policy of the model, when it has one. By default the user must pass
+   * the {@link ResourceService.checkAccess} of a `find` of the resource, which
+   * must match the {@link ResourceService.readRestrictions} of the `find`. The restrictions are matched in memory, and by the database
    * when they filter by a relation, so a deleted resource, or a state the
    * database no longer holds, whose restrictions only the database can match
    * is denied.
@@ -1292,6 +1293,11 @@ export abstract class ResourceService<
     event: ResourceEvent<ReadOne>,
     stored: boolean = true
   ): Promise<boolean> {
+    const policy = injectPolicy(this._client.name, false);
+    if (policy?.events) {
+      return policy.events(currentAuthUser() ?? null, event as any);
+    }
+
     const resource = event.current as Resource;
 
     if (!(await this.checkAccess('find', event.current))) {
@@ -1312,6 +1318,20 @@ export abstract class ResourceService<
       where: { AND: [{ id: resource.id }, restrictions] }
     });
     return count > 0;
+  }
+
+  /**
+   * The hooks run before a write, once the policies of the model allow it and
+   * on the data they leave: `beforeCreate` after the write restrictions and the
+   * access check, `beforeUpdate` and `beforeDelete` after the record is found
+   * under the read restrictions and passes its access check. The write
+   * restrictions are merged over what a hook sets, and the access is checked
+   * again on the record the write reads.
+   *
+   * @return {WriteHooks} The hooks, none by default.
+   */
+  protected writeHooks(): WriteHooks {
+    return {};
   }
 
   /**
@@ -1375,13 +1395,7 @@ export abstract class ResourceService<
       ...data,
       ...(await this.applyWriteRestrictions('create', data))
     });
-    if (!(await this.applyAccessCheck('create', createData as ReadOne))) {
-      throw new ResourceError(
-        ErrorCode.ResourceForbidden,
-        `${this._client.name} create action is forbidden`,
-        { model: this._client.name, action: 'create' }
-      );
-    }
+    await this.assertAccess('create', createData as ReadOne);
     return tenantRelationAction(this._client.name, createData);
   }
 
@@ -1431,16 +1445,9 @@ export abstract class ResourceService<
     record: Record<string, any>,
     view?: string
   ): Promise<void> {
-    const access = await runInView(this._client.name, view, () =>
-      this.applyAccessCheck(action, record as ReadOne)
+    await runInView(this._client.name, view, () =>
+      this.assertAccess(action, record as ReadOne)
     );
-    if (!access) {
-      throw new ResourceError(
-        ErrorCode.ResourceForbidden,
-        `${this._client.name} ${action} action is forbidden`,
-        { model: this._client.name, action }
-      );
-    }
   }
 
   /**
@@ -1487,6 +1494,65 @@ export abstract class ResourceService<
     });
   }
 
+  /**
+   * Refuses a write the access check denies.
+   *
+   * @internal
+   */
+  private async assertAccess(
+    action: 'create' | 'update' | 'delete',
+    resource: ReadOne
+  ): Promise<void> {
+    if (!(await this.applyAccessCheck(action, resource))) {
+      throw new ResourceError(
+        ErrorCode.ResourceForbidden,
+        `${this._client.name} ${action} action is forbidden`,
+        { model: this._client.name, action }
+      );
+    }
+  }
+
+  /**
+   * Reads the record of an update or a delete under its read restrictions, its
+   * access check and the version the caller read (`ifMatch`).
+   *
+   * @internal
+   */
+  private async writableRecord(
+    action: 'update' | 'delete',
+    id: ResourceId,
+    restrictions: any,
+    options: WriteOptions,
+    read: { client?: ResourceClient; include?: Record<string, any> }
+  ): Promise<any> {
+    let current: any;
+    try {
+      current = await (read.client ?? this._client).findFirst({
+        where: {
+          id,
+          ...restrictions,
+          ...liveRecordFilter(this._client.name)
+        },
+        include: read.include
+      });
+    } catch (e) {
+      throw this.databaseError(e, id);
+    }
+    if (!current || plainResourceId(current.id) !== plainResourceId(id)) {
+      throw new ResourceError(
+        ErrorCode.ResourceNotFound,
+        `${this._client.name} not found`,
+        { model: this._client.name, id }
+      );
+    }
+
+    await this.assertAccess(action, current);
+    if (options.ifMatch !== undefined) {
+      assertVersion(this._client.name, id, current, options.ifMatch);
+    }
+    return current;
+  }
+
   /** @internal Finds a resource under the restrictions and the access check of an action. */
   private async findAs(
     action: 'find' | 'update',
@@ -1510,7 +1576,10 @@ export abstract class ResourceService<
       throw this.databaseError(e, id);
     }
 
-    if (!resource || (resource as any).id !== id) {
+    if (
+      !resource ||
+      plainResourceId((resource as any).id) !== plainResourceId(id)
+    ) {
       throw new ResourceError(
         ErrorCode.ResourceNotFound,
         `${this._client.name} not found`,
@@ -1730,17 +1799,19 @@ export abstract class ResourceService<
   ): Promise<{ AND: any[] }> {
     assertFilterComplexity(filter, this._client.name);
     const restrictions = await this.applyReadRestrictions(action, filter);
-    const textSearch = await this.extractTextSearchQuery(filter);
+    // The filter of the caller is left as it is, since it may query again with it, i.e. for the next page
+    const { searchText, ...fields } = filter as Record<string, any>;
+    const textSearch = searchText ? await this.textSearchQuery(searchText) : {};
 
     // The conditions of the spatial fields are resolved first (see SpatialService),
     // collecting the distances of their `_near` operators
     const spatial = await inject(SpatialService, false)?.resolveFilter(
-      filter,
+      fields,
       this._client.name
     );
     spatial?.distances.forEach((byId, field) => distances?.set(field, byId));
     // A relation filter matches the related records their policies let the user read only
-    const mapped = mapQueryFilter(spatial?.filter ?? filter, this._client.name);
+    const mapped = mapQueryFilter(spatial?.filter ?? fields, this._client.name);
     const mappedFilter = arePoliciesSkipped()
       ? mapped
       : await restrictRelationFilters(
@@ -1825,7 +1896,7 @@ export abstract class ResourceService<
 
     const sign = sort.direction === 'desc' ? -1 : 1;
     const ids = records
-      .map((record) => record.id)
+      .map((record) => plainResourceId(record.id))
       .sort(
         (a, b) =>
           sign * (distances.get(a)! - distances.get(b)!) ||
@@ -1852,7 +1923,9 @@ export abstract class ResourceService<
     } catch (e) {
       throw this.databaseError(e);
     }
-    const byId = new Map(records.map((record: any) => [record.id, record]));
+    const byId = new Map(
+      records.map((record: any) => [plainResourceId(record.id), record])
+    );
     return ids.map((id) => byId.get(id)).filter(Boolean) as T[];
   }
 
@@ -1930,26 +2003,6 @@ export abstract class ResourceService<
       ...pageCursors(resources, fingerprint, hasNext, hasPrev),
       items
     };
-  }
-
-  /**
-   * Removes the `searchText` property from the provided filter and converts it
-   * into a text search query using
-   * {@link ResourceService.textSearchQuery}. The filter object is mutated so the
-   * search text is not matched as a regular resource field.
-   *
-   * @param {Object} filter The request filter object, possibly containing a
-   * `searchText` property. The property is deleted from this object when present.
-   * @return {Promise<Object>} The text search query for the extracted search
-   * text, or an empty object if the filter contains no search text.
-   */
-  private async extractTextSearchQuery(filter: any): Promise<any> {
-    if (filter.searchText) {
-      const searchText = filter.searchText;
-      delete filter.searchText;
-      return await this.textSearchQuery(searchText);
-    }
-    return {};
   }
 
   /**
@@ -2040,7 +2093,7 @@ export abstract class ResourceService<
         if (!softDeleted) {
           await timeSeriesService?.purgeResources(modelName, ids);
         }
-        await this._cacheService.invalidateCache(modelName, 'delete');
+        await this._cacheService?.invalidateCache(modelName, 'delete');
       }
     }
   }
@@ -2371,7 +2424,7 @@ export abstract class ResourceService<
 function setDistances(resources: any[], distances: SpatialDistances): void {
   for (const [field, byId] of distances) {
     for (const resource of resources) {
-      const distance = byId.get(resource.id);
+      const distance = byId.get(plainResourceId(resource.id));
       if (distance !== undefined) {
         resource[distanceFieldName(field)] = distance;
       }
@@ -2379,15 +2432,16 @@ function setDistances(resources: any[], distances: SpatialDistances): void {
   }
 }
 
-/** The read restrictions of a related model for the current user, those of its `query` action unless given, through a view of it. */
+/**
+ * The read restrictions of a related model for the current user, those of its `query` action unless given, through a
+ * view of it.
+ */
 async function relatedRestrictions(
   modelName: string,
   view?: string,
   action?: 'query' | 'update' | 'delete'
 ): Promise<Record<string, any> | undefined> {
-  return (
-    injectService(modelName, false) as ResourceService | undefined
-  )?.inclusionRestrictions?.(view, action);
+  return relatedService(modelName)?.inclusionRestrictions?.(view, action);
 }
 
 /** The update and delete policies of the related models, applied to the records a relation write changes or deletes. */
@@ -2407,9 +2461,33 @@ const relatedChangePolicy: RelatedChangePolicy = {
   }
 };
 
-/** The service of a related model, when it has one. */
+/** The service of a model declaring none of its own. */
+class ModelService extends ResourceService {}
+
+/** The services of the models declaring none, created once for each model. */
+const modelServices = new WeakMap<object, ModelService>();
+
+/**
+ * The service of a related model. A model without one still has its policy and its tenant, which a plain service
+ * applies.
+ */
 function relatedService(modelName: string): ResourceService | undefined {
-  return injectService(modelName, false) as ResourceService | undefined;
+  const service = injectService(modelName, false) as
+    | ResourceService
+    | undefined;
+  if (
+    service ||
+    !(injectPolicy(modelName, false) || isTenantScoped(modelName))
+  ) {
+    return service;
+  }
+  const model = injectModel(modelName);
+  let plain = modelServices.get(model);
+  if (!plain) {
+    plain = new ModelService(modelName);
+    modelServices.set(model, plain);
+  }
+  return plain;
 }
 
 /** The data of a record of a related model created inline, as the create policy of that model writes it. */
@@ -2417,9 +2495,7 @@ async function relatedCreateData(
   modelName: string,
   data: Record<string, any>
 ): Promise<Record<string, any>> {
-  const service = injectService(modelName, false) as
-    | ResourceService
-    | undefined;
+  const service = relatedService(modelName);
   return service?.inlineCreateData ? service.inlineCreateData(data) : data;
 }
 

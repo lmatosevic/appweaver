@@ -1,6 +1,7 @@
 import {
   ConfigurationError,
   Email,
+  EmailAttachment,
   ErrorCode,
   createLogger,
   isAppweaverError,
@@ -214,7 +215,13 @@ export class EmailService implements OnInit {
   private async toEmail(email: Email | TemplateEmail): Promise<Email> {
     const rendered =
       'template' in email ? await this.renderTemplateEmail(email) : email;
-    return { ...rendered, from: formatSender(rendered.from) };
+    return {
+      ...rendered,
+      from: formatSender(rendered.from),
+      ...(rendered.attachments
+        ? { attachments: rendered.attachments.map(toQueued) }
+        : {})
+    };
   }
 
   /** @internal */
@@ -266,6 +273,18 @@ export class EmailService implements OnInit {
   ): void {
     logger.error(error, `E-mail '${job?.data.subject}' sending failed`);
   }
+}
+
+/** A buffer does not survive the JSON of a queue, so it is sent as a base64 string. */
+function toQueued(attachment: EmailAttachment): EmailAttachment {
+  const { content } = attachment;
+  return typeof content === 'string'
+    ? attachment
+    : {
+        ...attachment,
+        content: Buffer.from(content).toString('base64'),
+        encoding: 'base64'
+      };
 }
 
 /** Creates the error of a failed email job, published by the instance that ran it. */

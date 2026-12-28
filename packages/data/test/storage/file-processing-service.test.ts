@@ -220,6 +220,20 @@ describe('file-processing-service', () => {
       expect(file.processingStatus).toBe('ready');
     });
 
+    test('processes the files without a cache provider', async () => {
+      const file = addFile();
+      context.definitions.splice(
+        context.definitions.findIndex(({ name }) => name === CacheService.name),
+        1
+      );
+      service = new FileProcessingService();
+
+      service.onReady();
+      await queue.addWorker.mock.calls[0][0]({ data: { fileId: file.id } });
+
+      expect(file.processingStatus).toBe('ready');
+    });
+
     test('adds no worker without a file field processed in the background', () => {
       setFiles({ avatar: { image: { maxWidth: 64 } }, voice: { audio: {} } });
 
@@ -443,7 +457,7 @@ describe('file-processing-service', () => {
       expect(image.process).toHaveBeenCalledWith(
         expect.anything(),
         'image/png',
-        { processing: 'background', maxWidth: 64 }
+        { processing: 'background', maxWidth: 64, maxPixels: 65_000_000 }
       );
       expect(stored.get(file.name)!.toString()).toBe('processed image');
       expect(storage.store).toHaveBeenCalledWith(file.name, expect.anything(), {

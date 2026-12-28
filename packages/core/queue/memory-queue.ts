@@ -39,6 +39,9 @@ type MemoryWorker<Data = any, Response = any> = {
   id: string;
   processor: (job: MemoryQueueJob<Data, Response>) => Promise<Response>;
   active: boolean;
+  /** The most jobs it processes at once, and how many it does */
+  concurrency: number;
+  running: number;
 };
 
 type EventName =
@@ -58,6 +61,17 @@ type EventName =
 export class MemoryQueue extends CommonQueue {
   /** @internal */
   private readonly _queues: Map<string, MemoryQueueProcessor> = new Map();
+
+  /** Finishes the running jobs and starts no other one, while the services are not destroyed yet. */
+  public async onShutdown(): Promise<void> {
+    await Promise.all(
+      Array.from(this._queues.values(), (processor) => {
+        // The jobs the services sent while stopping, which no worker started yet
+        processor.startJobs();
+        return processor.drain();
+      })
+    );
+  }
 
   public async onDestroy(): Promise<void> {
     await this.closeAll();
@@ -85,9 +99,9 @@ export class MemoryQueue extends CommonQueue {
   }
 
   public async closeAll(): Promise<void> {
-    for (const queueName of this._queues.keys()) {
-      await this.close(queueName);
-    }
+    await Promise.all(
+      Array.from(this._queues.keys(), (queueName) => this.close(queueName))
+    );
   }
 
   public async checkHealth(): Promise<HealthCheckResult> {
@@ -110,6 +124,10 @@ class MemoryQueueProcessor<Data = any, Response = any> extends QueueProcessor<
   /** @internal */
   private readonly _jobs: Map<string, MemoryQueueJob<Data, Response>> =
     new Map();
+  /** The jobs to process, in their order. @internal */
+  private readonly _waiting = new Set<MemoryQueueJob<Data, Response>>();
+  /** The jobs being processed. @internal */
+  private readonly _running = new Set<Promise<void>>();
   /** @internal */
   private readonly _workers: MemoryWorker<Data, Response>[] = [];
   /** @internal */
@@ -119,8 +137,8 @@ class MemoryQueueProcessor<Data = any, Response = any> extends QueueProcessor<
   > = {};
   /** @internal */
   private _processing = false;
-  /** @internal */
-  private _paused = false;
+  /** Whether it starts no other job. @internal */
+  private _stopped = false;
   /** @internal */
   private _closed = false;
   /** @internal */
@@ -185,11 +203,13 @@ class MemoryQueueProcessor<Data = any, Response = any> extends QueueProcessor<
         setTimeout(() => {
           this._delayTimeouts.delete(timeout);
           job.status = 'waiting';
+          this._waiting.add(job);
           this.processJobs();
         }, options.delay)
       );
       this._delayTimeouts.add(timeout);
     } else {
+      this._waiting.add(job);
       this.processJobs();
     }
 
@@ -224,12 +244,14 @@ class MemoryQueueProcessor<Data = any, Response = any> extends QueueProcessor<
 
   public addWorker(
     processor: (job: MemoryQueueJob<Data, Response>) => Promise<Response>,
-    _options?: QueueWorkerOptions
+    options: QueueWorkerOptions = {}
   ): MemoryWorker<Data, Response> {
     const worker: MemoryWorker<Data, Response> = {
       id: uuidv4(),
       processor,
-      active: true
+      active: true,
+      concurrency: Math.max(options.concurrency ?? 1, 1),
+      running: 0
     };
 
     this._workers.push(worker);
@@ -331,37 +353,43 @@ class MemoryQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     return true;
   }
 
+  /** Gives the waiting jobs to the workers with room for one, a job at a time to each. */
+  public startJobs(): void {
+    for (const job of this._waiting) {
+      const [worker] = this._workers
+        .filter(({ running, concurrency }) => running < concurrency)
+        .sort((a, b) => a.running - b.running);
+      if (!worker) {
+        return;
+      }
+      this._waiting.delete(job);
+      const run = this.runJob(job, worker).finally(() =>
+        this._running.delete(run)
+      );
+      this._running.add(run);
+    }
+  }
+
+  /** Starts no other job, and waits for the running ones. */
+  public async drain(): Promise<void> {
+    this._stopped = true;
+    if (this._processingTimeout) {
+      clearTimeout(this._processingTimeout);
+    }
+    await Promise.all(this._running);
+  }
+
   public async close(): Promise<void> {
     this._closed = true;
     await this.emitEvent('closing', 'Queue is closing');
 
-    if (this._processingTimeout) {
-      clearTimeout(this._processingTimeout);
-    }
     // The delayed jobs are lost with the closed queue
     for (const timeout of this._delayTimeouts) {
       clearTimeout(timeout);
     }
     this._delayTimeouts.clear();
 
-    // Wait for active jobs to complete
-    const activeJobs = Array.from(this._jobs.values()).filter(
-      (job) => job.status === 'active'
-    );
-
-    if (activeJobs.length > 0) {
-      await new Promise<void>((resolve) => {
-        const checkInterval = setInterval(() => {
-          const stillActive = Array.from(this._jobs.values()).some(
-            (job) => job.status === 'active'
-          );
-          if (!stillActive) {
-            clearInterval(checkInterval);
-            resolve();
-          }
-        }, 100);
-      });
-    }
+    await this.drain();
 
     await this.emitEvent('closed');
   }
@@ -401,60 +429,38 @@ class MemoryQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     }
   }
 
-  /** @internal */
+  /** Starts the waiting jobs in the next tick, once for the jobs added together. @internal */
   private processJobs(): void {
-    if (this._processing || this._paused || this._closed) {
+    if (this._processing || this._stopped || this._closed) {
       return;
     }
-
     this._processing = true;
 
-    // In the root context, so no job runs as the call that started the loop
+    // In the root context, so no job runs as the call that sent it
     this._processingTimeout = runInRootContext(() =>
-      setTimeout(async () => {
-        // Only a pass that started jobs looks again, an idle queue waits for the next job or worker
-        let started = false;
-        try {
-          const waitingJobs = Array.from(this._jobs.values())
-            .filter((job) => job.status === 'waiting')
-            .sort((a, b) => a.createdAt - b.createdAt);
-
-          const availableWorkers = this._workers.filter((w) => w.active);
-
-          if (waitingJobs.length === 0 || availableWorkers.length === 0) {
-            this._processing = false;
-
-            if (waitingJobs.length === 0 && this._jobs.size > 0) {
-              const hasActiveJobs = Array.from(this._jobs.values()).some(
-                (job) => job.status === 'active'
-              );
-              if (!hasActiveJobs) {
-                await this.emitEvent('drained');
-              }
-            }
-
-            return;
-          }
-
-          // Process jobs with available workers
-          const jobsToProcess = waitingJobs.slice(0, availableWorkers.length);
-          started = jobsToProcess.length > 0;
-
-          for (let i = 0; i < jobsToProcess.length; i++) {
-            const job = jobsToProcess[i];
-            const worker = availableWorkers[i];
-
-            await this.processJob(job, worker);
-          }
-        } finally {
-          this._processing = false;
-          // Continue processing if there are more jobs
-          if (started && !this._paused && !this._closed) {
-            this.processJobs();
-          }
-        }
+      setTimeout(() => {
+        this._processing = false;
+        this.startJobs();
       }, 0)
     );
+  }
+
+  /** Processes a job, then the ones waiting for its worker. @internal */
+  private async runJob(
+    job: MemoryQueueJob<Data, Response>,
+    worker: MemoryWorker<Data, Response>
+  ): Promise<void> {
+    worker.running++;
+    try {
+      await this.processJob(job, worker);
+    } finally {
+      worker.running--;
+    }
+    if (this._waiting.size > 0) {
+      this.processJobs();
+    } else if (this._workers.every(({ running }) => running === 0)) {
+      await this.emitEvent('drained');
+    }
   }
 
   /** @internal */
@@ -519,6 +525,7 @@ class MemoryQueueProcessor<Data = any, Response = any> extends QueueProcessor<
       } else {
         // Retry the job
         job.status = 'waiting';
+        this._waiting.add(job);
         logger.warn(
           {
             // Any value may be thrown, `null` included

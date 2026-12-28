@@ -4,7 +4,7 @@ import {
   RequestError,
   ResourceId
 } from '@appweaver/common';
-import { createService } from '@appweaver/data';
+import { createService, tenantWhere } from '@appweaver/data';
 import { currentAuthUser } from '@appweaver/core';
 import db from '@db/client';
 import { LeaveRequestCreate, LeaveRequestUpdate } from '@/types';
@@ -17,10 +17,18 @@ export default createService({
   modelName: 'LeaveRequest',
   beforeCreate: async (data: LeaveRequestCreate & Days) => {
     const employee = data.employee ?? currentAuthUser()?.id;
-    const employeeId = typeof employee === 'object' ? employee.id : employee;
+    const own = await db.employee.findFirst({
+      where: {
+        id: String(typeof employee === 'object' ? employee.id : employee),
+        ...tenantWhere('Employee')
+      }
+    });
+    if (!own) {
+      return; // Refused by the relation, telling nothing of the other company
+    }
 
     data.days = await validatePeriod(
-      String(employeeId),
+      own.id,
       new Date(data.startDate),
       new Date(data.endDate)
     );

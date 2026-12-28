@@ -241,6 +241,10 @@ export type RelationField = {
   input?: RelationInput;
   /** Output configuration for this relation */
   output?: RelationOutput;
+  /** Whether the requests filter by the fields of the related records: `true` for a relation never in the output
+   * (`output: { type: 'none' }`), which otherwise matches by the id only, or `false` for no filter by the relation at
+   * all. Default: `true` for a relation in the output. */
+  filter?: boolean;
   /** Minimum number of related items required */
   minItems?: number;
   /** Relation must be provided on creation */
@@ -290,6 +294,9 @@ export type ImageConfig = {
    * `'inside'` (default) preserves an aspect ratio within the given dimensions.
    * Other options: `'contain'`, `'cover'`, `'fill'`, `'outside'`. */
   fit?: ImageFit;
+  /** The most pixels of an upload, its width times its height. A larger one is rejected before it is decoded.
+   * Default: the `image.maxPixels` config. */
+  maxPixels?: number;
   /** When the images are processed, `'inline'` or `'background'`. Default: the `image.processing` config. */
   processing?: FileProcessingMode;
 } & FileOriginalConfig;
@@ -351,6 +358,8 @@ export type FileField<T = any> = {
   maxCount?: number;
   /** Output configuration for the file relation */
   output?: Omit<RelationOutput, 'include' | 'maxDepth' | 'omit'>;
+  /** Whether the requests filter by the metadata of the files, see the `filter` of a relation */
+  filter?: boolean;
   /** Files on resource delete: `'delete'` (default) or `'keep'` unserved */
   onResourceDeleted?: 'delete' | 'keep';
   /** Files on resource soft delete: `'keep'` (default) unserved or `'delete'` */

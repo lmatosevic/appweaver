@@ -2,6 +2,7 @@ import { AuthUser, uuidv4 } from '@appweaver/common';
 import { InputStream } from '../stream/input-stream';
 import { StreamInstance } from '../stream/stream-instance';
 import { RealtimeAction } from '../types';
+import { ApiKeyScope } from '../utils/auth-user';
 
 /**
  * A call of an action with a stream or an input, over the WebSocket or HTTP, from its start until it ends. The
@@ -13,6 +14,8 @@ export class ActionCall {
   public readonly id: string;
   /** The ID of the WebSocket connection calling the action, none over HTTP */
   public connectionId?: string;
+  /** The API key the call was authenticated with, narrowing its user */
+  public apiKey?: ApiKeyScope | null;
   /** The error the call failed with, i.e. its user lost the access of the action */
   public error?: unknown;
 

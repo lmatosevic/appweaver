@@ -2,6 +2,8 @@ import {
   capitalize,
   ConfigurationError,
   ErrorCode,
+  FileField,
+  RelationField,
   ResourceModel,
   withViews
 } from '@appweaver/common';
@@ -44,6 +46,23 @@ export function readableModel(model: ResourceModel): ResourceModel {
       }
     }
   };
+}
+
+/**
+ * How a request filters by a relation or a file field: by the fields of the related records (`fields`), by their id
+ * only (`id`), or not at all (`none`). A relation never in the output is matched by the id only unless its `filter`
+ * option opens it, or the values it hides could be guessed one condition at a time.
+ *
+ * @param {RelationField | FileField} field - The relation or the file field.
+ * @return {'fields' | 'id' | 'none'} The filtering of the field.
+ */
+export function relationFiltering(
+  field: Pick<RelationField | FileField, 'filter' | 'output'>
+): 'fields' | 'id' | 'none' {
+  if (field.filter === false) {
+    return 'none';
+  }
+  return field.output?.type === 'none' && !field.filter ? 'id' : 'fields';
 }
 
 /** The models and their views whose filter, sort and aggregate schemas are registered. */

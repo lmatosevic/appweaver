@@ -606,6 +606,28 @@ describe('payment-routes', () => {
       });
     });
 
+    test.each(['subscribe', 'checkout'])(
+      'answers a repeated %s with the same key with the same subscription',
+      async (route) => {
+        await start();
+        await withPlan();
+        const send = (as: typeof user) =>
+          post(`/api/payment-subscriptions/${route}`, as, {
+            plan: 'pro',
+            idempotencyKey: 'form-1'
+          });
+
+        const first = (await send(user)).json().subscription;
+        const second = (await send(user)).json().subscription;
+
+        expect(second.id).toBe(first.id);
+        expect(first).not.toHaveProperty('idempotencyKey');
+        expect(app.tables.PaymentSubscription.one()!.idempotencyKey).toBe(
+          '1:form-1'
+        );
+      }
+    );
+
     test('refuses an unknown plan and a body without one', async () => {
       await start();
       await withPlan();

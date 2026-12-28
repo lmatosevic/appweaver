@@ -12,7 +12,12 @@ import {
   GeoPositionSchema,
   geometrySchema
 } from '../../spatial/spatial-schema';
-import { readableModel, relatedSchemaName, schemaModels } from './view-util';
+import {
+  readableModel,
+  relatedSchemaName,
+  relationFiltering,
+  schemaModels
+} from './view-util';
 
 /** The schema name the shared field condition object is registered under. */
 export const QUERY_CONDITION_SCHEMA_NAME = 'QueryCondition';
@@ -201,8 +206,9 @@ export const SpatialConditionSchema: TObject = Type.Object(
  * explicitly, so the request validation rejects every other field (including
  * hidden fields). Scalar fields accept a plain
  * value, a list of values, or a condition object, relation and file fields
- * additionally accept an id shorthand or the filter of the related model, and
- * the `_`-prefixed logical operators combine nested conditions recursively.
+ * additionally accept an id shorthand or the filter of the related model (the
+ * ids only for one never in the output, see {@link relationFiltering}), and the
+ * `_`-prefixed logical operators combine nested conditions recursively.
  *
  * @param {ResourceModel} model The resource model to build the filter schema
  * for.
@@ -246,6 +252,13 @@ export function buildQueryFilterSchema(
         ],
         { description }
       )
+    );
+
+  const idValue = (fieldName: string) =>
+    Type.Optional(
+      Type.Union([PlainValue(), PlainValueList()], {
+        description: `Filter by the ${fieldName} relation, matching an id or a list of ids`
+      })
     );
 
   const properties: Record<string, TSchema> = {
@@ -294,7 +307,12 @@ export function buildQueryFilterSchema(
   for (const [fieldName, relation] of Object.entries(
     model.config.relations ?? {}
   )) {
-    if (omitted.has(fieldName)) {
+    const filtering = relationFiltering(relation);
+    if (omitted.has(fieldName) || filtering === 'none') {
+      continue;
+    }
+    if (filtering === 'id') {
+      properties[fieldName] = idValue(fieldName);
       continue;
     }
     properties[fieldName] = relationValue(
@@ -310,8 +328,13 @@ export function buildQueryFilterSchema(
     );
   }
 
-  for (const fieldName of Object.keys(model.config.files ?? {})) {
-    if (omitted.has(fieldName)) {
+  for (const [fieldName, file] of Object.entries(model.config.files ?? {})) {
+    const filtering = relationFiltering(file);
+    if (omitted.has(fieldName) || filtering === 'none') {
+      continue;
+    }
+    if (filtering === 'id') {
+      properties[fieldName] = idValue(fieldName);
       continue;
     }
     properties[fieldName] = relationValue(

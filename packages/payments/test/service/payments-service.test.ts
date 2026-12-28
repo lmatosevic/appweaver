@@ -265,6 +265,44 @@ describe('PaymentsService', () => {
       expect(app.tables.Payment.rows).toHaveLength(1);
     });
 
+    test.each(['createPayment', 'createCheckout'] as const)(
+      'sends a %s the gateway never answered again with the key of its first call',
+      async (operation) => {
+        const call = jest
+          .spyOn(app.gateway, operation)
+          .mockRejectedValueOnce(new Error('timeout'));
+        const input = { amount: 700, userId: 1, idempotencyKey: 'order-3' };
+
+        await expect(app.payments[operation](input)).rejects.toThrow('timeout');
+        const { payment, nextAction } = await app.payments[operation](input);
+        await app.payments[operation](input);
+
+        expect(nextAction.type).toBe(
+          operation === 'createPayment' ? 'confirm' : 'redirect'
+        );
+        expect(app.tables.Payment.rows).toHaveLength(1);
+        expect(call.mock.calls.map(([sent]) => sent.idempotencyKey)).toEqual(
+          Array(2).fill(
+            `${operation === 'createPayment' ? 'payment' : 'checkout'}-${payment.id}`
+          )
+        );
+      }
+    );
+
+    test('never sends a payment again after the gateway may have forgotten its key', async () => {
+      const call = jest
+        .spyOn(app.gateway, 'createPayment')
+        .mockRejectedValueOnce(new Error('timeout'));
+      const input = { amount: 700, idempotencyKey: 'order-4' };
+      await expect(app.payments.createPayment(input)).rejects.toThrow();
+      app.tables.Payment.rows[0].createdAt = new Date(Date.now() - 86_400_000);
+
+      await expect(app.payments.createPayment(input)).rejects.toMatchObject({
+        code: 'PAYMENT_INVALID_STATE'
+      });
+      expect(call).toHaveBeenCalledTimes(1);
+    });
+
     test('refuses the key of a payment of another amount, currency or user', async () => {
       const input = { amount: 700, userId: 1, idempotencyKey: 'order-9' };
       const first = await app.payments.createPayment(input);

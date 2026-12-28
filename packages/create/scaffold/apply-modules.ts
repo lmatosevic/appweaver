@@ -129,9 +129,11 @@ const blockchainEnv =
 const messagingEnv =
   '\n# Mailbox of the received emails: the driver (imap) with the host and the account of its server, the built-in memory channel alone while empty, outside of production\nMESSAGING_CHANNELS_INBOX_DRIVER=\nMESSAGING_CHANNELS_INBOX_HOST=\nMESSAGING_CHANNELS_INBOX_USERNAME=\nMESSAGING_CHANNELS_INBOX_PASSWORD=\n';
 
-/** The secret signing the tokens, required outside the dev, local and test environments, which generate keys. */
-const jwtEnv =
-  '\n# The secret signing the tokens, required in production: 32 characters or more, i.e. openssl rand -base64 48\nSECURITY_JWT_SECRET=\n';
+/** The secret signing the tokens, required outside the dev, local and test environments, which generate keys, and the
+ * account the seeder creates. */
+const webEnv =
+  '\n# The secret signing the tokens, required in production: 32 characters or more, i.e. openssl rand -base64 48\nSECURITY_JWT_SECRET=\n' +
+  '\n# Admin account of the first seeding, an address of your own: its password resets are sent there\nSYSTEM_ADMIN_INITIAL_EMAIL=admin@example.com\n';
 
 /** The first of the texts a file holds, the one a text is inserted before. */
 function firstPresent(
@@ -144,7 +146,7 @@ function firstPresent(
 }
 
 const integrations: ModuleIntegration[] = [
-  // The secret of the tokens
+  // The secret of the tokens and the admin account
   {
     modules: ['web'],
     enable: (scaffold) => {
@@ -154,7 +156,7 @@ const integrations: ModuleIntegration[] = [
         addText(
           scaffold,
           file,
-          jwtEnv,
+          webEnv,
           firstPresent(scaffold, file, [
             twilioEnv,
             stripeEnv,
@@ -166,7 +168,7 @@ const integrations: ModuleIntegration[] = [
     },
     disable: (scaffold) => {
       for (const file of ['.env', '.env.example']) {
-        removeText(scaffold, file, jwtEnv);
+        removeText(scaffold, file, webEnv);
       }
     }
   },
@@ -183,7 +185,7 @@ const integrations: ModuleIntegration[] = [
           file,
           getSecretsEnv(database, name),
           firstPresent(scaffold, file, [
-            jwtEnv,
+            webEnv,
             twilioEnv,
             stripeEnv,
             blockchainEnv,

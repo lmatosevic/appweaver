@@ -54,7 +54,11 @@ export function selectFileProcessor(
         fileConfig.image?.processing ??
         (imageConfig.PROCESSING as FileProcessingMode),
       keepOriginal: fileConfig.image?.keepOriginal ?? false,
-      process: (stream) => image.process(stream, mimeType, fileConfig.image)
+      process: (stream) =>
+        image.process(stream, mimeType, {
+          ...fileConfig.image,
+          maxPixels: fileConfig.image?.maxPixels ?? imageConfig.MAX_PIXELS
+        })
     };
   }
 

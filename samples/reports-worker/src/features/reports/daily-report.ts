@@ -11,7 +11,7 @@ export const RETENTION_DAYS = 90;
 
 /**
  * Builds the report of a day from its transactions, replacing the one built before, so a day is built again after
- * late transactions are imported.
+ * late transactions are imported. The report of an archived day is returned as it is, its transactions are gone.
  *
  * @param {string} date - The UTC date, `YYYY-MM-DD`.
  * @return {Promise<DailyReport>} The report.
@@ -23,6 +23,11 @@ export async function buildDailyReport(date: string): Promise<DailyReport> {
     select: { kind: true, category: true, amount: true }
   });
 
+  const [archived] = await archivedReports([date]);
+  if (archived) {
+    return archived;
+  }
+
   const summary = summarize(bookings);
   const report = await db.dailyReport.upsert({
     where: { date },
@@ -31,6 +36,29 @@ export async function buildDailyReport(date: string): Promise<DailyReport> {
   });
   logger.debug({ date, transactions: summary.transactions }, 'Report built');
   return report;
+}
+
+/**
+ * The reports counting more transactions than their day still has: the archive deleted them, so the report is all that
+ * is left of the day.
+ *
+ * @param {string[]} dates - The UTC dates.
+ * @return {Promise<DailyReport[]>} The reports of the archived ones.
+ */
+export async function archivedReports(dates: string[]): Promise<DailyReport[]> {
+  const reports = await db.dailyReport.findMany({
+    where: { date: { in: dates } }
+  });
+  const archived = await Promise.all(
+    reports.map(async (report) => {
+      const { from, to } = dayRange(report.date);
+      const stored = await db.transaction.count({
+        where: { occurredAt: { gte: from, lt: to } }
+      });
+      return stored < report.transactions;
+    })
+  );
+  return reports.filter((_, index) => archived[index]);
 }
 
 /**

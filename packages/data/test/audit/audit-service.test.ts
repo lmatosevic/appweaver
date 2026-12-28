@@ -644,6 +644,32 @@ describe('audit-service', () => {
       expect(written('AuditLog')).toHaveLength(1);
     });
 
+    test('writes the entries itself once the application stops', async () => {
+      service.onReady();
+      service.record({ category: 'custom', action: 'sent' });
+
+      await service.onShutdown();
+      service.record({ category: 'custom', action: 'late' });
+      await service.onDestroy();
+
+      expect(jobs).toHaveLength(0);
+      expect(written('AuditLog').map(({ action }) => action)).toEqual([
+        'sent',
+        'late'
+      ]);
+    });
+
+    test('leaves the last entries to the worker of another application', async () => {
+      configOverrides.AUDIT_WRITE_WORKER = false;
+      service.onReady();
+      service.record({ category: 'custom', action: 'sent' });
+
+      await service.onShutdown();
+
+      expect(jobs).toHaveLength(1);
+      expect(written('AuditLog')).toHaveLength(0);
+    });
+
     test('adds no worker with audit.writeWorker off', () => {
       configOverrides.AUDIT_WRITE_WORKER = false;
       service.onReady();

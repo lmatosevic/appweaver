@@ -49,7 +49,11 @@ import {
   setRequestScope,
   CacheService
 } from '@appweaver/core';
-import { checkScopeAccess, verifyCodeChallenge } from './access-util';
+import {
+  checkAudience,
+  checkScopeAccess,
+  verifyCodeChallenge
+} from './access-util';
 import {
   effectiveTwoFactorMethods,
   twoFactorStatus
@@ -100,7 +104,7 @@ export class AuthService {
   /** @internal */
   private readonly _securityStore = inject(SecurityStore);
   /** @internal */
-  private readonly _cacheService = inject(CacheService);
+  private readonly _cacheService = inject(CacheService, false);
   /** @internal */
   private readonly _authUserService = requireAuthService();
   /** Optional, since an application with no OAuth2 provider never registers it.
@@ -145,24 +149,21 @@ export class AuthService {
    */
   public async findById(id: ResourceId): Promise<AuthUser | null> {
     try {
-      if (!cacheConfig.ENABLED || securityConfig.CACHE_TTL < 0) {
+      const cache = this.userCache();
+      if (!cache) {
         return await this.withTwoFactorMethods(await this.findUser(id));
       }
 
-      const cacheKey = this.authCacheKey(id);
+      const cacheKey = this.authCacheKey(cache, id);
 
-      const value = await this._cacheService.getCachedValue<AuthUser>(cacheKey);
+      const value = await cache.getCachedValue<AuthUser>(cacheKey);
       if (value) {
         return value;
       }
 
       const authUser = await this.withTwoFactorMethods(await this.findUser(id));
 
-      await this._cacheService.addToCache(
-        cacheKey,
-        authUser,
-        securityConfig.CACHE_TTL
-      );
+      await cache.addToCache(cacheKey, authUser, securityConfig.CACHE_TTL);
 
       return authUser;
     } catch (e) {
@@ -178,7 +179,8 @@ export class AuthService {
    */
   public async findByUsername(username: string): Promise<AuthUser | null> {
     try {
-      if (!cacheConfig.ENABLED || securityConfig.CACHE_TTL < 0) {
+      const cache = this.userCache();
+      if (!cache) {
         return await this.withTwoFactorMethods(
           await withoutPolicies(() =>
             this._authUserService.single({ email: username })
@@ -186,9 +188,9 @@ export class AuthService {
         );
       }
 
-      const cacheKey = this.authCacheKey(username);
+      const cacheKey = this.authCacheKey(cache, username);
 
-      const value = await this._cacheService.getCachedValue<AuthUser>(cacheKey);
+      const value = await cache.getCachedValue<AuthUser>(cacheKey);
       if (value) {
         return value;
       }
@@ -200,11 +202,7 @@ export class AuthService {
       );
 
       if (authUser) {
-        await this._cacheService.addToCache(
-          cacheKey,
-          authUser,
-          securityConfig.CACHE_TTL
-        );
+        await cache.addToCache(cacheKey, authUser, securityConfig.CACHE_TTL);
       }
 
       return authUser;
@@ -420,7 +418,11 @@ export class AuthService {
       throw new AuthError(ErrorCode.AuthUnauthorized, 'Unauthorized access');
     }
 
-    if (jwtPayload && !checkScopeAccess(url, jwtPayload.scope)) {
+    if (
+      jwtPayload &&
+      (!checkScopeAccess(url, jwtPayload.scope) ||
+        !checkAudience(url, jwtPayload.aud))
+    ) {
       throw new AuthError(
         ErrorCode.AuthScopeForbidden,
         'JWT token is not authorized to access requested URL'
@@ -500,7 +502,7 @@ export class AuthService {
       );
     }
 
-    const authUser = await this.findById(authUserId);
+    let authUser = await this.findById(authUserId);
     if (!authUser || !authUser.enabled) {
       throw new AuthError(
         ErrorCode.AuthUserNotFound,
@@ -533,16 +535,15 @@ export class AuthService {
       if (emailVerified && !authUser.verifiedEmail) {
         // Without the password, the owner of the address claims an account someone else may have created with it: the
         // provider accounts linked without a proof of the address and the sessions are ended
-        if (!passwordRequired) {
-          await this._oauth2Service?.unlinkConnectedAccounts(authUser, {
-            source: authSource,
-            providerAccountId
+        if (passwordRequired) {
+          await this.updateAuthUser(authUser.id, { verifiedEmail: true });
+        } else {
+          await this.claimAccount(authUser, {
+            keep: { source: authSource, providerAccountId }
           });
+          // The removed 2FA methods are no part of the sign-in
+          authUser = (await this.findById(authUserId)) ?? authUser;
         }
-        await this.updateAuthUser(authUser.id, {
-          verifiedEmail: true,
-          ...(passwordRequired ? {} : { logoutAt: new Date() })
-        });
       }
     }
 
@@ -562,6 +563,57 @@ export class AuthService {
           ...(await this._trustedDevices.trust(authUser, device.label))
         }
       : tokens;
+  }
+
+  /**
+   * Hands an account whose email address was never verified over to the owner of the address, who proved it by a
+   * password reset or a provider sign-in: someone else may have created the account with it. Marks the address as
+   * verified, ends the sessions, and removes every other way into the account set up before: the API keys, the linked
+   * provider accounts and wallets, the 2FA methods, recovery codes and trusted devices, and a verified phone number.
+   *
+   * @param {AuthUser} authUser - The user, with the unverified address.
+   * @param {object} [options] - `keep`: the provider account of the sign-in proving the address, kept linked. `data`:
+   * more data to update the user with, i.e. their new password hash.
+   * @return {Promise<AuthUser>} The updated user.
+   */
+  public async claimAccount(
+    authUser: AuthUser,
+    options: {
+      keep?: { source: AuthSource; providerAccountId: string };
+      data?: Partial<AuthUser>;
+    } = {}
+  ): Promise<AuthUser> {
+    // Created here without an OAuth2 provider, since the wallets are linked accounts too
+    await inject(OAuth2Service).unlinkConnectedAccounts(authUser, options.keep);
+
+    const where = {
+      [`${uncapitalize(this._authUserService.modelName)}Id`]: authUser.id
+    };
+    try {
+      for (const name of ['TwoFactorMethod', 'TwoFactorRecoveryCode']) {
+        await injectService(name, false)?.client.deleteMany({ where });
+      }
+      // Deleted one by one, evicting each from the cache
+      const apiKeyService = injectService('ApiKey', false);
+      const apiKeys: { id: ResourceId }[] =
+        (await apiKeyService?.client.findMany({
+          where,
+          select: { id: true }
+        })) ?? [];
+      for (const { id } of apiKeys) {
+        await withoutPolicies(() => apiKeyService!.delete(id));
+      }
+    } catch (e) {
+      throw toDatabaseError(e);
+    }
+    await this._trustedDevices.forgetAll(authUser.id);
+
+    return this.updateAuthUser(authUser.id, {
+      ...options.data,
+      verifiedEmail: true,
+      logoutAt: new Date(),
+      ...(authUser.verifiedPhone ? { phone: null, verifiedPhone: false } : {})
+    });
   }
 
   /**
@@ -617,6 +669,8 @@ export class AuthService {
    *                              Contains user identification and authentication details.
    * @param {AuthScope} [scope=AuthScope.Auth] - The scope for which the tokens are generated.
    * @param {AuthSource} [source=AuthSource.Password] - The authentication source used to generate access tokens.
+   * @param {string} [audience] - The URL of the only route the tokens are for, i.e. the MCP endpoint, kept by the
+   * tokens they are refreshed into. Any route without one.
    * @return {Promise<AuthTokens>} A promise that resolves to an object containing the generated authentication tokens:
    *                                - `accessToken` (string): The access token for API access.
    *                                - `refreshToken` (string): The refresh token for acquiring new access tokens.
@@ -628,9 +682,12 @@ export class AuthService {
   public async generateAuthTokens(
     authUser: AuthUser,
     scope: AuthScope = AuthScope.Auth,
-    source: AuthSource = AuthSource.Password
+    source: AuthSource = AuthSource.Password,
+    audience?: string
   ): Promise<AuthTokens> {
-    const { tokens, session } = this.signTokens(authUser, scope, source);
+    const { tokens, session } = this.signTokens(authUser, scope, source, {
+      aud: audience
+    });
 
     const memory = inject(Memory, false);
     if (session && memory) {
@@ -679,7 +736,7 @@ export class AuthService {
       authUser,
       scope,
       payload.source,
-      { sid: payload.sid, tfa: payload.tfa }
+      { sid: payload.sid, tfa: payload.tfa, aud: payload.aud }
     );
     await this.rotateRefreshSession(payload, session?.jti);
 
@@ -710,16 +767,21 @@ export class AuthService {
   public async evictCachedUsers(
     ...authUsers: (Pick<AuthUser, 'id' | 'email'> | undefined)[]
   ): Promise<void> {
+    const cache = this._cacheService;
+    if (!cache) {
+      return;
+    }
+
     const keys = new Set<string>();
     for (const authUser of authUsers) {
       if (authUser) {
-        keys.add(this.authCacheKey(authUser.id));
-        keys.add(this.authCacheKey(authUser.email));
+        keys.add(this.authCacheKey(cache, authUser.id));
+        keys.add(this.authCacheKey(cache, authUser.email));
       }
     }
 
     for (const key of keys) {
-      await this._cacheService.removeCachedValue(key);
+      await cache.removeCachedValue(key);
     }
   }
 
@@ -763,7 +825,7 @@ export class AuthService {
     authUser: AuthUser,
     scope: AuthScope,
     source: AuthSource,
-    refresh: { sid?: string; tfa?: boolean } = {}
+    refresh: { sid?: string; tfa?: boolean; aud?: string } = {}
   ): { tokens: AuthTokens; session?: { sid: string; jti: string } } {
     const server = injectCreated<HttpServer>('HttpServer')?.instance;
     if (!server) {
@@ -778,7 +840,8 @@ export class AuthService {
       source,
       username: authUser.email,
       sub: authUser.id,
-      iatMs: Date.now()
+      iatMs: Date.now(),
+      ...(refresh.aud ? { aud: refresh.aud } : {})
     };
 
     // A token of the twoFactor or enroll scope is never refreshed into the auth scope, so its refresh token keeps its
@@ -1085,9 +1148,20 @@ export class AuthService {
     }
   }
 
+  /**
+   * The cache of the users, undefined when it is off or has no provider.
+   *
+   * @internal
+   */
+  private userCache(): CacheService | undefined {
+    return cacheConfig.ENABLED && securityConfig.CACHE_TTL >= 0
+      ? this._cacheService
+      : undefined;
+  }
+
   /** @internal */
-  private authCacheKey(idOrUsername: ResourceId): string {
-    return this._cacheService.buildCacheKey({
+  private authCacheKey(cache: CacheService, idOrUsername: ResourceId): string {
+    return cache.buildCacheKey({
       baseKey: `${AUTH_KEY}:${idOrUsername}`,
       modelName: this._authUserService.modelName
     });

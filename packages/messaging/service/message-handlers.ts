@@ -219,6 +219,35 @@ function matchesAny(
     .some((rule) => values.some((value) => matchesRule(rule, value, whole)));
 }
 
+/**
+ * Matches a `*` pattern by finding its parts in order. A regular expression backtracks for minutes on a long body
+ * repeating the first part.
+ */
+function matchesPattern(
+  pattern: string,
+  value: string,
+  whole: boolean
+): boolean {
+  const parts = pattern.split('*');
+  const last = whole ? parts.pop()! : '';
+  let position = 0;
+  if (whole) {
+    const first = parts.shift()!;
+    if (!value.startsWith(first)) {
+      return false;
+    }
+    position = first.length;
+  }
+  for (const part of parts) {
+    const index = value.indexOf(part, position);
+    if (index < 0) {
+      return false;
+    }
+    position = index + part.length;
+  }
+  return value.length - position >= last.length && value.endsWith(last);
+}
+
 /** A text rule matches the whole value (an address) or a part of it (a subject), without the case. */
 function matchesRule(
   rule: MessageMatch,
@@ -231,11 +260,7 @@ function matchesRule(
     return rule.test(value);
   }
   if (rule.includes('*')) {
-    const pattern = rule
-      .split('*')
-      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-      .join('.*');
-    return new RegExp(whole ? `^${pattern}$` : pattern, 'is').test(value);
+    return matchesPattern(rule.toLowerCase(), value.toLowerCase(), whole);
   }
   const text = value.toLowerCase();
   const expected = rule.toLowerCase();

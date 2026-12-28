@@ -56,6 +56,9 @@ export const aiConfig = defineConfig('ai', {
   HEALTH_CHECK_ENDPOINTS: Type.Array(Type.String(), { default: [] }),
   /** The jobs of the `ai` queue a worker runs at once. Default: `4`. */
   QUEUE_CONCURRENCY: Type.Integer({ default: 4 }),
+  /** How long a queued call is waited for, its time in the queue included, milliseconds or a duration string. A queued
+   * stream is given up only after that long without a part. Default: `'10m'`. */
+  QUEUE_TIMEOUT: Duration({ default: '10m', minimum: 1 }),
   /** How long the parts of a queued stream are batched for before they are published, milliseconds or a duration
    * string. Default: `50`. */
   STREAM_FLUSH_INTERVAL: Duration({ default: 50, minimum: 1 })

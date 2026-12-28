@@ -248,6 +248,24 @@ describe('auth-service', () => {
       }
     });
 
+    test('reads the user every time without a cache provider', async () => {
+      context.definitions.splice(
+        context.definitions.findIndex(({ name }) => name === CacheService.name),
+        1
+      );
+      service = new AuthService();
+      authUserService.find.mockResolvedValue(user());
+      authUserService.single.mockResolvedValue(user());
+
+      await service.findById(1);
+      await expect(service.findById(1)).resolves.toMatchObject({ id: 1 });
+      expect(authUserService.find).toHaveBeenCalledTimes(2);
+      await expect(
+        service.findByUsername('user@test.com')
+      ).resolves.toMatchObject({ id: 1 });
+      await expect(service.evictCachedUsers(user())).resolves.toBeUndefined();
+    });
+
     test('returns no user without querying the 2FA methods', async () => {
       authUserService.find.mockResolvedValue(null);
       const methodService = useTwoFactorMethods([]);
@@ -432,6 +450,18 @@ describe('auth-service', () => {
     });
 
     const seconds = (date: Date) => Math.floor(date.getTime() / 1000);
+
+    test('rejects a token for another route', () => {
+      const payload = {
+        scope: AuthScope.Auth,
+        iat: Math.floor(Date.now() / 1000),
+        aud: 'http://localhost/mcp'
+      } as never;
+
+      expect(() =>
+        service.authorize(user(), '/api/posts', {}, payload)
+      ).toThrow('not authorized to access requested URL');
+    });
 
     test('rejects a token issued before the last logout', () => {
       const logoutAt = new Date();
@@ -1092,6 +1122,44 @@ describe('auth-service', () => {
       unlink.mockRestore();
     });
 
+    test('removes every way into the account set up before its address was proven', async () => {
+      const client = {
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findMany: jest.fn().mockResolvedValue([{ id: 7 }])
+      };
+      const remove = jest.fn();
+      for (const name of [
+        'ApiKey',
+        'TwoFactorMethod',
+        'TwoFactorRecoveryCode'
+      ]) {
+        context.resource.services.set(name, {
+          modelName: name,
+          client,
+          delete: remove
+        } as any);
+      }
+      connectedAccountService.client = {
+        findMany: jest.fn().mockResolvedValue([])
+      };
+
+      await service.claimAccount(
+        user({ verifiedEmail: false, phone: '+1', verifiedPhone: true }),
+        { data: { passwordHash: 'hash' } }
+      );
+
+      expect(client.deleteMany).toHaveBeenCalledTimes(2);
+      expect(client.deleteMany).toHaveBeenCalledWith({ where: { userId: 1 } });
+      expect(remove).toHaveBeenCalledWith(7);
+      expect(authUserService.update).toHaveBeenCalledWith(1, {
+        passwordHash: 'hash',
+        verifiedEmail: true,
+        logoutAt: expect.any(Date),
+        phone: null,
+        verifiedPhone: false
+      });
+    });
+
     test('keeps the links of an account whose password confirmed the exchange', async () => {
       securityStore.useOneTimeToken.mockResolvedValue({
         authUserId: 1,
@@ -1361,6 +1429,21 @@ describe('auth-service', () => {
       );
       await expect(service.refreshTokens(user(), second)).rejects.toMatchObject(
         { code: ErrorCode.AuthInvalidToken }
+      );
+    });
+
+    test('keeps the audience of the tokens it refreshes', async () => {
+      await service.generateAuthTokens(
+        user(),
+        AuthScope.Auth,
+        AuthSource.Password,
+        'http://localhost/mcp'
+      );
+
+      await service.refreshTokens(user(), refreshPayload());
+
+      expect(signedTokens.slice(-4).map(({ payload }) => payload.aud)).toEqual(
+        Array(4).fill('http://localhost/mcp')
       );
     });
 

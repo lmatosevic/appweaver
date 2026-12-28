@@ -30,6 +30,7 @@ import {
   FullTextModel,
   searchWords
 } from './full-text-dialect';
+import { plainResourceId } from '../utils/model-util';
 
 const logger = createLogger('resource');
 
@@ -203,7 +204,7 @@ export class FullTextService implements OnInit {
           resourceConfig.TEXT_SEARCH_MAX_MATCHES
         )
       );
-    return rows.map(({ id }) => (typeof id === 'bigint' ? Number(id) : id));
+    return rows.map(({ id }) => plainResourceId(id));
   }
 
   /**

@@ -6,6 +6,7 @@ import { configOverrides } from '@appweaver/common';
 
 const loadModels = jest.fn();
 const runProcess = jest.fn();
+const prepareReset = jest.fn();
 const generatePrismaSchema = jest.fn();
 const validateRelations = jest.fn();
 const mockDatabaseConfig: Record<string, unknown> = {};
@@ -26,6 +27,9 @@ jest.mock('../../utils', () => ({
 jest.mock('../../generate', () => ({
   generatePrismaSchema: (...args: any[]) => generatePrismaSchema(...args),
   validateRelations: (...args: any[]) => validateRelations(...args)
+}));
+jest.mock('../../migrate/prepare-reset', () => ({
+  prepareReset: (...args: any[]) => prepareReset(...args)
 }));
 jest.mock('../../migrate/sql-migrations', () => ({
   runSqlMigrations: async () => 0
@@ -54,6 +58,7 @@ describe('testingCommand', () => {
     validateRelations.mockReset().mockReturnValue([]);
     generatePrismaSchema.mockReset().mockResolvedValue(0);
     runProcess.mockReset().mockResolvedValue(0);
+    prepareReset.mockReset().mockResolvedValue(0);
     exit = jest
       .spyOn(process, 'exit')
       .mockImplementation((() => undefined) as never);
@@ -65,6 +70,7 @@ describe('testingCommand', () => {
     jest.restoreAllMocks();
     delete configOverrides.STORAGE_PATH;
     delete mockDatabaseConfig.SCHEMA_SOURCE;
+    delete mockDatabaseConfig.URL;
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
@@ -77,7 +83,7 @@ describe('testingCommand', () => {
     );
   };
 
-  const setup = async () => {
+  const setup = async (...flags: string[]) => {
     const program = new Command('weaver');
     testingCommand(program);
     await program.parseAsync(
@@ -89,7 +95,8 @@ describe('testingCommand', () => {
         '--prisma-schema-path',
         marker,
         '--client-dir',
-        path.join(tempDir, 'database', 'client')
+        path.join(tempDir, 'database', 'client'),
+        ...flags
       ],
       { from: 'user' }
     );
@@ -129,6 +136,28 @@ describe('testingCommand', () => {
         expect.stringContaining('The test database is not set up')
       );
     });
+
+    test.each([
+      ['setup', () => setup],
+      ['reset', () => reset]
+    ])(
+      '%s refuses a database not named as a test one without --force',
+      async (_, action) => {
+        mockDatabaseConfig.URL = 'postgresql://app:pw@localhost/my-app';
+        exit.mockImplementation(() => {
+          throw new Error('exit');
+        });
+
+        await expect(action()()).rejects.toThrow('exit');
+        expect(exit).toHaveBeenCalledWith(1);
+        expect(runProcess).not.toHaveBeenCalled();
+        expect(fs.existsSync(marker)).toBe(true);
+
+        exit.mockImplementation(() => undefined);
+        await action()('--force');
+        expect(runProcess).toHaveBeenCalled();
+      }
+    );
 
     test('exits with 1 on a model file failing to load, keeping the test data', async () => {
       loadModels.mockRejectedValue(
@@ -193,6 +222,19 @@ describe('testingCommand', () => {
       await reset('--database');
       expect(runProcess).toHaveBeenCalledTimes(1);
       expect(fs.existsSync(path.join(tempDir, 'storage'))).toBe(true);
+    });
+
+    test('resets no database it cannot prepare', async () => {
+      prepareReset.mockResolvedValue(1);
+      exit.mockImplementation(() => {
+        throw new Error('exit');
+      });
+
+      await expect(reset('--database')).rejects.toThrow('exit');
+      await expect(setup()).rejects.toThrow('exit');
+
+      expect(exit.mock.calls).toEqual([[1], [1]]);
+      expect(runProcess).not.toHaveBeenCalled();
     });
 
     test('exits with the code of a failing reset', async () => {

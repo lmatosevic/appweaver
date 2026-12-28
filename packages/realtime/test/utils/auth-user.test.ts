@@ -6,7 +6,8 @@ jest.mock('@appweaver/data', () => ({
   resourceAuthService: () => mockService.current
 }));
 
-import { loadAuthUser } from '../../utils/auth-user';
+import { runAs } from '@appweaver/core';
+import { currentApiKeyScope, loadAuthUser } from '../../utils/auth-user';
 
 describe('auth-user', () => {
   describe('loadAuthUser', () => {
@@ -43,6 +44,19 @@ describe('auth-user', () => {
       mockService.current = undefined;
 
       await expect(loadAuthUser(1)).resolves.toBeUndefined();
+    });
+  });
+
+  describe('currentApiKeyScope', () => {
+    test('returns the scope of the API key of the call, never its hash', () => {
+      const scope = { id: 3, roles: [{ id: 2 }], permissions: [] };
+
+      expect(
+        runAs(null, currentApiKeyScope, {
+          apiKey: { ...scope, keyHash: 'hash', expiresAt: null }
+        })
+      ).toEqual({ ...scope, expiresAt: null });
+      expect(runAs(null, currentApiKeyScope)).toBeNull();
     });
   });
 });
