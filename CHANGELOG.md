@@ -1,3 +1,52 @@
+## [3.8.0](https://github.com/lmatosevic/appweaver/compare/v3.7.1...v3.8.0) (2026-12-28)
+
+### Features
+
+* add the system metrics of an instance over HTTP, realtime and OpenTelemetry ([076fa74](https://github.com/lmatosevic/appweaver/commit/076fa744ec92bd3df582fcd9393fa5adac535ab8))
+* fail the start on an unreachable database with database.requiredOnStart ([66eef5b](https://github.com/lmatosevic/appweaver/commit/66eef5bcb939d7417294ee219c3970904271c31d))
+
+### Bug Fixes
+
+* accept the photos of 64 megapixels by default ([872f58e](https://github.com/lmatosevic/appweaver/commit/872f58e21c5e10bb839f9517a6b0cac5e685cbe9))
+* add an idempotency key to the subscriptions so a retry never starts a second one ([fbcdff1](https://github.com/lmatosevic/appweaver/commit/fbcdff1b25bc3bb4feb0daabe00e5b3806aee08c))
+* add the journal mode of SQLite and time the benchmarks with the monotonic clock ([1ddde9d](https://github.com/lmatosevic/appweaver/commit/1ddde9d64560156c11a49e483e8f1b6b237776f7))
+* allow starting the app without a configured cache provider ([1e0eba0](https://github.com/lmatosevic/appweaver/commit/1e0eba0a95f6cdac12770539f98c393ff328af18))
+* apply the policy of every model a write reaches, before its hooks run ([be2e101](https://github.com/lmatosevic/appweaver/commit/be2e1011f0e6d5a10c4ec4b93d1b9bb87365c7e6))
+* apply the write restrictions to a record a connect-or-create moves ([258ed9f](https://github.com/lmatosevic/appweaver/commit/258ed9f1ebbd4d1d2cb59abfb0e1685a5e5556ba))
+* close the realtime connections of a changed or deleted API key ([2443091](https://github.com/lmatosevic/appweaver/commit/2443091e2f150358d5c4496e4f1e60aa6e88d1ee))
+* create the first admin account with an address receiving no mail instead of one of another domain ([db36aa3](https://github.com/lmatosevic/appweaver/commit/db36aa3617746d55310133898456adc806527f9a))
+* deny anonymous requests in the policies of the samples and document how ([4010958](https://github.com/lmatosevic/appweaver/commit/40109586a8bf175c1fd6e3f3f5a0b9fcfe2a1c02))
+* drop a blockchain transaction only once another one used its nonce ([afc8af5](https://github.com/lmatosevic/appweaver/commit/afc8af5b3d726caeee9f1dfeb59bc9e3541141dd))
+* exit weaver start with the exit code of the application ([b968b4a](https://github.com/lmatosevic/appweaver/commit/b968b4a47d15e48c23b19db27d9786839292e48c))
+* finish the running jobs before the database closes, and bound the time of a shutdown ([52e21a4](https://github.com/lmatosevic/appweaver/commit/52e21a48363eafd08b1281fcda1f286494bab4bf))
+* hide the entries of the emails and of the inbox file from anonymous readers in the inbox-processor sample ([0bbe71c](https://github.com/lmatosevic/appweaver/commit/0bbe71c1bbc43e613836fd50e8fc655e99597974))
+* keep a buffer attached to an email on every queue ([d5e4cda](https://github.com/lmatosevic/appweaver/commit/d5e4cda7af04598c67beb5b555eaaad6cdd8dca9))
+* keep serving public routes past the sign-in limit and count per-user limits after the authentication ([88e1ce9](https://github.com/lmatosevic/appweaver/commit/88e1ce93011c8a74514074248101601fbe9040d8))
+* keep the environment variables holding a dollar sign as they are ([52c9bce](https://github.com/lmatosevic/appweaver/commit/52c9bce0f7ad7aa839c4dda8ce7a914dbd2e5207))
+* keep the report of an archived day in the reports-worker sample ([1bde4ef](https://github.com/lmatosevic/appweaver/commit/1bde4ef5a7ec86a3f8de7d28458e1cd94855b4ed))
+* keep the scope of an API key on a realtime connection and stop serving closed and unread ones ([1fd879f](https://github.com/lmatosevic/appweaver/commit/1fd879f47a65bbf38254419dddc17950d9147983))
+* keep the server running after a rejected file upload ([6d0dae3](https://github.com/lmatosevic/appweaver/commit/6d0dae32a93236e87b2ee9f9d359f52b84843f6b))
+* know the user of a public route and rate limit the requests the authentication refuses ([a6bb42d](https://github.com/lmatosevic/appweaver/commit/a6bb42d5b32cd445c22061cd70828e50ef8c7389))
+* let nobody grant or take over more permissions than they hold in the hr sample, and decide a leave once ([b8b12e1](https://github.com/lmatosevic/appweaver/commit/b8b12e14834fa5244ec2405393cad5e6a095c610))
+* limit the tokens of an MCP client to the MCP endpoint ([933ea3a](https://github.com/lmatosevic/appweaver/commit/933ea3a452605e215083b8dc813ee1f6a798c24f))
+* match a relation hidden from the output by its id only in the filters and sorts of a request ([12421ee](https://github.com/lmatosevic/appweaver/commit/12421eebe5ceb793cbc994724d4ee08581c90e65))
+* match the pattern of a message filter in linear time ([38c53ee](https://github.com/lmatosevic/appweaver/commit/38c53ee5cb3fa19ad70049a11c0974a625190015))
+* moderate the comments of the cms sample as an admin, and never rename a shared tag through a post ([9532868](https://github.com/lmatosevic/appweaver/commit/953286803a65e8ae9ea3b159e5921dd3d06e7776))
+* never store or audit the secret of a new API key ([8e7809d](https://github.com/lmatosevic/appweaver/commit/8e7809d4b119dad692940f069fe335aad515172a))
+* open the realtime connection again when it is given up while it opens ([c221638](https://github.com/lmatosevic/appweaver/commit/c2216388e70df185849fb20bbdae885ac502828e))
+* process the jobs of the in-memory queue up to the concurrency of its workers ([5eba87c](https://github.com/lmatosevic/appweaver/commit/5eba87c7acf8c9ea4dc100a4708b008510bcc2c4))
+* read the nonce of a missing blockchain transaction within the state a node keeps ([7107268](https://github.com/lmatosevic/appweaver/commit/7107268b8998312cc1c46446d113573255af088a))
+* refuse to reset a database that is not a test one in weaver test setup and reset ([514053c](https://github.com/lmatosevic/appweaver/commit/514053c11f5f2a477e46c322ac438c6edee84ce2))
+* reject an uploaded image of too many pixels before it is decoded ([2708d03](https://github.com/lmatosevic/appweaver/commit/2708d033ed37b50372c52802c232494791602c51))
+* reject the pings of an unlikely time in the vehicle-tracking sample ([bfafa02](https://github.com/lmatosevic/appweaver/commit/bfafa02abc330c1b2dd10e50aa76bf1ed58a1b8c))
+* remove the API keys and the 2FA of an account once the owner of its unverified address claims it ([778d24f](https://github.com/lmatosevic/appweaver/commit/778d24febd1dca75e960ccb8438cba43bfbad269))
+* run no AI tool twice on a failover, and wait longer for the queued calls ([54c61bc](https://github.com/lmatosevic/appweaver/commit/54c61bc54d414ae5b05977f4a376422646306b7f))
+* run the seeders and the SQL migrations outside of the transaction holding their lock ([1396a4d](https://github.com/lmatosevic/appweaver/commit/1396a4da1dc37e238d3647a9df35355052d3d7cb))
+* send a payment again and keep a subscription whose gateway never answered ([34aa518](https://github.com/lmatosevic/appweaver/commit/34aa518a2cc7fe247ed0c581e86034b991f3d037))
+* serve the public routes of an application without a database ([62a3152](https://github.com/lmatosevic/appweaver/commit/62a31528eefecf85755fad485a4c05ebc6d92b43))
+* stop the application within 10 seconds by default, the time Docker waits before it kills it ([70c019c](https://github.com/lmatosevic/appweaver/commit/70c019c6fb6f3a5a2e70dff5ec0a8349da0f8d52))
+* write the last audit entries while the application stops with a queue ([1eb70e8](https://github.com/lmatosevic/appweaver/commit/1eb70e8aae1d9602e650febecaf72fef232365ef))
+
 ## [3.7.1](https://github.com/lmatosevic/appweaver/compare/v3.7.0...v3.7.1) (2026-12-26)
 
 ### Bug Fixes
