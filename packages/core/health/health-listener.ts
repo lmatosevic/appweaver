@@ -8,14 +8,16 @@ import {
   OnShutdown
 } from '@appweaver/common';
 import { inject, isDefined } from '../context';
-import { healthConfig } from './health-config';
+import { healthConfig, healthMetricsConfig } from './health-config';
 import { HealthService } from './health-service';
+import { SystemMetricsService } from './system-metrics-service';
 
 const logger = createLogger('health');
 
 /**
  * Answers the health checks of an application without the HTTP server of `@appweaver/web`, i.e. a worker in a
- * container, on `healthCheck.port` with a small `node:http` listener running the checks of the health route.
+ * container, on `healthCheck.port` with a small `node:http` listener running the checks of the health route. It also
+ * answers `/health/metrics` with the system metrics, once `healthCheck.metrics.enabled`.
  */
 export class HealthListener implements OnReady, OnShutdown {
   static [LIFECYCLE] = true;
@@ -50,6 +52,13 @@ export class HealthListener implements OnReady, OnShutdown {
         const ready = await healthService.checkReadiness();
         status = ready ? 200 : 503;
         body = { ready };
+      } else if (
+        request.method === 'GET' &&
+        path === '/health/metrics' &&
+        healthMetricsConfig.ENABLED
+      ) {
+        status = 200;
+        body = await inject(SystemMetricsService).snapshot();
       }
 
       response.writeHead(status, { 'Content-Type': 'application/json' });

@@ -8,6 +8,8 @@ export * from './context/root-context';
 export { afterCommit, afterRollback } from './context';
 export * from './health/health-listener';
 export * from './health/health-service';
+export * from './health/metrics-schema';
+export * from './health/system-metrics-service';
 export * from './locale';
 export * from './mailer/email-service';
 export * from './mailer/utils/email-util';

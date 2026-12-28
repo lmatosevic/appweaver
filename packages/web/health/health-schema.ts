@@ -7,10 +7,10 @@ import {
   StringDate,
   StringEnum
 } from '@appweaver/common';
-import { healthCheckConfig } from './health-check-config';
+import { HealthAccess } from './health-access';
 import { errorResponses } from '../errors';
 import { authErrorCodes } from '../security/auth-schema';
-import { createSchemaModel } from '@appweaver/core';
+import { createSchemaModel, SystemMetricsSchema } from '@appweaver/core';
 
 export const HealthCheckResult = Type.Object({
   status: StringEnum(HealthCheckStatus),
@@ -46,9 +46,13 @@ export const healthReadySchema = {
  * Builds the route schema of the health check, responding with the result of each named service.
  *
  * @param {string[]} serviceNames - The names of the checked services.
+ * @param {HealthAccess} access - Who may read the health check.
  * @return {RouteSchema} The route schema.
  */
-export function createHealthCheckSchema(serviceNames: string[]): RouteSchema {
+export function createHealthCheckSchema(
+  serviceNames: string[],
+  access: HealthAccess
+): RouteSchema {
   const healthChecks: Record<string, TSchema> = {};
 
   const healthCheckResult = createSchemaModel(HealthCheckResult, {
@@ -71,15 +75,35 @@ export function createHealthCheckSchema(serviceNames: string[]): RouteSchema {
 
   return {
     tags: ['Health'],
-    security: healthCheckConfig.AUTH ? [{ bearer: [] }] : [],
+    security: access.auth ? [{ bearer: [] }] : [],
     summary: 'Health check status',
     description: 'Health check status',
     response: {
       200: healthCheckResponse,
       503: healthCheckResponse,
-      ...errorResponses(
-        ...(healthCheckConfig.AUTH ? authErrorCodes([AuthType.Jwt]) : [])
-      )
+      ...errorResponses(...(access.auth ? authErrorCodes([AuthType.Jwt]) : []))
+    }
+  };
+}
+
+/**
+ * Builds the route schema of the system metrics, responding with the latest sample of the instance.
+ *
+ * @param {HealthAccess} access - Who may read the system metrics.
+ * @return {RouteSchema} The route schema.
+ */
+export function createHealthMetricsSchema(access: HealthAccess): RouteSchema {
+  return {
+    tags: ['Health'],
+    security: access.auth ? [{ bearer: [] }] : [],
+    summary: 'System metrics',
+    description:
+      'The CPU, memory, event loop and disks of the instance answering, and the sections of its modules',
+    response: {
+      200: createSchemaModel(SystemMetricsSchema, {
+        name: 'HealthMetricsResponse'
+      }),
+      ...errorResponses(...(access.auth ? authErrorCodes([AuthType.Jwt]) : []))
     }
   };
 }

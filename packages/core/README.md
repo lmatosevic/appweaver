@@ -31,7 +31,8 @@ neither a server nor a database:
 - **In-process drivers**: the memory, the cache, the queue, the pub/sub, the node events, the `local` file storage,
   the `json` mailer and SMS sender (writing into the log, for development and tests) and the `memory` time series.
 - **Services**: `EmailService` and `SmsService` (sending through the queue, from the templates of the application),
-  `CacheService`, `HealthService`, `TimeSeriesService`, the locale service and the template registration.
+  `CacheService`, `HealthService`, `SystemMetricsService` (the CPU, memory, event loop and disks of the instance,
+  sampled with `healthCheck.metrics.enabled`), `TimeSeriesService`, the locale service and the template registration.
 
 Everything else is a package of its own, added when the application needs it:
 

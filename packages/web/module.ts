@@ -1,6 +1,9 @@
 import { Database, defineModule } from '@appweaver/common';
 import { auditRequestConfig } from './audit/audit-config';
-import { healthCheckConfig } from './health/health-check-config';
+import {
+  healthCheckConfig,
+  healthMetricsAccessConfig
+} from './health/health-check-config';
 import {
   accountConfig,
   authPagesConfig,
@@ -46,6 +49,7 @@ export default defineModule({
     swaggerConfig,
     corsConfig,
     healthCheckConfig,
+    healthMetricsAccessConfig,
     securityConfig,
     authPagesConfig,
     accountConfig,

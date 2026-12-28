@@ -30,6 +30,7 @@ export const PLUGIN = Symbol.for('appweaver.Plugin');
 export const CONFIG = Symbol.for('appweaver.Config');
 
 export const HEALTH_CHECK = Symbol.for('appweaver.HealthCheck');
+export const METRICS_SOURCE = Symbol.for('appweaver.MetricsSource');
 
 export const LIFECYCLE = Symbol.for('appweaver.Lifecycle');
 

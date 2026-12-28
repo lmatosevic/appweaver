@@ -8,6 +8,7 @@ import {
   isLifecycleDestroy,
   isLifecycleInit,
   isLifecycleTerminate,
+  isMetricsSource,
   isNumber,
   isObject,
   isPlainObject,
@@ -16,7 +17,7 @@ import {
   resolveDatabaseType,
   resolveEnvironment
 } from '../../utils/type-util';
-import { HEALTH_CHECK, LIFECYCLE } from '../../constants';
+import { HEALTH_CHECK, LIFECYCLE, METRICS_SOURCE } from '../../constants';
 import { DatabaseType, Environment } from '../../enums';
 
 class HealthyService {
@@ -187,6 +188,26 @@ describe('type-util', () => {
       expect(isConstructor(() => undefined)).toBe(false);
       expect(isConstructor(new HealthyService())).toBe(false);
       expect(isConstructor({})).toBe(false);
+    });
+  });
+
+  describe('isMetricsSource', () => {
+    class QueueMetrics {
+      static [METRICS_SOURCE] = true;
+
+      collectMetrics() {
+        return { waiting: 3 };
+      }
+    }
+
+    test('returns true for a tagged instance and a tagged class', () => {
+      expect(isMetricsSource(new QueueMetrics())).toBe(true);
+      expect(isMetricsSource(QueueMetrics)).toBe(true);
+    });
+
+    test('returns false when the tag or the method is missing', () => {
+      expect(isMetricsSource({ collectMetrics: () => ({}) })).toBeFalsy();
+      expect(isMetricsSource({ [METRICS_SOURCE]: true })).toBeFalsy();
     });
   });
 

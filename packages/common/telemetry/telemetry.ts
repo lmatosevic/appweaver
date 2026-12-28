@@ -9,6 +9,9 @@ import {
   MeterProvider,
   MetricOptions,
   metrics,
+  ObservableGauge,
+  ObservableResult,
+  ObservableUpDownCounter,
   propagation,
   ROOT_CONTEXT,
   Span,
@@ -43,7 +46,8 @@ export type TelemetryInstrumentation =
   | 'audit'
   | 'payments'
   | 'blockchain'
-  | 'messaging';
+  | 'messaging'
+  | 'process';
 
 /** The trace context of a span as text, i.e. its `traceparent`, carried in a queue job or the headers of a request. */
 export type TraceCarrier = Record<string, string>;
@@ -358,6 +362,53 @@ export function telemetryHistogram(
   options?: MetricOptions
 ): () => Histogram {
   return lazyInstrument((meter) => meter.createHistogram(name, options));
+}
+
+/**
+ * Declares an observable gauge of the framework meter, whose callback reports the current values when the metrics are
+ * collected. It is created by calling the result, once and again once an SDK is registered.
+ *
+ * @example
+ * const queueDepth = telemetryObservableGauge('billing.queue.depth', (result) => result.observe(depth()));
+ * queueDepth(); // when the application is ready
+ *
+ * @param {string} name - The name of the metric.
+ * @param {Function} observe - Reports the values, called on every collection.
+ * @param {MetricOptions} [options] - Its description and unit.
+ * @return {Function} Creates the gauge on the meter of the registered SDK, and returns it.
+ */
+export function telemetryObservableGauge(
+  name: string,
+  observe: (result: ObservableResult) => void,
+  options?: MetricOptions
+): () => ObservableGauge {
+  return lazyInstrument((meter) => {
+    const gauge = meter.createObservableGauge(name, options);
+    gauge.addCallback(observe);
+    return gauge;
+  });
+}
+
+/**
+ * Declares an observable up-down counter of the framework meter, whose callback reports the current totals when the
+ * metrics are collected, i.e. the memory in use. It is created by calling the result, once and again once an SDK is
+ * registered.
+ *
+ * @param {string} name - The name of the metric.
+ * @param {Function} observe - Reports the totals, called on every collection.
+ * @param {MetricOptions} [options] - Its description and unit.
+ * @return {Function} Creates the counter on the meter of the registered SDK, and returns it.
+ */
+export function telemetryObservableUpDownCounter(
+  name: string,
+  observe: (result: ObservableResult) => void,
+  options?: MetricOptions
+): () => ObservableUpDownCounter {
+  return lazyInstrument((meter) => {
+    const counter = meter.createObservableUpDownCounter(name, options);
+    counter.addCallback(observe);
+    return counter;
+  });
 }
 
 /** The buckets of a duration in seconds, as the OpenTelemetry semantic conventions advise. */

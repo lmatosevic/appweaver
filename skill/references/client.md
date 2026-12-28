@@ -403,7 +403,8 @@ query (`useClient().realtime`, `useClient().files.public(name)`).
 
 - **Reading operations** offer `queryOptions(...args)`, `queryKey(...args)` and `pathKey()`: the `find`, `query`,
   `aggregate`, `fileVersions`, `querySeries` and `queryManySeries` of a resource, `auth.me`, `twoFactor.listMethods`,
-  `twoFactor.listDevices`, `health.check`, `health.ready`, and the `GET` custom routes (`customQueries`).
+  `twoFactor.listDevices`, `health.check`, `health.ready`, `health.metrics`, and the `GET` custom routes
+  (`customQueries`).
 - **The `query` of a resource** offers `infiniteQueryOptions(...args)` and `infiniteQueryKey(...args)` too.
 - **Every other operation and custom route** offers `mutationOptions(options?)` and `mutationKey()`.
 - **A module client** (`api.post`) offers `pathKey()`, the key of all of its queries.
@@ -1013,14 +1014,26 @@ const { url } = await client.payments.portal({
 
 ### `HealthClient`
 
-| Method            | HTTP                | Description                                                   |
-| ----------------- | ------------------- | ------------------------------------------------------------- |
-| `check(options?)` | `GET /health/check` | Health check status, the body of its 503 when a check is down |
-| `ready(options?)` | `GET /health/ready` | Readiness probe, `{ ready: false }` on its 503                |
+| Method              | HTTP                  | Description                                                                      |
+| ------------------- | --------------------- | -------------------------------------------------------------------------------- |
+| `check(options?)`   | `GET /health/check`   | Health check status, the body of its 503 when a check is down                    |
+| `ready(options?)`   | `GET /health/ready`   | Readiness probe, `{ ready: false }` on its 503                                   |
+| `metrics(options?)` | `GET /health/metrics` | The system metrics of the instance answering, with `healthCheck.metrics.enabled` |
 
 ```ts
 const status = await client.health.check();
+
+// CPU, memory, event loop, disks and the sections of the modules; `instance.id` is the key of its realtime stream
+const { cpu, memory, instance } = await client.health.metrics();
+client.realtime.stream(
+  'health.metrics',
+  { onChunk: (sample) => render(sample) },
+  { key: instance.id }
+);
 ```
+
+`metrics` is generated only when the API has the route, and the stream with `@appweaver/realtime`, see
+[system metrics](./modules.md#health-and-system-metrics).
 
 ### `FilesClient`
 

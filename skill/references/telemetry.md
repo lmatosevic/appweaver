@@ -34,6 +34,7 @@ There is no telemetry contract and no provider per vendor: OTLP is the standard 
 | `payments` (`@appweaver/payments`)        | A client span per call of a payment gateway, `payments createPayment`, with `appweaver.payments.gateway`, `appweaver.payments.driver` and `appweaver.payments.operation`                                                                                                                                                           | `appweaver.payments.gateway.duration`, `appweaver.payments.webhook.events` (`appweaver.payments.outcome`: `received`, `duplicate`, `ignored`, `invalid`, `processed`, `failed`), `appweaver.payments.events` (`appweaver.payments.event`, `appweaver.payments.outcome`: `delivered`, `retried`, `failed`)            |
 | `blockchain` (`@appweaver/blockchain`)    | A client span per call of a blockchain network, `blockchain getBalance`, with `appweaver.blockchain.network`, `appweaver.blockchain.driver` and `appweaver.blockchain.operation`                                                                                                                                                   | `appweaver.blockchain.call.duration`, `appweaver.blockchain.transactions` (`appweaver.blockchain.outcome`: `submitted`, `rejected`, `confirmed`, `failed`, `dropped`), `appweaver.blockchain.events` (`appweaver.blockchain.listener`, `appweaver.blockchain.outcome`: `received`, `processed`, `retried`, `failed`) |
 | `messaging` (`@appweaver/messaging`)      | A client span per call of the provider of a channel, `messaging pull` or `messaging send`, with `messaging.system` (the driver), `messaging.destination.name` (the channel) and `appweaver.messaging.operation`; a consumer span per message handed to a listener, `messaging process`, with `messaging.message.id` and `appweaver.messaging.listener` | `appweaver.messaging.call.duration`, `appweaver.messaging.messages` (`appweaver.messaging.kind`), `appweaver.messaging.deliveries` (`appweaver.messaging.outcome`: `processed`, `retried`, `failed`), `appweaver.messaging.sent` (`appweaver.messaging.outcome`: `sent`, `failed`, counted per attempt of a queued message)                                                                                                                 |
+| `process` (`@appweaver/core`)             | —                                                                                                                                                                                                                                                                                                                                  | `process.cpu.utilization` (`cpu.mode`: `user`, `system`), `process.memory.usage`, `process.uptime`, `nodejs.eventloop.utilization`, `nodejs.eventloop.delay.mean`, `.p50`, `.p99`, `.max`, `v8js.memory.heap.used`, `v8js.memory.heap.limit` (`v8js.heap.space.name`)                                                |
 | `fetch` (`@appweaver/opentelemetry`)      | A client span per outbound `fetch` request, which also sends the `traceparent` header. Node.js only                                                                                                                                                                                                                                | `http.client.request.duration`                                                                                                                                                                                                                                                                                       |
 
 The names and the attributes follow the OpenTelemetry semantic conventions (`http.*`, `db.*`, `messaging.*`, `gen_ai.*`), the ones
@@ -59,8 +60,30 @@ of the framework are prefixed with `appweaver.`.
   its `error.type` on the span and on the `appweaver.messaging.call.duration` series. No address, recipient, subject or
   content of a message is ever an attribute.
 - **Scheduler**: name a job to name its spans and its metric series, `addJob({ name: 'reports:daily', ... })`.
+- **Process**: see [Process metrics](#process-metrics).
 - **Problem details**: an error response of a traced request carries the `traceId` next to the `requestId`, to find
   its trace from a bug report.
+
+## Process metrics
+
+The `process` part reports the process itself, read when the SDK collects the metrics (every
+`telemetry.metrics.interval`), so nothing is measured without an SDK:
+
+| Metric                                                | Unit | Value                                                                                 |
+| ----------------------------------------------------- | ---- | ------------------------------------------------------------------------------------- |
+| `process.cpu.utilization`                             | `1`  | The share of the cores the process may use, by `cpu.mode` (`user`, `system`)          |
+| `process.memory.usage`                                | `By` | The physical memory the process holds (RSS)                                           |
+| `process.uptime`                                      | `s`  | The time the process runs for                                                         |
+| `nodejs.eventloop.utilization`                        | `1`  | The share of the time the event loop was busy                                         |
+| `nodejs.eventloop.delay.mean`, `.p50`, `.p99`, `.max` | `s`  | The delay of the event loop, without the resolution of its timer                      |
+| `v8js.memory.heap.used`, `v8js.memory.heap.limit`     | `By` | The memory in use and allocated of each space of the V8 heap (`v8js.heap.space.name`) |
+
+The utilizations and the delays cover the time since the previous collection. On Bun `nodejs.eventloop.utilization` is `0`, the
+runtime does not measure it. They are the readings of the
+[system metrics](./modules.md#health-and-system-metrics) of `GET /health/metrics`, exported whether or not
+`healthCheck.metrics.enabled` is set: the route and its stream show one instance now, the backend keeps the history
+and the alerts of all of them. The metrics of the host (its disks, its memory) are left to the agent of the backend,
+i.e. the `hostmetrics` receiver of the OpenTelemetry Collector.
 
 ## Clients
 
@@ -165,11 +188,28 @@ export async function issueInvoice(orderId: number) {
 | `startSpan(name, options)` / `runInTraceContext(context, fn)`        | A span ended by the caller, and running code as its child                                           |
 | `currentSpan()` / `currentTraceId()`                                 | The active span and the id of its trace                                                             |
 | `telemetryCounter` / `telemetryUpDownCounter` / `telemetryHistogram` | Declare a metric once at module level, call the result to record: `counter().add(1)`                |
+| `telemetryObservableGauge` / `telemetryObservableUpDownCounter`      | Declare a metric read on every collection: `(name, (result) => result.observe(value), options)`     |
 | `injectTraceContext()` / `extractTraceContext(carrier)`              | Carry a trace through a transport of your own (a message, a file, a webhook)                        |
 | `clientTraceContext(carrier)`                                        | The `parent` or `links` of a span, from the trace context of a client, as the config tells          |
 | `traceQueueSend` / `traceQueueProcess`                               | The producer and consumer spans of a custom `Queue` driver                                          |
 | `telemetryEnabled(part?)`                                            | Whether telemetry, or one part of it, is on                                                         |
 | `telemetryTracer()` / `telemetryMeter()`                             | The tracer and the meter, for anything else                                                         |
+
+An observable metric reports a value that exists anyway, i.e. the depth of a queue, instead of being recorded: its
+callback runs when the SDK collects. Call the result once the application is ready, which creates it on the registered
+SDK:
+
+```ts
+import { telemetryObservableGauge } from '@appweaver/common';
+
+const backlog = telemetryObservableGauge(
+  'billing.invoices.backlog',
+  (result) => result.observe(pendingInvoices.size, { region: 'eu' }),
+  { description: 'Invoices waiting to be issued.' }
+);
+
+backlog(); // i.e. in the `onReady` of a service
+```
 
 Keep span names free of ids and other high-cardinality values, put them into attributes. For the full API install
 `@opentelemetry/api` (the version of `@appweaver/common`), it shares the same global SDK.

@@ -38,7 +38,7 @@ describe('module-types', () => {
         'loginRequest: LoginRequest; authenticationResponse: never;'
       );
       expect(find(types, 'HealthModuleType')).toBe(
-        'export type HealthModuleType = { checkResponse: HealthCheckResponse; readyResponse: never; };'
+        'export type HealthModuleType = { checkResponse: HealthCheckResponse; readyResponse: never; metricsResponse: never; };'
       );
       expect(find(types, 'PaymentsModuleType')).toBeUndefined();
       expect(find(types, 'RealtimeModuleType')).toBeUndefined();

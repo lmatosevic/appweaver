@@ -321,10 +321,18 @@ export const REALTIME_MODULE_TYPE = 'RealtimeModuleType';
 
 /** Maps health check operations to HTTP GET methods used for matching OpenAPI paths to `HealthClient` methods.
  * The operation names are matching the real API paths (without a prefix and in camelCase format) from the OpenAPI. */
-export const HEALTH_OPERATIONS = { check: 'get', ready: 'get' } as const;
+export const HEALTH_OPERATIONS = {
+  check: 'get',
+  ready: 'get',
+  metrics: 'get'
+} as const;
 
 /** Expected type keys for the health module used for `HealthClient` response typing. */
-export const HEALTH_TYPES = ['checkResponse', 'readyResponse'] as const;
+export const HEALTH_TYPES = [
+  'checkResponse',
+  'readyResponse',
+  'metricsResponse'
+] as const;
 
 /** The operations of the module clients reading data, which the React client makes queries of; every other operation
  * is a mutation. No two module clients share the name of an operation only one of them reads with. */
@@ -339,7 +347,8 @@ export const QUERY_OPERATIONS = [
   'listMethods',
   'listDevices',
   'check',
-  'ready'
+  'ready',
+  'metrics'
 ] as const;
 
 /** Maps file-serving operations to HTTP GET methods used for identifying public and protected file endpoints.

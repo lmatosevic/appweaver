@@ -185,6 +185,7 @@ describe('react-client', () => {
       expect(queries.sort()).toEqual([
         'auth.me',
         'health.check',
+        'health.metrics',
         'health.ready',
         'post.aggregate',
         'post.fileVersions',
@@ -275,6 +276,7 @@ describe('react-client', () => {
           ['listDevices', api.twoFactor.listDevices.queryOptions()],
           ['check', api.health.check.queryOptions()],
           ['ready', api.health.ready.queryOptions()],
+          ['metrics', api.health.metrics.queryOptions()],
           ['getReports', api.getReports.queryOptions()]
         ];
 

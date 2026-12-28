@@ -673,6 +673,18 @@
               "unit": "duration",
               "default": 0
             },
+            "sqliteJournalMode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "wal"
+                },
+                {
+                  "type": "string",
+                  "const": "delete"
+                }
+              ]
+            },
             "provider": {
               "type": "string",
               "default": "auto"
@@ -752,6 +764,18 @@
               "type": "boolean",
               "default": true
             },
+            "roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "permissions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
             "routePrefix": {
               "type": "string",
               "default": "/health"
@@ -769,6 +793,55 @@
               ],
               "unit": "duration",
               "default": 3000
+            },
+            "metrics": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "sampleInterval": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 100
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "unitMinimum": 100,
+                  "default": 1000
+                },
+                "diskPaths": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [
+                    "."
+                  ]
+                },
+                "stream": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "permissions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
             }
           }
         },
@@ -2976,6 +3049,10 @@
                   "default": true
                 },
                 "messaging": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "process": {
                   "type": "boolean",
                   "default": true
                 }

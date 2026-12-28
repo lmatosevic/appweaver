@@ -27,6 +27,8 @@ a WebSocket or Server-Sent Events, a module enabled by installing it (it require
 - **Streams** carrying chunks rather than events, i.e. the tokens of an LLM answer: a streaming action streams its
   chunks to its caller, and `createStream` to the subscribers of a key. An action with an `input` receives the chunks
   a client streams, i.e. the audio of a microphone
+- **System metrics**: with `healthCheck.metrics.enabled` the `health.metrics` stream pushes the CPU, memory, event
+  loop and disks of an instance every second, to the users who may read the `/health/metrics` route
 
 Nothing is exposed unless declared, and every event is checked against the access of the subscribed user: the
 callbacks of the channel, or the `events` callback of the resource policy, else its `checkAccess` and

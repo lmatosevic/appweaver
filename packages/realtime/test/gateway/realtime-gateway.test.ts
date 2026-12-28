@@ -31,6 +31,7 @@ import {
   Database,
   ErrorCode,
   Events,
+  isMetricsSource,
   PubSub
 } from '@appweaver/common';
 import { CacheService, currentAuthUser, define, inject } from '@appweaver/core';
@@ -74,6 +75,24 @@ describe('RealtimeGateway', () => {
     for (const key of Object.keys(configOverrides)) {
       delete configOverrides[key];
     }
+  });
+
+  describe('collectMetrics', () => {
+    test('counts the connections, the subscribed channels and the calls', async () => {
+      createChannel({ name: 'news', payload: Type.Object({}), public: true });
+      const connection = new FakeConnection();
+      gateway.open(connection);
+      gateway.open(new FakeConnection({ id: 2 }));
+      await gateway.subscribe(connection, { id: 's1', channel: 'news' });
+
+      expect(gateway.collectMetrics()).toEqual({
+        connections: 2,
+        channels: 1,
+        calls: 0
+      });
+      expect(gateway.metricsSourceConfig()).toEqual({ name: 'realtime' });
+      expect(isMetricsSource(gateway)).toBe(true);
+    });
   });
 
   describe('open', () => {

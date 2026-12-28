@@ -762,7 +762,7 @@ const users = await client.user.query({ filter: { enabled: true } });
 | `AccountClient`   | `sendVerifyEmail`, `verifyEmail`, `verifyEmailRedirect`, `sendResetPassword`, `resetPassword`, `sendVerifyPhone`, `verifyPhone`                                        |
 | `TwoFactorClient` | `challenge`, `verify`, `listMethods`, `enableMethod`, `orderMethods`, `disableMethod`, `setupTotp`, `confirmTotp`, `generateRecoveryCodes`                             |
 | `PaymentsClient`  | `setupPaymentMethod`, `setDefaultPaymentMethod`, `removePaymentMethod`, `subscribe`, `subscribeCheckout`, `cancelSubscription`, `resumeSubscription`, `changePlan`, `portal`, `refund`, `capture`, `cancel`, `sync` |
-| `HealthClient`    | `check`, `ready`                                                                                                                                                       |
+| `HealthClient`    | `check`, `ready`, `metrics`                                                                                                                                                     |
 | `FilesClient`     | `public`, `protected`                                                                                                                                                  |
 | `RealtimeClient`  | `subscribe`, `on`, `observe`, `send`, `emit`, `connect`, `disconnect`, `onStateChange`, `onError`                                                                      |
 

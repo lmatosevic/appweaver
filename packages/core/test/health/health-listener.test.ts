@@ -3,6 +3,7 @@ import { configOverrides, HealthCheckStatus } from '@appweaver/common';
 import { define } from '../../context/dependency-injection';
 import { HealthListener } from '../../health/health-listener';
 import { HealthService } from '../../health/health-service';
+import { SystemMetricsService } from '../../health/system-metrics-service';
 import { resetContext } from '../fixtures/context-fixture';
 
 /** Finds a free port of the host. */
@@ -36,6 +37,7 @@ describe('health-listener', () => {
   afterEach(async () => {
     await listener.onShutdown();
     delete configOverrides.HEALTH_CHECK_PORT;
+    delete configOverrides.HEALTH_CHECK_METRICS_ENABLED;
   });
 
   afterAll(() => {
@@ -99,6 +101,37 @@ describe('health-listener', () => {
 
       expect(readiness.status).toBe(503);
       expect(await readiness.json()).toEqual({ ready: false });
+    });
+  });
+
+  describe('system metrics', () => {
+    beforeEach(() => {
+      define(
+        { snapshot: async () => ({ instance: { id: 'worker-1' } }) },
+        SystemMetricsService
+      );
+    });
+
+    test('answers the system metrics once they are enabled', async () => {
+      const port = await freePort();
+      configOverrides.HEALTH_CHECK_PORT = port;
+      configOverrides.HEALTH_CHECK_METRICS_ENABLED = true;
+
+      await listener.onReady();
+      const metrics = await fetch(`http://localhost:${port}/health/metrics`);
+
+      expect(metrics.status).toBe(200);
+      expect(await metrics.json()).toEqual({ instance: { id: 'worker-1' } });
+    });
+
+    test('responds with 404 while they are disabled', async () => {
+      const port = await freePort();
+      configOverrides.HEALTH_CHECK_PORT = port;
+
+      await listener.onReady();
+      const metrics = await fetch(`http://localhost:${port}/health/metrics`);
+
+      expect(metrics.status).toBe(404);
     });
   });
 

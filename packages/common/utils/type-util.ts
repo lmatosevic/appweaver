@@ -1,13 +1,14 @@
 import { DatabaseType, Environment } from '../enums';
 import {
   IHealthCheck,
+  IMetricsSource,
   OnDestroy,
   OnInit,
   OnReady,
   OnShutdown,
   OnTerminate
 } from '../interfaces';
-import { HEALTH_CHECK, LIFECYCLE } from '../constants';
+import { HEALTH_CHECK, LIFECYCLE, METRICS_SOURCE } from '../constants';
 
 export type BaseType<T> = T extends Array<infer I> ? I : T;
 
@@ -140,6 +141,17 @@ export function isConstructor(value: any): value is Ctor {
  */
 export function isHealthCheck(value: any): value is IHealthCheck {
   return hasTagAndFunction(value, HEALTH_CHECK, 'checkHealth');
+}
+
+/**
+ * Determines if the given value is an instance that implements `IMetricsSource` interface.
+ * The tested value must also have a `METRICS_SOURCE` symbol with truthy value added.
+ *
+ * @param {Object} value - The value to check.
+ * @return {boolean} Returns true if the value implements `IMetricsSource` interface, otherwise false.
+ */
+export function isMetricsSource(value: any): value is IMetricsSource {
+  return hasTagAndFunction(value, METRICS_SOURCE, 'collectMetrics');
 }
 
 /**
