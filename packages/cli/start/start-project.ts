@@ -15,22 +15,22 @@ const runtimePaths = () => [templateConfig.PATH, localeConfig.PATH];
  *
  * @param {string} projectFile - The path to the project file that should be used.
  * @param {boolean} watch - A flag indicating whether to enable watch mode for automatic restarts on file changes.
- * @return {Promise<void>} A promise that resolves when the project has started.
+ * @return {Promise<number>} The exit code of the application once it stopped, so a failed start fails the command,
+ * and zero in watch mode, which keeps restarting it.
  */
 export async function startProject(
   projectFile: string,
   watch: boolean
-): Promise<void> {
+): Promise<number> {
   const mainFilePath = path.join(
     appConfig.BUILD_PATH,
     appConfig.MAIN_FILE_PATH.replace(/\.ts$/i, '.js')
   );
 
   if (isBunProcess() && appConfig.RUNTIME === Runtime.Bun) {
-    await startBunProject(mainFilePath, watch);
-  } else {
-    await startNodeProject(mainFilePath, projectFile, watch);
+    return startBunProject(mainFilePath, watch);
   }
+  return startNodeProject(mainFilePath, projectFile, watch);
 }
 
 /**
@@ -40,18 +40,18 @@ export async function startProject(
  * @param {string} mainFilePath - The path to the main file to be executed.
  * @param {string} projectFile - The project configuration file used during execution.
  * @param {boolean} watch - Whether to enable watch mode for file changes.
- * @return {Promise<void>} A promise that resolves when the operation completes.
+ * @return {Promise<number>} The exit code of the application, zero in watch mode.
  */
 async function startNodeProject(
   mainFilePath: string,
   projectFile: string,
   watch: boolean
-): Promise<void> {
+): Promise<number> {
   if (watch) {
     await watchNodeProject(mainFilePath, projectFile);
-  } else {
-    await runProcess('node', [mainFilePath]);
+    return 0;
   }
+  return runProcess('node', [mainFilePath]);
 }
 
 /**
@@ -59,17 +59,17 @@ async function startNodeProject(
  *
  * @param {string} mainFilePath - The path to the main file to run with Bun.
  * @param {boolean} watch - Determines whether the Bun process should execute in watch mode.
- * @return {Promise<void>} A promise that resolves when the Bun process starts or when the watch mode is initiated.
+ * @return {Promise<number>} The exit code of the application, zero in watch mode.
  */
 async function startBunProject(
   mainFilePath: string,
   watch: boolean
-): Promise<void> {
+): Promise<number> {
   if (watch) {
     await watchBunProcess();
-  } else {
-    await runProcess('bun', [mainFilePath]);
+    return 0;
   }
+  return runProcess('bun', [mainFilePath]);
 }
 
 /**

@@ -525,7 +525,8 @@ weaver start [options]
 | `-p, --project <path>` | TypeScript project config file used in watch mode    | `tsconfig.build.json` |
 
 - **Normal mode**: `node <APP_BUILD_PATH>/<APP_MAIN_FILE_PATH>` (`./dist/src/main.js` by default), or `bun` for the Bun
-  runtime.
+  runtime. The command exits with the exit code of that process (`process.exitCode` in the action), so a failed start
+  fails the command.
 - **Watch mode**: `tsc-watch` with alias resolution and server restart on each successful build, and on every change in
   the template and translation directories (`TEMPLATE_PATH`, `LOCALE_PATH`) while the last build succeeded. The Bun
   runtime runs the TypeScript sources directly and restarts on every change in `APP_SOURCE_PATH`, `TEMPLATE_PATH` and
