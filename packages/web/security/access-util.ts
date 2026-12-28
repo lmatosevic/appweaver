@@ -135,6 +135,25 @@ export function checkScopeAccess(url: string, authScope: AuthScope): boolean {
   );
 }
 
+/**
+ * Checks whether a token issued for one route of the application (its `aud` claim) may be used on another.
+ *
+ * @param {string} url - The route being accessed, i.e. `/mcp`.
+ * @param {string} [audience] - The URL of the route the token is for, under `app.hostname`.
+ * @return {boolean} Whether the route is the audience of the token, or the token has none.
+ */
+export function checkAudience(url: string, audience?: string): boolean {
+  if (audience === undefined) {
+    return true;
+  }
+  const origin = appConfig.HOSTNAME.replace(/\/+$/, '');
+  return (
+    typeof audience === 'string' &&
+    audience.startsWith(`${origin}/`) &&
+    normalizePath(audience.slice(origin.length)) === normalizePath(url)
+  );
+}
+
 /** A path as the router matches it: without its query string, in lower case, without repeated or trailing slashes. */
 function normalizePath(url: string): string {
   const path = url

@@ -457,6 +457,7 @@ const config = {
 | `required`      | boolean           | `true`       | Whether the relation is required (nullable foreign key if not required). |
 | `minItems`      | number            | -            | Minimum items for list relations.                                        |
 | `orphanRemoval` | boolean           | `false`      | Delete the related records an update removes from the relation.          |
+| `filter`        | boolean           |              | Filter by the fields of the related records (below).                     |
 | `onDelete`      | ReferentialAction | -            | Foreign key action on delete.                                            |
 | `onUpdate`      | ReferentialAction | -            | Foreign key action on update.                                            |
 | `index`         | boolean           | `true`       | Index the foreign key column; `false` leaves it unindexed.               |
@@ -625,12 +626,14 @@ service called directly applies the same rules, throwing `RESOURCE_INVALID_RELAT
 `missingFields` of the payload.
 
 The policy of the related model applies to the records a relation input reaches, as through the model's own routes. A
-connect (and the existing record a `uniqueKey` matches) needs a record its `readRestrictions` let the user read, under
-the `update` action when the connect writes the foreign key of the related record (a `oneToMany` list) and the `query`
-action otherwise. A record a relation write changes needs the `readRestrictions` and the `checkAccess` of an `update`:
-an inline update, which also gets the `writeRestrictions` of an `update` merged into its data, and a record an update
-detaches by clearing its foreign key (left out of a `oneToMany` list, or a single relation set to `null` on the side
-without the key). An orphan an update deletes (`orphanRemoval`) needs those of a `delete`. Detaching a `manyToMany`
+connect (and the existing record a `uniqueKey` matches) needs a record its `readRestrictions` let the user read. A
+record a relation write changes needs the `readRestrictions` and the `checkAccess` of an `update`: an inline update,
+which also gets the `writeRestrictions` of an `update` merged into its data, and a record attached or detached by
+writing its foreign key (added to or left out of a `oneToMany` list, or a single relation of the side without the key).
+The `writeRestrictions` of an `update` run for an attached record too (the existing record a `uniqueKey` matches
+included), with its `id` only, so one that throws refuses it, while the values it returns are not written. A record
+already attached is not checked again. The policy and the tenant of a related model apply without a
+`service.ts` of its own. An orphan an update deletes (`orphanRemoval`) needs those of a `delete`. Detaching a `manyToMany`
 record, or the record of the side holding the key, changes no related record and is not checked. A record the policy
 hides is rejected like a missing one, with a `400` `RESOURCE_INVALID_RELATION` error, so the response never tells it
 exists. A record created inline (and the create of a `uniqueKey` connect-or-create, even when it matches an existing
@@ -705,6 +708,12 @@ routes keep them; an unknown name fails the startup. A field to hide everywhere 
 can neither be filtered nor sorted on through the relation (the filter of the relation is its own
 `<Model><Relation>RelationQueryFilter` schema, i.e. `PostAuthorRelationQueryFilter`), or their values could be guessed
 one condition at a time.
+
+For the same reason a request matches a relation or a file field with `output: { type: 'none' }` by the id of the
+related record only (`{ "customer": 5 }`), never by its fields, and sorts by its count only when the count is in the
+output. `filter: true` on the relation opens the filter of the related model, and `filter: false` removes the relation
+from the filter, as for the API keys, 2FA methods, trusted devices and linked accounts of the auth model. The calls of a
+service are not limited by it.
 
 ```ts
 // The author of a public post, without the contact details
@@ -831,6 +840,7 @@ are passed through unchanged.
 | `maxWidth`       | number                       | Maximum width. Only downscales if the image exceeds this dimension.                                                                                                           |
 | `maxHeight`      | number                       | Maximum height. Only downscales if the image exceeds this dimension.                                                                                                          |
 | `fit`            | ImageFit                     | How the image fits the target dimensions: `'inside'` (default), `'contain'`, `'cover'`, `'fill'`, `'outside'`.                                                                |
+| `maxPixels`      | number                       | The most pixels of an upload, its width times its height. A larger one is rejected before it is decoded. Default: `IMAGE_MAX_PIXELS`.                                         |
 | `processing`     | `'inline'` \| `'background'` | When the image is processed: in the upload, or by a job of the queue ([Background processing](./storage.md#background-processing)). Default: `IMAGE_PROCESSING`.              |
 | `keepOriginal`   | boolean                      | Keeps the upload as a file of its own beside the processed one ([Keeping the original](./storage.md#keeping-the-original)).                                                   |
 | `exposeOriginal` | boolean                      | Returns the kept upload on the file (`originalUrl`, `originalMimeType`, `originalSizeBytes`, `originalChecksum`) and serves it. Private by default, as it keeps its metadata. |
@@ -1350,16 +1360,23 @@ function createService(
 | `beforeFind`      | `(id) => void`                 | Hook called before finding a single resource.                                                                                                                 |
 | `beforeQuery`     | `(options) => void`            | Hook called before querying resources, with the query options as given. Mutate `options` to change the query.                                                 |
 | `beforeAggregate` | `(options) => void`            | Hook called before aggregation, with the aggregation options as given. Mutate `options` to change the aggregation.                                            |
-| `beforeCreate`    | `(data) => void`               | Hook called before creating a resource. Mutate `data` to modify input.                                                                                        |
-| `beforeUpdate`    | `(id, data) => void`           | Hook called before updating or replacing a resource.                                                                                                          |
-| `beforeDelete`    | `(id) => void`                 | Hook called before deleting a resource.                                                                                                                       |
+| `beforeCreate`    | `(data) => void`               | Hook called before creating a resource, once its policy allows it. Mutate `data` to modify input.                                                             |
+| `beforeUpdate`    | `(id, data) => void`           | Hook called before updating or replacing a resource, once its policy allows it.                                                                               |
+| `beforeDelete`    | `(id) => void`                 | Hook called before deleting a resource, once its policy allows it.                                                                                            |
 | `afterFind`       | `(resource) => void`           | Hook called after finding a resource.                                                                                                                         |
 | `afterQuery`      | `(response) => void`           | Hook called after querying resources.                                                                                                                         |
 | `afterAggregate`  | `(response) => void`           | Hook called after aggregation.                                                                                                                                |
-| `afterCreate`     | `(resource) => void`           | Hook called after creating a resource.                                                                                                                        |
+| `afterCreate`     | `(resource, data) => void`     | Hook called after creating a resource, with the data it was created from.                                                                                     |
 | `afterUpdate`     | `(resource, previous) => void` | Hook called after updating or replacing a resource, with the state the resource had before the update.                                                        |
 | `afterDelete`     | `(resource) => void`           | Hook called after deleting a resource.                                                                                                                        |
 | `textSearch`      | object \| function             | The full-text index of fields (`{ mode: 'fts', fields }`), a Prisma filter object (`'{input}'` as the placeholder) or a function `(input: string) => filter`. |
+
+The hooks before a write run after the policy of the model: `beforeCreate` once the `writeRestrictions` are merged into
+the data and `checkAccess` allows it, `beforeUpdate` and `beforeDelete` once the record is found under the
+`readRestrictions` and passes `checkAccess`. A refused request never reaches a hook, and a hook sees the values the
+policy sets (i.e. the `author` of a create). The restrictions win over what the hook writes, and `checkAccess` runs
+again on the data a `beforeCreate` leaves. A field only a hook sets is therefore missing from the first `checkAccess`
+of a `create`: set the owner of a record in `writeRestrictions`.
 
 All hooks can be synchronous or return a `Promise`. Every operation also emits a resource event once committed,
 received with `onResourceEvent` ([events.md](./events.md)), and the service calls made inside `runTransaction` commit
@@ -1922,7 +1939,7 @@ export default createRoutes({
 
 | Property          | Type                     | Default | Description                                                                                                                   |
 | ----------------- | ------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `public`          | boolean                  | `false` | No authentication required.                                                                                                   |
+| `public`          | boolean                  | `false` | No authentication required, the user of valid credentials being known all the same (below).                                   |
 | `roles`           | string[]                 | -       | Required roles (OR logic by default).                                                                                         |
 | `permissions`     | string[]                 | -       | Required permissions (OR logic by default).                                                                                   |
 | `auth`            | AuthType[]               | -       | Allowed authentication types: `'jwt'`, `'apiKey'`, `'basic'`.                                                                 |
@@ -1934,6 +1951,11 @@ export default createRoutes({
 | `turnstile`       | boolean                  | `false` | Require Cloudflare Turnstile verification.                                                                                    |
 | `turnstileAction` | string                   | -       | Expected Turnstile action name (enables the check).                                                                           |
 | `errorCodes`      | ErrorCode[]              | -       | Codes the route responds with besides the framework ones (a service hook throws them), listed in its OpenAPI error responses. |
+
+A `public` route serves anyone, and a request sending credentials to it is still authenticated: its policy receives the
+signed-in user, and `null` for an anonymous request, so a public list can show a user their own drafts too. Credentials
+it does not accept (an expired token) make the request anonymous instead of refusing it. `auth` limits the types it
+reads, and `auth: []` reads none, i.e. for a route reading the `Authorization` header itself.
 
 `roles`, `permissions` and `auth` are checked as described in [security.md](./security.md#authorization), and the
 `errorCodes` are documented like the `errorResponses` of a custom route
@@ -1955,8 +1977,8 @@ Extends RouteConfig with caching options (the global TTL and invalidation strate
 
 The scopes:
 
-- `public`: a route without authentication (`public: true`), one entry for every request. Refused on an authenticated
-  route, which would serve one user's response to another.
+- `public`: a route without authentication (`public: true`), one entry for every anonymous request, and one per user for
+  the requests sending credentials. Refused on an authenticated route, which would serve one user's response to another.
 - `user`: an entry per user, the default of an authenticated route.
 - `shared`: an authenticated route answering every user alike, one entry for all of them, served to every user the
   route lets in. A resource route accepts it only when neither the policy of its model (and of its `view`) nor the one
@@ -2104,6 +2126,10 @@ const config = {
 | `secure`       | boolean                      | Respond `503 MEMORY_UNAVAILABLE` while Redis is down (login, OTP, expensive calls). |
 | `skipOnError`  | boolean                      | Skip the limit while Redis is down, overriding the config and `secure`.             |
 
+The limit counts a request before its authentication. One with a function (`keyGenerator`, `max`, `timeWindow`,
+`allowList`) counts it afterwards, so the function may read the user (`currentAuthUser()`), and the requests the
+authentication refuses are not counted.
+
 ---
 
 ## createPolicy
@@ -2149,6 +2175,22 @@ function createPolicy(
 
 Every policy callback may be `async` (return a promise), e.g. to look up a team membership in the database. The
 `user` is `null` for an unauthenticated request.
+
+**Deny an anonymous request explicitly**: `null` and `{}` of `readRestrictions` restrict nothing, and Prisma ignores a
+condition holding `undefined`, so `!user ? null : ...` and `{ customerId: user?.id }` show every record to a request
+without a user. A route requiring a sign-in does not cover it: the records are reached through the relations, the
+filters and the counts of a public model too. Return a filter matching nothing:
+
+```ts
+readRestrictions: (user) => {
+  if (!user) {
+    return { id: { in: [] } };
+  }
+  return hasRole(user, 'Admin') ? {} : { customerId: user.id };
+},
+checkAccess: (user, order) =>
+  !!user && (hasRole(user, 'Admin') || order.customerId === user.id)
+```
 
 The `readRestrictions` of a model also apply where another model includes its records (`output.type: 'always'` or
 `'single'`), called with the `query` action: a list relation and its count read only the records they let the user

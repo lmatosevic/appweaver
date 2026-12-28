@@ -17,7 +17,7 @@ import {
 } from '@appweaver/common';
 import { injectModel } from '@appweaver/core';
 import { mapRelationInclusions } from './relation-util';
-import { readModelOf } from '../schemas/view-util';
+import { readModelOf, relationFiltering } from '../schemas/view-util';
 
 /** A single sort entry, holding a dot notation field path and its direction. */
 type SortEntry = [path: string, direction: 'asc' | 'desc'];
@@ -231,7 +231,11 @@ function mapSortPath(
     if (!relation && isLast && isCountField(field)) {
       const countedField = field.slice(0, -'Count'.length);
       const countedRelation = relationField(model, countedField);
-      if (countedRelation && isFieldArray(countedRelation)) {
+      if (
+        countedRelation &&
+        isFieldArray(countedRelation) &&
+        isCountSortable(countedRelation)
+      ) {
         mappedSegments.push(countedField, '_count');
         break;
       }
@@ -253,6 +257,13 @@ function mapSortPath(
           ErrorCode.ResourceInvalidSort,
           `Cannot sort by the '${path}' field, the '${field}' relation holds a list of records, ` +
             `sort by the '${countFieldName(field)}' field instead`,
+          { model: model.name, field: path }
+        );
+      }
+      if (!isCountSortable(relation)) {
+        throw new ResourceError(
+          ErrorCode.ResourceInvalidSort,
+          `Cannot sort by the '${path}' field, '${field}' is not a sortable field of the ${model.name} model`,
           { model: model.name, field: path }
         );
       }
@@ -299,6 +310,11 @@ function relationField(
   field: string
 ): RelationField | FileField | undefined {
   return model.config.relations?.[field] ?? model.config.files?.[field];
+}
+
+/** Whether the records may be ordered by the number of related ones: a relation in the output, or its count. */
+function isCountSortable(field: RelationField | FileField): boolean {
+  return relationFiltering(field) === 'fields' || !!field.output?.count;
 }
 
 /**

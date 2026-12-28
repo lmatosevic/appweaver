@@ -570,12 +570,14 @@ weaver test setup [options]
 | `--prisma-schema-path <path>` | Prisma schema output path      | from config |
 | `--client-dir <dir>`          | Prisma client output directory | from config |
 | `--migration-name <name>`     | Initial migration name         | `init_test` |
+| `-f, --force`                 | Reset any database             | false       |
 | `--verbose`                   | Verbose output                 | false       |
 
 Steps: loads the models and checks their relations (exit code 1 or 2, the temp dir left as it is) → removes temp
 dir → creates storage dir → generates schema → resets the test database (`prisma migrate reset --force`, since a
 database server keeps the tables of the last run) → runs initial migration. The storage, schema, and client paths must
-lie inside the temporary directory.
+lie inside the temporary directory, and the database must be a test one (`assertTestDatabase`): an SQLite file inside it,
+or a name with the word `test` or `e2e`, unless `--force` is passed.
 
 #### `weaver test reset`
 
@@ -590,6 +592,7 @@ weaver test reset [options]
 | `--database`       | Reset database      | —        |
 | `--storage`        | Reset file storage  | —        |
 | `--temp-dir <dir>` | Temporary directory | `./temp` |
+| `-f, --force`      | Reset any database  | false    |
 | `--verbose`        | Verbose output      | false    |
 
 With no flags, resets **both** database and storage. The database is reset with `prisma migrate reset`, which Prisma

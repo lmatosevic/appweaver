@@ -129,6 +129,9 @@ type PreparedPrompt = {
   maxSteps: number;
 };
 
+/** What the models of a call did so far: the messages after the ones of the prompt, and the steps. */
+type Progress = { messages: AiMessage[]; steps: AiStep[] };
+
 /**
  * Calls the models of the endpoints of the `ai` config: a whole response, a stream, an object matching a schema, a
  * classification or embeddings, directly or through the `ai` queue, running the tools the model calls.
@@ -151,7 +154,10 @@ export class AiService implements OnInit, IHealthCheck {
   private readonly _queue = inject(Queue, false)?.get<AiJob, AiResult>('ai');
   /** @internal */
   private readonly _results = this._queue
-    ? new JobResults(this._queue, 'ai', { toError: aiError })
+    ? new JobResults(this._queue, 'ai', {
+        toError: aiError,
+        timeout: aiConfig.QUEUE_TIMEOUT
+      })
     : undefined;
 
   constructor() {
@@ -178,7 +184,8 @@ export class AiService implements OnInit, IHealthCheck {
 
   /**
    * Calls a model and returns its whole response, after running the tools it calls. The models of an alias are
-   * called in turn while one fails with a rate limit, a timeout or an unavailable provider.
+   * called in turn while one fails with a rate limit, a timeout or an unavailable provider, the next one going on from
+   * the tool results of the one before.
    *
    * @param {AiPrompt} prompt - The model, the messages and the parameters.
    * @return {Promise<AiResult>} The response, its steps and the conversation.
@@ -443,9 +450,11 @@ export class AiService implements OnInit, IHealthCheck {
         const pubsub = this.pubsub();
         const parts = new AsyncQueue<AiStreamPart>();
         let result: AiResult | undefined;
+        let activeAt = Date.now();
         const id = await pubsub.subscribe<AiStreamMessage>(
           channel,
           (message) => {
+            activeAt = Date.now();
             message.parts?.forEach((part) => parts.push(part));
             if (message.result) {
               result = message.result;
@@ -466,8 +475,14 @@ export class AiService implements OnInit, IHealthCheck {
         };
         signal.addEventListener('abort', cancel, { once: true });
         try {
-          this._results!.wait((jobId) =>
-            queue.sendJob(data, 'stream', { ...jobOptions, attempts: 1, jobId })
+          this._results!.wait(
+            (jobId) =>
+              queue.sendJob(data, 'stream', {
+                ...jobOptions,
+                attempts: 1,
+                jobId
+              }),
+            () => activeAt
           ).then(
             (completed) => {
               result ??= completed;
@@ -517,7 +532,8 @@ export class AiService implements OnInit, IHealthCheck {
   }
 
   /**
-   * Calls the models of a prompt in turn, while one fails with a retriable error before it streamed anything.
+   * Calls the models of a prompt in turn, while one fails with a retriable error before it streamed anything. The next
+   * model goes on from the steps of the one before, so no tool runs twice.
    *
    * @internal
    */
@@ -528,6 +544,7 @@ export class AiService implements OnInit, IHealthCheck {
   ): AsyncGenerator<AiStreamPart, AiResult> {
     const prepared = await this.prepare(prompt);
     const models = this._registry.resolve(prompt.model);
+    const progress: Progress = { messages: [], steps: [] };
     for (let i = 0; ; i++) {
       const model = models[i];
       let streamed = false;
@@ -537,6 +554,7 @@ export class AiService implements OnInit, IHealthCheck {
           model,
           driver,
           decorate ? decorate(prepared, driver, model.model) : prepared,
+          progress,
           stream
         );
         try {
@@ -567,11 +585,16 @@ export class AiService implements OnInit, IHealthCheck {
     model: ResolvedModel,
     driver: AiDriver,
     prepared: PreparedPrompt,
+    progress: Progress,
     stream: boolean
   ): AsyncGenerator<AiStreamPart, AiResult> {
-    const messages = [...prepared.messages];
-    const steps: AiStep[] = [];
-    for (let step = 1; ; step++) {
+    const messages = [...prepared.messages, ...progress.messages];
+    const { steps } = progress;
+    const add = (message: AiMessage) => {
+      messages.push(message);
+      progress.messages.push(message);
+    };
+    for (let step = steps.length + 1; ; step++) {
       const request: AiModelRequest = {
         ...prepared.request,
         model: model.model,
@@ -602,7 +625,7 @@ export class AiService implements OnInit, IHealthCheck {
           );
         }
       }
-      messages.push(assistantMessage(response));
+      add(assistantMessage(response));
       const toolResults = await this.runTools(
         response,
         prepared,
@@ -653,7 +676,7 @@ export class AiService implements OnInit, IHealthCheck {
         }
         return result;
       }
-      messages.push({ role: 'tool', content: toolResults });
+      add({ role: 'tool', content: toolResults });
     }
   }
 

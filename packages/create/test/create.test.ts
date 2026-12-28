@@ -463,7 +463,7 @@ describe('create', () => {
       const config = readJson('my-app', 'appweaver.json');
       expect(config.config.database.url).toBe('file:./data/my-app.db');
       expect(read('my-app', '.env')).toBe(
-        'NODE_ENV=dev\n\n# The secret signing the tokens, required in production: 32 characters or more, i.e. openssl rand -base64 48\nSECURITY_JWT_SECRET=\n'
+        'NODE_ENV=dev\n\n# The secret signing the tokens, required in production: 32 characters or more, i.e. openssl rand -base64 48\nSECURITY_JWT_SECRET=\n\n# Admin account of the first seeding, an address of your own: its password resets are sent there\nSYSTEM_ADMIN_INITIAL_EMAIL=admin@example.com\n'
       );
 
       const pkg = readJson('my-app', 'package.json');
@@ -521,7 +521,7 @@ describe('create', () => {
       );
       expect(read('my-app', '.env')).toBe(
         'NODE_ENV=dev\n\n# Secrets referenced by the ${VAR} placeholders of the appweaver.json files\n' +
-          'DB_PASSWORD=my-app\n\n# The secret signing the tokens, required in production: 32 characters or more, i.e. openssl rand -base64 48\nSECURITY_JWT_SECRET=\n'
+          'DB_PASSWORD=my-app\n\n# The secret signing the tokens, required in production: 32 characters or more, i.e. openssl rand -base64 48\nSECURITY_JWT_SECRET=\n\n# Admin account of the first seeding, an address of your own: its password resets are sent there\nSYSTEM_ADMIN_INITIAL_EMAIL=admin@example.com\n'
       );
 
       const pkg = readJson('my-app', 'package.json');

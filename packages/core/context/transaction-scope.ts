@@ -44,6 +44,17 @@ export function runInTransaction<T, Tx = unknown, IsolationLevel = string>(
 }
 
 /**
+ * Runs the given function outside of the current transaction, on the other connections of the database, i.e. while the
+ * transaction only holds a lock.
+ *
+ * @param {Function} fn - The function to run.
+ * @return {Object} The value returned by the function.
+ */
+export function runOutsideTransaction<T>(fn: () => T): T {
+  return transactionStorage.run(undefined as unknown as TransactionContext, fn);
+}
+
+/**
  * Runs the given callback once the current transaction commits, and drops it if
  * the transaction rolls back. Outside a transaction, the callback runs right away.
  * An error thrown by the callback is logged, since the transaction has already

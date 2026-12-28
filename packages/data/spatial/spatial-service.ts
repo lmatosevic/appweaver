@@ -10,6 +10,7 @@ import {
   LIFECYCLE,
   normalizeBox,
   OnInit,
+  ResourceId,
   ResourceModel,
   SpatialCondition,
   spatialCondition,
@@ -33,6 +34,7 @@ import {
   SpatialEngine
 } from './spatial-engine';
 import { boxWithinFilter, existsFilter } from './utils/box-util';
+import { plainResourceId } from '../utils/model-util';
 
 const logger = createLogger('spatial');
 
@@ -274,7 +276,12 @@ export class SpatialService implements OnInit {
       if (distances && condition.operator === 'near') {
         distances.set(
           field,
-          new Map(matches.map((match) => [match.id, match.distance!]))
+          new Map(
+            matches.map((match) => [
+              plainResourceId(match.id as ResourceId | bigint),
+              match.distance!
+            ])
+          )
         );
       }
       // Fingerprinted as the operator, so a cursor outlives a change of the

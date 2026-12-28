@@ -242,7 +242,7 @@ The `image` options of a file field (dimensions, fit, quality) are applied by th
 (`SharpImageProcessor` of `@appweaver/sharp`, installed by the `data` module of a scaffolded project) is selected when
 the package is installed. It processes the JPEG, PNG, WebP, AVIF and TIFF uploads: it applies their EXIF orientation,
 strips their metadata (EXIF, GPS), and writes them in the format of their MIME type (the first frame of an animated
-WebP), so a file that is not an image of a supported format fails the upload. Without a processor (`IMAGE_PROVIDER=none`, or no `@appweaver/sharp`), the images are stored
+WebP), so a file that is not an image of a supported format fails the upload. An image of more pixels than `image.maxPixels` (`65000000`, overridden by the option of the field) fails it too, since a file of a few kilobytes may take gigabytes once decoded. Without a processor (`IMAGE_PROVIDER=none`, or no `@appweaver/sharp`), the images are stored
 as they are uploaded, and the application warns at startup naming the file fields whose `image` options are not applied.
 
 ### Audio processing

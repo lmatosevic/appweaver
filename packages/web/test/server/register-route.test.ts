@@ -7,6 +7,7 @@ import { resetContext } from '@appweaver/testing';
 
 describe('register-route', () => {
   let server: FastifyInstance;
+  const authenticateOptional = jest.fn(async () => undefined);
 
   /** Copies the registered routes to a server, as the application does. */
   const buildRoutes = async () => {
@@ -23,10 +24,12 @@ describe('register-route', () => {
 
   beforeEach(() => {
     resetContext();
+    authenticateOptional.mockClear();
 
     server = Fastify({ logger: false });
     server.addSchema(ProblemDetailsSchema);
     server.decorate('authenticate', () => async () => {});
+    server.decorate('authenticateOptional', () => authenticateOptional);
     server.decorate('recaptcha', async () => {});
     server.decorate('turnstile', async (request: any) => {
       if (!request.headers['x-turnstile-token']) {
@@ -60,6 +63,39 @@ describe('register-route', () => {
 
       const head = await server.inject({ method: 'HEAD', url: '/ping' });
       expect(head.statusCode).toBe(200);
+    });
+
+    test('reads the credentials of a public route, unless it takes none', async () => {
+      registerRoute((router) => router.get('/open', async () => 'ok'), {
+        public: true
+      });
+      registerRoute((router) => router.get('/raw', async () => 'ok'), {
+        public: true,
+        auth: []
+      });
+      await buildRoutes();
+
+      await server.inject({ url: '/raw' });
+      expect(authenticateOptional).not.toHaveBeenCalled();
+      await server.inject({ url: '/open' });
+      expect(authenticateOptional).toHaveBeenCalledTimes(1);
+    });
+
+    test('serves a public route without a database, which authenticates nobody', async () => {
+      await server.close();
+      server = Fastify({ logger: false });
+      server.addSchema(ProblemDetailsSchema);
+      registerRoute((router) => router.get('/open', async () => 'ok'), {
+        public: true
+      });
+      await buildRoutes();
+
+      const response = await server.inject({
+        url: '/open',
+        headers: { authorization: 'Bearer token' }
+      });
+
+      expect(response.statusCode).toBe(200);
     });
 
     test('marks the routes registered at the root instead of under the API prefix', () => {

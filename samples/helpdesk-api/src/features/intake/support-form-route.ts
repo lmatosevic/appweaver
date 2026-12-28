@@ -1,7 +1,6 @@
 import { Type } from 'typebox';
-import { injectService } from '@appweaver/core';
+import { injectService, withoutPolicies } from '@appweaver/core';
 import { registerRoute } from '@appweaver/web';
-import db from '@db/client';
 
 registerRoute(
   (router) => {
@@ -12,7 +11,7 @@ registerRoute(
           tags: ['Support form'],
           summary: 'Open a ticket from the public support form',
           description:
-            'Needs no account. The customer is matched by email, and only the reference is returned. A customer leaving a phone number is also told of the ticket and of its replies by a text message, on the number of their last request: it is not verified.',
+            'Needs no account. The customer is matched by email, and only the reference is returned. A new customer leaving a phone number is also told of the ticket and of its replies by a text message. The number of a returning one is never changed here: anyone knows an email, so only an agent changes it.',
           body: Type.Object({
             name: Type.String({ minLength: 1, maxLength: 150 }),
             email: Type.String({ format: 'email', maxLength: 255 }),
@@ -37,19 +36,19 @@ registerRoute(
       async (req, reply) => {
         const { name, email, phone, subject, description } = req.body;
 
-        // The ticket only matches or creates its customer, so the number of a returning one is stored here
-        if (phone) {
-          await db.customer.updateMany({ where: { email }, data: { phone } });
-        }
-
-        // A customer never picks the priority or the team, triage does
-        const ticket = await injectService('Ticket').create({
-          subject,
-          description,
-          channel: 'Web',
-          priority: 'Normal',
-          customer: { email, name, phone }
-        });
+        // A customer never picks the priority or the team, triage does. The
+        // customer is created or only matched, so a stranger naming the email of
+        // another one changes neither their name nor their phone. The policies
+        // deny an anonymous request, the form opens the ticket itself
+        const ticket = await withoutPolicies(() =>
+          injectService('Ticket').create({
+            subject,
+            description,
+            channel: 'Web',
+            priority: 'Normal',
+            customer: { email, name, phone }
+          })
+        );
 
         return reply
           .status(201)

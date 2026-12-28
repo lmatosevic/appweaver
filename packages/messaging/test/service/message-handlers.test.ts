@@ -178,6 +178,32 @@ describe('message-handlers', () => {
       ).toBe(false);
     });
 
+    test('matches the parts of a pattern in order, without sharing characters', () => {
+      const subject = (value: string, rule: string) =>
+        matchesFilter(message({ subject: value }), { subject: rule });
+
+      expect(subject('Shipped order', 'order*shipped')).toBe(false);
+      expect(subject('An order was\nSHIPPED today', 'order*shipped')).toBe(
+        true
+      );
+      expect(subject('anything', '*')).toBe(true);
+      expect(
+        matchesFilter(message({ from: { address: 'ab@a.com' } }), {
+          from: 'ab@a*a.com'
+        })
+      ).toBe(false);
+    });
+
+    test('matches a pattern on a long text in linear time', () => {
+      const text = 'order '.repeat(500_000);
+      const start = performance.now();
+
+      expect(matchesFilter(message({ text }), { text: 'order*shipped' })).toBe(
+        false
+      );
+      expect(performance.now() - start).toBeLessThan(2_000);
+    });
+
     test('escapes the special characters of a pattern', () => {
       expect(
         matchesFilter(message({ subject: 'Total (USD): $5.00+' }), {

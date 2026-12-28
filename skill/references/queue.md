@@ -120,7 +120,7 @@ await emailQueue.sendBulkJobs([
 #### `processor.addWorker(processor, options?)`
 
 Registers a worker function that processes jobs from the queue. Returns the created worker handle. The
-`QueueWorkerOptions` take the `concurrency` (jobs processed at once) and the `providerOptions` of the driver.
+`QueueWorkerOptions` take the `concurrency` (jobs processed at once, `1` by default) and the `providerOptions` of the driver.
 
 ```ts
 emailQueue.addWorker(
@@ -226,16 +226,16 @@ processor with `traceQueueSend` and `traceQueueProcess` of `@appweaver/common`.
 
 ## Configuration
 
-| Key                            | Type     | Default   | Description                                                                                                  |
-| ------------------------------ | -------- | --------- | ------------------------------------------------------------------------------------------------------------ |
-| `QUEUE_PROVIDER`               | `string` | `'auto'`  | `auto` (`bullmq` with `@appweaver/bullmq`, otherwise `memory`), `memory`, `bullmq`, `none`, or a module path |
-| `QUEUE_KEEP_COMPLETED_COUNT`   | `int`    | `0`       | How many completed jobs to retain (0 = remove all)                                                           |
-| `QUEUE_KEEP_COMPLETED`         | duration? | -        | How long to retain the completed jobs, milliseconds or a duration string (`'30d'`)                           |
-| `QUEUE_KEEP_FAILED_COUNT`      | `int`    | `50`      | How many failed jobs to retain for inspection                                                                |
-| `QUEUE_KEEP_FAILED`            | duration? | -        | How long to retain the failed jobs, milliseconds or a duration string                                        |
-| `QUEUE_RETRY_ATTEMPTS`         | `int`    | `3`       | Number of retry attempts on failure                                                                          |
-| `QUEUE_RETRY_BACKOFF`          | duration | `3000`    | Backoff delay, milliseconds or a duration string                                                             |
-| `QUEUE_RETRY_BACKOFF_TYPE`     | `enum`   | `'fixed'` | `fixed` or `exponential`                                                                                     |
+| Key                          | Type      | Default   | Description                                                                                                  |
+| ---------------------------- | --------- | --------- | ------------------------------------------------------------------------------------------------------------ |
+| `QUEUE_PROVIDER`             | `string`  | `'auto'`  | `auto` (`bullmq` with `@appweaver/bullmq`, otherwise `memory`), `memory`, `bullmq`, `none`, or a module path |
+| `QUEUE_KEEP_COMPLETED_COUNT` | `int`     | `0`       | How many completed jobs to retain (0 = remove all)                                                           |
+| `QUEUE_KEEP_COMPLETED`       | duration? | -         | How long to retain the completed jobs, milliseconds or a duration string (`'30d'`)                           |
+| `QUEUE_KEEP_FAILED_COUNT`    | `int`     | `50`      | How many failed jobs to retain for inspection                                                                |
+| `QUEUE_KEEP_FAILED`          | duration? | -         | How long to retain the failed jobs, milliseconds or a duration string                                        |
+| `QUEUE_RETRY_ATTEMPTS`       | `int`     | `3`       | Number of retry attempts on failure                                                                          |
+| `QUEUE_RETRY_BACKOFF`        | duration  | `3000`    | Backoff delay, milliseconds or a duration string                                                             |
+| `QUEUE_RETRY_BACKOFF_TYPE`   | `enum`    | `'fixed'` | `fixed` or `exponential`                                                                                     |
 
 ### Keeping the finished jobs
 

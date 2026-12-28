@@ -322,7 +322,8 @@ async function token(server: Server, body: Query = {}, reply: FastifyReply) {
     tokens = await authService.generateAuthTokens(
       authUser,
       AuthScope.Auth,
-      code.authSource
+      code.authSource,
+      mcpResource()
     );
   } else if (body.grant_type === 'refresh_token') {
     let payload: JwtPayload;
@@ -334,6 +335,13 @@ async function token(server: Server, body: Query = {}, reply: FastifyReply) {
     if (payload.scope !== AuthScope.Refresh) {
       throw new OAuthError('invalid_grant', 'Not a refresh token');
     }
+    // The one of a login is refreshed by the API, into tokens of the whole API
+    if (payload.aud !== mcpResource()) {
+      throw new OAuthError(
+        'invalid_grant',
+        `The refresh token is not of ${mcpResource()}`
+      );
+    }
     const authUser = await authService.findById(payload.sub);
     try {
       // Rejects a disabled user, and a token issued before their logout
@@ -341,7 +349,8 @@ async function token(server: Server, body: Query = {}, reply: FastifyReply) {
         authUser,
         `${routePath(securityConfig.ROUTE_PREFIX)}/refresh`,
         {},
-        payload
+        // Refreshed here, on no route its audience names
+        { ...payload, aud: undefined }
       );
       if (!authUser?.enabled) {
         throw new OAuthError(

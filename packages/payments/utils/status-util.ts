@@ -95,3 +95,17 @@ export const FINAL_TRANSACTION_STATUSES: TransactionStatus[] = [
   'won',
   'lost'
 ];
+
+/** The time a call may be sent again in, below the day the gateways remember an idempotency key for. */
+const RESEND_WINDOW = 23 * 3_600_000;
+
+/**
+ * Tells whether the gateway still remembers the first call of a record, so sending it again with its idempotency key
+ * creates nothing twice.
+ *
+ * @param {Object} record - The payment or the subscription.
+ * @return {boolean} Whether its call may be sent again.
+ */
+export function isResendable(record: { createdAt: Date }): boolean {
+  return new Date(record.createdAt).valueOf() >= Date.now() - RESEND_WINDOW;
+}

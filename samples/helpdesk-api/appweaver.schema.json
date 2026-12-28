@@ -63,6 +63,20 @@
               "type": "string",
               "default": "urn:appweaver"
             },
+            "shutdownTimeout": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": "10s"
+            },
             "runtime": {
               "enum": [
                 "node",
@@ -771,6 +785,11 @@
                 "background"
               ],
               "default": "inline"
+            },
+            "maxPixels": {
+              "type": "integer",
+              "default": 65000000,
+              "minimum": 1
             }
           }
         },
@@ -2855,7 +2874,7 @@
           "properties": {
             "adminInitialEmail": {
               "type": "string",
-              "default": "admin@appweaver.co"
+              "default": "admin@example.com"
             },
             "adminInitialPassword": {
               "type": "string"

@@ -120,7 +120,6 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
   private _flushTimer?: NodeJS.Timeout;
   /** @internal The flush interval in milliseconds, set once the service is ready. */
   private _flushInterval?: number;
-  /** @internal */
   /** @internal The rows of the buffer, an entry and each of its changes */
   private _buffered = 0;
   /** @internal */
@@ -155,8 +154,14 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
     return this.enabled && this.retentions().size > 0;
   }
 
-  /** Writes the entries buffered so far, before the services are destroyed. */
+  /**
+   * Writes the entries buffered so far, before the services are destroyed. From now on to the database itself, unless
+   * another application has the worker: the one of this application takes no other job once it stops.
+   */
   public async onShutdown(): Promise<void> {
+    if (auditConfig.WRITE_WORKER) {
+      this._queue = undefined;
+    }
     await this.flush();
   }
 

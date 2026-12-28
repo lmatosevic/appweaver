@@ -9,7 +9,11 @@ import {
 } from '@appweaver/common';
 import { context } from '@appweaver/core/internal';
 import { createSchemaModel } from '@appweaver/core';
-import { relatedSchemaName, schemaModels } from './view-util';
+import {
+  relatedSchemaName,
+  relationFiltering,
+  schemaModels
+} from './view-util';
 
 /**
  * Resolves the schema name the query sort object of a model is registered under.
@@ -84,6 +88,10 @@ export function buildQuerySortSchema(model: ResourceModel): TObject {
   for (const [fieldName, relation] of Object.entries(
     model.config.relations ?? {}
   )) {
+    // The order would tell the values a relation never in the output hides
+    if (relationFiltering(relation) !== 'fields' && !relation.output?.count) {
+      continue;
+    }
     if (isRelationArray(relation)) {
       properties[fieldName] = SortDirection();
       properties[countFieldName(fieldName)] = SortDirection();
@@ -98,6 +106,9 @@ export function buildQuerySortSchema(model: ResourceModel): TObject {
   }
 
   for (const [fieldName, file] of Object.entries(model.config.files ?? {})) {
+    if (relationFiltering(file) !== 'fields' && !file.output?.count) {
+      continue;
+    }
     if (file.array) {
       properties[fieldName] = SortDirection();
       properties[countFieldName(fieldName)] = SortDirection();

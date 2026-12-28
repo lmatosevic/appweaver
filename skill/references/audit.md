@@ -122,7 +122,8 @@ A request only buffers the two states of a changed record, copied when the chang
 relation as the ids of its records): the diff is computed when the batch is written, so an update changing nothing is
 left out then. With `audit.writeVia: 'queue'` a batch is sent as a job of the `audit` queue
 (BullMQ across instances) instead of written, and the instances with `audit.writeWorker` (the default) write it, so the
-API instances run no insert: `audit.writeWorker: false` on them, `true` on a worker instance.
+API instances run no insert: `audit.writeWorker: false` on them, `true` on a worker instance. An instance with the worker
+writes its last entries itself while it stops.
 
 A change is recorded once its transaction commits, so a rolled back change leaves no trace. Only the writes of the
 resource services are recorded: code writing through Prisma directly (`service.client`, `db.client()`) records its
@@ -170,8 +171,8 @@ setRequestScope({ action: 'report.publish' }); // the action of the entry of the
 The authentication pages are recorded like the auth routes they are served under (`auth.sign-in`,
 `auth.forgot-password`, `auth.reset-password`), the passwords, codes and tokens of their forms redacted.
 
-A request is recorded with the user it authenticates. A route without authentication, i.e. a `public` route, reads no
-credentials, so its entries are anonymous even when the client sends a token. A sign-in (the password login, OAuth2,
+A request is recorded with the user it authenticates, on a `public` route too when the client sends credentials it
+accepts, otherwise its entry is anonymous. A sign-in (the password login, OAuth2,
 the token exchange ending the 2FA challenge) names the user it issues the tokens to in the scope (`userId`), so its
 entry is theirs, and a failed one stays anonymous.
 

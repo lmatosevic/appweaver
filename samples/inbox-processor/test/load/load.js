@@ -18,7 +18,8 @@ module.exports = ({ resourceScenarios, collectIds }) => ({
       const text = `${random.paragraph(2)} ${runId}-${index}`;
       return {
         text,
-        source: random.pick(['File', 'Api']),
+        // The entries anyone reads
+        source: 'Api',
         status,
         attempts: status === 'Failed' ? 3 : 1,
         words: text.split(' ').length,

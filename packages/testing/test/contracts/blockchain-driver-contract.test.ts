@@ -95,9 +95,14 @@ class BasicDriver extends BlockchainDriver {
     return this.sent.get(hash) ?? null;
   }
 
-  async getNonce(address: string): Promise<number> {
-    return [...this.sent.values()].filter(({ from }) => from === address)
-      .length;
+  async getNonce(
+    address: string,
+    { confirmations = 0 }: { confirmations?: number } = {}
+  ): Promise<number> {
+    // Every transaction is in the latest block
+    return confirmations > 1
+      ? 0
+      : [...this.sent.values()].filter(({ from }) => from === address).length;
   }
 
   async estimateFee(): Promise<FeeEstimate> {

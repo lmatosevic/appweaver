@@ -1,5 +1,4 @@
 import {
-  ActionType,
   AggregateOptions,
   AggregateResponse,
   AggregateSelect,
@@ -22,24 +21,24 @@ import {
   RESOURCE_SOURCE,
   RESOURCE_TYPE,
   ResourceData,
-  ResourceEvent,
   ResourceId,
   ResourceMarks,
   ResourceServiceConfig,
   WriteOptions,
   ResourceDefinitionOptions
 } from '@appweaver/common';
-import { define, inject, injectPolicy, currentAuthUser } from '@appweaver/core';
-import { ResourceService } from '../resource/resource-service';
+import { define, inject } from '@appweaver/core';
+import { ResourceService, WriteHooks } from '../resource/resource-service';
 import { bindTextSearch } from '../resource/utils/text-search-util';
 import { FullTextService, isFullTextSearch } from '../search/full-text-service';
 
 const logger = createLogger('resource');
 
 /**
- * Creates the resource service of a model, running the configured hooks around its operations and applying the
- * policy of the model. The update hooks run around both an update and a replacement. Once the types are generated,
- * the model, create, and update types of the hooks are inferred from the model name.
+ * Creates the resource service of a model, running the configured hooks around its operations. The hooks before a
+ * write run once the policy of the model allows it, on the data its write restrictions leave. The update hooks run
+ * around both an update and a replacement. Once the types are generated, the model, create, and update types of the
+ * hooks are inferred from the model name.
  *
  * @param {ResourceServiceConfig} config - The service configuration with the model name, hooks, and text search.
  * @param {ResourceDefinitionOptions} [options] - `override`: replace a service already defined for the model, instead of failing.
@@ -105,11 +104,9 @@ export function createService<
     }
 
     async create(data: any): Promise<any> {
-      await config.beforeCreate?.(data);
-
       const result = await super.create(data);
 
-      await config.afterCreate?.(result);
+      await config.afterCreate?.(result, data);
 
       return result;
     }
@@ -119,8 +116,6 @@ export function createService<
       data: any,
       options?: WriteOptions
     ): Promise<any> {
-      await config.beforeUpdate?.(id, data);
-
       const { previous, current } = await this.updateWithPrevious(
         id,
         data,
@@ -140,8 +135,6 @@ export function createService<
       // The hooks receive the whole replacement, the reset fields included
       const replacement = this.replacementData(data);
 
-      await config.beforeUpdate?.(id, replacement);
-
       const { previous, current } = await this.updateWithPrevious(
         id,
         replacement,
@@ -154,13 +147,15 @@ export function createService<
     }
 
     async delete(id: ResourceId, options?: WriteOptions): Promise<any> {
-      await config.beforeDelete?.(id);
-
       const result = await super.delete(id, options);
 
       await config.afterDelete?.(result);
 
       return result;
+    }
+
+    protected writeHooks(): WriteHooks {
+      return config;
     }
 
     protected textSearchQuery(searchText: string): any {
@@ -177,64 +172,6 @@ export function createService<
       }
 
       return super.textSearchQuery(searchText);
-    }
-
-    protected async readRestrictions(
-      action: Exclude<ActionType, 'create'>,
-      data: any
-    ): Promise<any> {
-      const policy = injectPolicy(name, false);
-
-      if (policy?.readRestrictions) {
-        const user = currentAuthUser() ?? null;
-        return (await policy.readRestrictions(user, data, action)) ?? {};
-      }
-
-      return super.readRestrictions(action, data);
-    }
-
-    protected async writeRestrictions(
-      action: 'create' | 'update',
-      data: any
-    ): Promise<
-      Partial<ResourceData<Resource> & Partial<ResourceData<Resource>>>
-    > {
-      const policy = injectPolicy(name, false);
-
-      if (policy?.writeRestrictions) {
-        const user = currentAuthUser() ?? null;
-        return (await policy.writeRestrictions(user, data, action)) ?? {};
-      }
-
-      return super.writeRestrictions(action, data);
-    }
-
-    protected async checkAccess(
-      action: ActionType,
-      resource: T
-    ): Promise<boolean> {
-      const policy = injectPolicy(name, false);
-
-      if (policy?.checkAccess) {
-        const user = currentAuthUser() ?? null;
-        return policy.checkAccess(user, resource, action);
-      }
-
-      return super.checkAccess(action, resource);
-    }
-
-    protected async eventAccess(
-      event: ResourceEvent<T>,
-      stored?: boolean
-    ): Promise<boolean> {
-      const policy = injectPolicy(name, false);
-
-      if (policy?.events) {
-        const user = currentAuthUser() ?? null;
-        return policy.events(user, event);
-      }
-
-      return super.eventAccess(event, stored);
     }
   }
 

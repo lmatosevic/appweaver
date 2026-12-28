@@ -7,6 +7,7 @@ import {
   createLogger,
   ErrorCode,
   PaymentError,
+  ResourceId,
   ROUTE
 } from '@appweaver/common';
 import { currentAuthUser, define, inject } from '@appweaver/core';
@@ -24,6 +25,7 @@ import { isPaymentAdmin } from '../resources/policies';
 import { PaymentEvents } from '../service/payment-events';
 import { PaymentsService } from '../service/payments-service';
 import { SubscriptionsService } from '../service/subscriptions-service';
+import { PaymentSubscriptionRecord } from '../types';
 import {
   paymentRouteSchemas,
   subscriptionRouteSchemas
@@ -322,6 +324,7 @@ function registerSubscriptionRoutes(): void {
         config: {
           errorCodes: [
             ...GATEWAY_ERRORS,
+            ErrorCode.PaymentInvalidState,
             ErrorCode.PaymentPlanUnknown,
             ErrorCode.PaymentMethodNotFound,
             ErrorCode.PaymentDeclined
@@ -329,13 +332,17 @@ function registerSubscriptionRoutes(): void {
         }
       },
       async (request) => {
-        const { plan, quantity, paymentMethodId, ...choice } = request.body;
-        return subscriptions().subscribe({
-          ...customer(choice),
+        const { plan, quantity, paymentMethodId, idempotencyKey, ...choice } =
+          request.body;
+        const user = customer(choice);
+        const result = await subscriptions().subscribe({
+          ...user,
           plan,
           quantity,
-          paymentMethodId
+          paymentMethodId,
+          idempotencyKey: userKey(user.userId, idempotencyKey)
         });
+        return { ...result, subscription: visible(result.subscription) };
       }
     );
 
@@ -353,16 +360,23 @@ function registerSubscriptionRoutes(): void {
           response: { 200: schemas.SubscriptionResponse }
         },
         config: {
-          errorCodes: [...GATEWAY_ERRORS, ErrorCode.PaymentPlanUnknown]
+          errorCodes: [
+            ...GATEWAY_ERRORS,
+            ErrorCode.PaymentInvalidState,
+            ErrorCode.PaymentPlanUnknown
+          ]
         }
       },
       async (request) => {
-        const { plan, quantity, ...choice } = request.body;
-        return subscriptions().createCheckout({
-          ...customer(choice),
+        const { plan, quantity, idempotencyKey, ...choice } = request.body;
+        const user = customer(choice);
+        const result = await subscriptions().createCheckout({
+          ...user,
           plan,
-          quantity
+          quantity,
+          idempotencyKey: userKey(user.userId, idempotencyKey)
         });
+        return { ...result, subscription: visible(result.subscription) };
       }
     );
 
@@ -383,9 +397,11 @@ function registerSubscriptionRoutes(): void {
       },
       async (request) => {
         await ownSubscription(request.params.id);
-        return subscriptions().cancel(
-          request.params.id,
-          request.body?.atPeriodEnd ?? true
+        return visible(
+          await subscriptions().cancel(
+            request.params.id,
+            request.body?.atPeriodEnd ?? true
+          )
         );
       }
     );
@@ -405,7 +421,7 @@ function registerSubscriptionRoutes(): void {
       },
       async (request) => {
         await ownSubscription(request.params.id);
-        return subscriptions().resume(request.params.id);
+        return visible(await subscriptions().resume(request.params.id));
       }
     );
 
@@ -428,10 +444,12 @@ function registerSubscriptionRoutes(): void {
       },
       async (request) => {
         await ownSubscription(request.params.id);
-        return subscriptions().changePlan(
-          request.params.id,
-          request.body.plan,
-          { quantity: request.body.quantity }
+        return visible(
+          await subscriptions().changePlan(
+            request.params.id,
+            request.body.plan,
+            { quantity: request.body.quantity }
+          )
         );
       }
     );
@@ -559,6 +577,20 @@ function customer(choice: { gateway?: string; country?: string }) {
     gateway: choice.gateway,
     country: choice.country
   };
+}
+
+/** The idempotency key of a client, which is of its user only, so two users never share one. */
+function userKey(userId: ResourceId, key?: string): string | undefined {
+  return key === undefined ? undefined : `${userId}:${key}`;
+}
+
+/** A subscription as its own routes answer it, without the hidden fields of its model. */
+function visible({
+  idempotencyKey,
+  checkout,
+  ...subscription
+}: PaymentSubscriptionRecord) {
+  return subscription;
 }
 
 /** Answers as for an unknown payment method when it is the one of another user. */

@@ -23,10 +23,14 @@ export default createTask({
     );
     errors.forEach((error) => console.error(error));
 
-    const { imported, skipped, rebuilt } = await importTransactions(rows);
+    const { imported, skipped, archived, rebuilt } =
+      await importTransactions(rows);
     console.log(
       `Imported ${imported} transactions, skipped ${skipped} imported before`
     );
+    if (archived > 0) {
+      console.log(`Left out ${archived} of days already archived`);
+    }
     if (rebuilt.length > 0) {
       console.log(`Reports built again: ${rebuilt.join(', ')}`);
     }

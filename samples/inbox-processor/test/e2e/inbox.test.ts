@@ -109,7 +109,7 @@ describe('Inbox', () => {
     expect(response.json().Failed).toBeGreaterThanOrEqual(1);
   });
 
-  test('lets anyone query the entries, but not write them', async () => {
+  test('lets anyone query the entries of the API, but not write them', async () => {
     const query = await request('POST', '/entries/query', {
       filter: { status: 'Failed' }
     });
@@ -245,6 +245,27 @@ describe('Inbox', () => {
         `mail:${id}#1`,
         `mail:${id}#2`
       ]);
+    });
+
+    test('shows the lines of an email to a signed-in user only', async () => {
+      const [entry] = await mailEntries(3);
+      const read = async (headers?: Record<string, string>) => {
+        const query = await request(
+          'POST',
+          '/entries/query',
+          { filter: { source: 'Email' } },
+          headers
+        );
+        const found = await app.server.inject({
+          method: 'GET',
+          url: `/api/entries/${entry.id}`,
+          headers
+        });
+        return [query.json().items.length > 0, found.statusCode];
+      };
+
+      expect(await read()).toEqual([false, 404]);
+      expect(await read(auth)).toEqual([true, 200]);
     });
 
     test('reads an email once, and records its lines once', async () => {

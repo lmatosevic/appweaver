@@ -113,6 +113,14 @@ export function paymentRouteSchemas() {
 /** Builds the schemas of the routes of the subscriptions, models of the OpenAPI document as the other ones. */
 export function subscriptionRouteSchemas() {
   const nextAction = createSchemaModel(NextAction);
+  const idempotencyKey = Type.Optional(
+    Type.String({
+      description:
+        'A key of the client, i.e. a UUID made when its form opens: a repeated request with it never subscribes twice.',
+      minLength: 1,
+      maxLength: 128
+    })
+  );
 
   return {
     SubscribeBody: model(
@@ -126,7 +134,8 @@ export function subscriptionRouteSchemas() {
             description:
               'A saved payment method. Default: the default one of the customer.'
           })
-        )
+        ),
+        idempotencyKey
       })
     ),
     SubscriptionCheckoutBody: model(
@@ -134,7 +143,8 @@ export function subscriptionRouteSchemas() {
       Type.Object({
         ...GatewayChoice,
         plan: Type.String({ description: 'The key of the plan' }),
-        quantity: Type.Optional(Type.Integer({ minimum: 1 }))
+        quantity: Type.Optional(Type.Integer({ minimum: 1 })),
+        idempotencyKey
       })
     ),
     SubscriptionResponse: model(

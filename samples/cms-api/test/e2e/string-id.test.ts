@@ -1,3 +1,4 @@
+import { Database } from '@appweaver/common';
 import { Application, createApp, inject, injectService } from '@appweaver/core';
 import { FileService } from '@appweaver/data';
 import { CommentQuery } from '@/types/generated';
@@ -13,8 +14,8 @@ describe('String primary key resources', () => {
   let comments: any;
   let posts: any;
   let users: any;
-  // Only the read routes of the Comment resource are public, so the write ones
-  // are called with a bearer token of a signed-in user
+  // The comments are moderated by an admin, so its routes are called with their
+  // bearer token
   let auth: Record<string, string>;
 
   const seedPost = async (slug: string) =>
@@ -23,16 +24,29 @@ describe('String primary key resources', () => {
   const seedComment = async (postId: number, body: string = 'A comment') =>
     comments.create({ body, post: postId });
 
+  const seedApproved = async (postId: number, body: string) =>
+    comments.update((await seedComment(postId, body)).id, {
+      status: 'Approved'
+    });
+
   const signIn = async (): Promise<Record<string, string>> => {
     const email = 'string-id@example.com';
     const password = 'Str1ngId!Pass';
 
+    const admin = await inject<any>(Database)
+      .client()
+      .role.upsert({
+        where: { name: 'Admin' },
+        update: {},
+        create: { name: 'Admin' }
+      });
     await users.client.deleteMany({ where: { email } });
     await users.create({
       firstName: 'String',
       lastName: 'Id',
       email,
-      password
+      password,
+      roles: [{ id: admin.id }]
     });
 
     const response = await app.server.inject({
@@ -124,7 +138,8 @@ describe('String primary key resources', () => {
 
       const response = await app.server.inject({
         method: 'GET',
-        url: `/api/comments/${created.id}`
+        url: `/api/comments/${created.id}`,
+        headers: auth
       });
 
       expect(response.statusCode).toBe(200);
@@ -137,7 +152,8 @@ describe('String primary key resources', () => {
     test('answers with a not found status for an unknown string id', async () => {
       const response = await app.server.inject({
         method: 'GET',
-        url: '/api/comments/missing-id'
+        url: '/api/comments/missing-id',
+        headers: auth
       });
 
       expect(response.statusCode).toBe(404);
@@ -207,12 +223,12 @@ describe('String primary key resources', () => {
         slug: 'pin-serialize',
         status: 'Published'
       });
-      const comment = await seedComment(post.id, 'Pinned');
+      const comment = await seedApproved(post.id, 'Pinned');
       await posts.update(post.id, { pinnedComment: comment.id });
 
       const response = await app.server.inject({
         method: 'GET',
-        url: `/api/comments/${comment.id}`
+        url: `/api/public/comments/${comment.id}`
       });
 
       expect(response.statusCode).toBe(200);
@@ -221,12 +237,12 @@ describe('String primary key resources', () => {
 
     test('hides an included post the policy of Post hides from the reader', async () => {
       const post = await seedPost('pin-draft');
-      const comment = await seedComment(post.id, 'Pinned');
+      const comment = await seedApproved(post.id, 'Pinned');
       await posts.update(post.id, { pinnedComment: comment.id });
 
       const response = await app.server.inject({
         method: 'GET',
-        url: `/api/comments/${comment.id}`
+        url: `/api/public/comments/${comment.id}`
       });
 
       expect(response.statusCode).toBe(200);

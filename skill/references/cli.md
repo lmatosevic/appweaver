@@ -184,10 +184,10 @@ enforces:
 - **Cache**: the time-to-live and the scope of a cached route (`cache 60000 ms public`), the `cache.defaultTtl` when
   it sets none, and nothing with `cache.enabled` off.
 
-| Option           | Description                                                     | Default |
-|------------------|-----------------------------------------------------------------|---------|
-| `--model <name>` | Print the ones of a model alone, its views included             | -       |
-| `--json`         | Print the output as JSON on stdout, for scripts and AI agents   | false   |
+| Option           | Description                                                   | Default |
+| ---------------- | ------------------------------------------------------------- | ------- |
+| `--model <name>` | Print the ones of a model alone, its views included           | -       |
+| `--json`         | Print the output as JSON on stdout, for scripts and AI agents | false   |
 
 ```
 Post
@@ -295,7 +295,7 @@ up when it starts too, but only a user owning the tables can, so this lets the a
 reads and writes the data. The setup loads the models of the build (`./dist/src`), so build before migrating.
 
 | Option            | Description                                                             | Default |
-|-------------------|-------------------------------------------------------------------------|---------|
+| ----------------- | ----------------------------------------------------------------------- | ------- |
 | `--no-setup`      | Skip the setup of the hypertables and the geometry triggers             | set up  |
 | `--fix-checksums` | Record the new checksum of a SQL migration changed after it was applied | `false` |
 | `--dry-run`       | Print the pending migrations and their SQL without applying them        | `false` |
@@ -330,12 +330,12 @@ the local database, or a scratch one for `verify`.
 
 **Subcommands:**
 
-| Command            | Description                                                                  |
-| ------------------ | ---------------------------------------------------------------------------- |
-| `new <name>`       | Create a new database migration and apply it                                 |
+| Command            | Description                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `new <name>`       | Create a new database migration and apply it                                                                                  |
 | `check [options]`  | Check whether the models need a new migration, print its SQL, or whether a database another application manages still matches |
-| `verify [options]` | Verify a fresh deployment: every migration and seeder on an empty database   |
-| `reset [options]`  | Reset the database                                                           |
+| `verify [options]` | Verify a fresh deployment: every migration and seeder on an empty database                                                    |
+| `reset [options]`  | Reset the database                                                                                                            |
 
 ### `weaver migration new`
 
@@ -538,7 +538,7 @@ Next steps:
 | ------------ | -------------------------------------------------------------------------------------------- |
 | `data`       | The migration of the table of the seeders                                                    |
 | `web`        | The migration of the `User` model and the auth data model, then the seeders (`npm run seed`) |
-| `mailer`     | The sender and the SMTP server of production, the emails logged in dev and test (`json`)    |
+| `mailer`     | The sender and the SMTP server of production, the emails logged in dev and test (`json`)     |
 | `payments`   | The migration of the models of the payments, and the Stripe keys to set in `.env`            |
 | `blockchain` | With `data`, the migration of the transactions and events, and the keys to set in `.env`     |
 | `messaging`  | With `data`, the migration of the received messages, and the mailbox to set in `.env`        |
@@ -685,14 +685,14 @@ weaver seed|sd [options]
 
 Seed the database.
 
-| Option                 | Description                                                             | Default                                   |
-| ---------------------- | ----------------------------------------------------------------------- | ----------------------------------------- |
-| `--build-project`      | Build the project before seeding                                        | `false`                                   |
-| `-p, --project <path>` | TypeScript project config file of `--build-project`                     | `tsconfig.build.json`                     |
-| `--seeders-dir <dir>`  | Directory of the seeders                                                | from config (`DATABASE_SEEDERS_DIR_PATH`) |
-| `--continue-on-error`  | Continue running the seeders when one throws an error                   | `false`                                   |
-| `--fix-warnings`       | Fix the seeder warnings: a deleted file, a changed one when strict      | `false`                                   |
-| `--dry-run`            | Print the pending seeders and the warnings to fix without running them  | `false`                                   |
+| Option                 | Description                                                            | Default                                   |
+| ---------------------- | ---------------------------------------------------------------------- | ----------------------------------------- |
+| `--build-project`      | Build the project before seeding                                       | `false`                                   |
+| `-p, --project <path>` | TypeScript project config file of `--build-project`                    | `tsconfig.build.json`                     |
+| `--seeders-dir <dir>`  | Directory of the seeders                                               | from config (`DATABASE_SEEDERS_DIR_PATH`) |
+| `--continue-on-error`  | Continue running the seeders when one throws an error                  | `false`                                   |
+| `--fix-warnings`       | Fix the seeder warnings: a deleted file, a changed one when strict     | `false`                                   |
+| `--dry-run`            | Print the pending seeders and the warnings to fix without running them | `false`                                   |
 
 It is refused with exit code 1 on a database another application manages (`database.managed: false` or
 `database.schemaSource: 'database'`), which that application seeds.
@@ -786,17 +786,21 @@ sets `NODE_ENV` (the `NODE_ENV` of a `.env` file never applies to them).
 
 Requires `NODE_ENV=test`.
 
-| Option                        | Description                           | Default                                         |
-| ----------------------------- | ------------------------------------- | ----------------------------------------------- |
-| `--temp-dir <dir>`            | Directory of the temporary test data  | `./temp`                                        |
-| `--model-pattern <pattern>`   | Glob pattern of the model files       | from config (`RESOURCE_MODEL_PATTERN`)          |
-| `--prisma-schema-path <path>` | Output path of the Prisma schema      | from config (`DATABASE_SCHEMA_PATH`)            |
-| `--client-dir <dir>`          | Output directory of the Prisma client | from config (`DATABASE_CLIENT_OUTPUT_DIR_PATH`) |
-| `--migration-name <name>`     | Name of the initial migration         | `init_test`                                     |
-| `--verbose`                   | Print verbose output                  | `false`                                         |
+| Option                        | Description                              | Default                                         |
+| ----------------------------- | ---------------------------------------- | ----------------------------------------------- |
+| `--temp-dir <dir>`            | Directory of the temporary test data     | `./temp`                                        |
+| `--model-pattern <pattern>`   | Glob pattern of the model files          | from config (`RESOURCE_MODEL_PATTERN`)          |
+| `--prisma-schema-path <path>` | Output path of the Prisma schema         | from config (`DATABASE_SCHEMA_PATH`)            |
+| `--client-dir <dir>`          | Output directory of the Prisma client    | from config (`DATABASE_CLIENT_OUTPUT_DIR_PATH`) |
+| `--migration-name <name>`     | Name of the initial migration            | `init_test`                                     |
+| `-f, --force`                 | Reset a database not named as a test one | `false`                                         |
+| `--verbose`                   | Print verbose output                     | `false`                                         |
 
 Aborts unless the storage, schema and client paths all resolve inside `--temp-dir`, so a misconfigured test run cannot
-touch the development database or uploads. The models are loaded before the temporary directory is removed: a model
+touch the uploads, and unless the database is one of the tests: an SQLite file inside `--temp-dir`, or a database (or a
+`schema` of its URL) with the word `test` or `e2e` in its name, i.e. `my-app-test`. So a `DATABASE_URL` of the shell or
+of `.env`, which outranks the `test` environment of `appweaver.json`, never gets the development database wiped;
+`--force` resets it anyway. The same holds for `weaver test reset`. The models are loaded before the temporary directory is removed: a model
 file failing to load exits with code 1 and an undefined relation with code 2, like `weaver generate`, leaving the test
 data of the last setup in place. It resets the test database (`prisma migrate reset --force`) before the
 initial migration, since a PostgreSQL or MySQL test database keeps the tables and migrations of the last run.
@@ -813,12 +817,13 @@ Requires `NODE_ENV=test`. With no flags, resets both database and storage. The d
 `false`, see **Run tests** in [SKILL.md](../SKILL.md). An agent never changes it itself. The reset drops the whole
 test database, so the e2e Jest config runs the test files one at a time (`"maxWorkers": 1`).
 
-| Option             | Description                          | Default  |
-| ------------------ | ------------------------------------ | -------- |
-| `--database`       | Reset the database                   | —        |
-| `--storage`        | Reset the storage files              | —        |
-| `--temp-dir <dir>` | Directory of the temporary test data | `./temp` |
-| `--verbose`        | Print verbose output                 | `false`  |
+| Option             | Description                              | Default  |
+| ------------------ | ---------------------------------------- | -------- |
+| `--database`       | Reset the database                       | —        |
+| `--storage`        | Reset the storage files                  | —        |
+| `--temp-dir <dir>` | Directory of the temporary test data     | `./temp` |
+| `-f, --force`      | Reset a database not named as a test one | `false`  |
+| `--verbose`        | Print verbose output                     | `false`  |
 
 ### `weaver test teardown`
 

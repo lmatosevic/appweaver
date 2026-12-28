@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { AuthUser, ErrorCode, Memory, RealtimeError } from '@appweaver/common';
 import { inject } from '@appweaver/core';
 import { realtimeConfig } from '../config';
-import { loadAuthUser } from '../utils/auth-user';
+import { loadAuthUser, narrowUser } from '../utils/auth-user';
 import { ConnectionAuth } from './connection';
 
 const KEY_PREFIX = 'realtime:ticket:';
@@ -76,7 +76,7 @@ export class TicketService {
       throw invalidTicket();
     }
 
-    return { ...ticket, user };
+    return { ...ticket, user: narrowUser(user, ticket.apiKey) };
   }
 }
 

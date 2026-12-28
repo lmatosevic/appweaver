@@ -304,7 +304,7 @@ describe('TransactionTracker', () => {
       expect(events.map(({ type }) => type)).toEqual(['confirmed']);
     });
 
-    test('drops a transaction no node knows after the drop time', async () => {
+    test('drops a replaced transaction after the drop time', async () => {
       use({ BLOCKCHAIN_TRANSACTIONS_DROP_AFTER: '1h' });
       const { id, hash } = await send();
       app.chain.drop(hash);
@@ -318,15 +318,65 @@ describe('TransactionTracker', () => {
       expect(events.map(({ type }) => type)).toEqual(['dropped']);
     });
 
-    test('drops a transaction that was never sent, by the time it was stored', async () => {
+    test('keeps a transaction no node knows open until another one uses its nonce', async () => {
       use({ BLOCKCHAIN_TRANSACTIONS_DROP_AFTER: '1h' });
+      const warn = jest
+        .spyOn(createLogger('blockchain'), 'warn')
+        .mockImplementation();
       const record = (await tracker.begin(tracked({ hash: '0xunsent' })))!;
 
-      expect(await tracker.monitor(minutes(30), 100)).toBe(0);
+      expect(await tracker.monitor(minutes(61), 100)).toBe(0);
+      expect(await tracker.monitor(minutes(120), 100)).toBe(0);
+      expect(row(record.id).status).toBe('pending');
+      expect(warn).toHaveBeenCalledTimes(1);
+
+      const { id } = await send();
+      expect(await tracker.monitor(minutes(121), 100)).toBe(2);
+      expect(row(record.id).status).toBe('dropped');
+      expect(row(id).status).toBe('confirmed');
+      warn.mockRestore();
+    });
+
+    test('waits for the confirmations of the transaction using the nonce', async () => {
+      use({
+        BLOCKCHAIN_TRANSACTIONS_DROP_AFTER: '1h',
+        BLOCKCHAIN_CONFIRMATIONS: 2
+      });
+      const record = (await tracker.begin(tracked({ hash: '0xunsent' })))!;
+      await send();
+
+      await tracker.monitor(minutes(61), 100);
       expect(row(record.id).status).toBe('pending');
 
-      expect(await tracker.monitor(minutes(61), 100)).toBe(1);
+      app.chain.mine();
+      await tracker.monitor(minutes(61), 100);
       expect(row(record.id).status).toBe('dropped');
+    });
+
+    test('reads the nonce no deeper than the state a node keeps', async () => {
+      use({
+        BLOCKCHAIN_TRANSACTIONS_DROP_AFTER: '1h',
+        BLOCKCHAIN_CONFIRMATIONS: 500
+      });
+      await tracker.begin(tracked({ hash: '0xunsent' }));
+      const getNonce = jest.spyOn(await app.service.driver('mock'), 'getNonce');
+
+      await tracker.monitor(minutes(61), 100);
+
+      expect(getNonce).toHaveBeenCalledWith(from, { confirmations: 100 });
+    });
+
+    test('never drops a transaction that used its nonce itself, unknown to the first node asked', async () => {
+      use({ BLOCKCHAIN_TRANSACTIONS_DROP_AFTER: '1h' });
+      const { id } = await send();
+      jest
+        .spyOn(await app.service.driver('mock'), 'getTransaction')
+        .mockResolvedValueOnce(null);
+
+      expect(await tracker.monitor(minutes(61), 100)).toBe(0);
+      expect(await tracker.monitor(minutes(61), 100)).toBe(1);
+
+      expect(row(id).status).toBe('confirmed');
     });
 
     test('goes on after a transaction it cannot read', async () => {

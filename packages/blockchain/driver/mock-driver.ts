@@ -181,8 +181,17 @@ export class MockChain {
     return balances.get(address.toLowerCase()) ?? 0n;
   }
 
-  public nonce(address: string): number {
-    return this._nonces.get(address.toLowerCase()) ?? 0;
+  /** The next nonce of an address, without the transactions that miss the given confirmations. */
+  public nonce(address: string, confirmations: number = 0): number {
+    const sender = address.toLowerCase();
+    const below = Number(this.head().number) + 2 - confirmations;
+    const open = [...this._transactions.values()].filter(
+      ({ from, blockNumber }) =>
+        confirmations > 0 &&
+        from === sender &&
+        (blockNumber === undefined || Number(blockNumber) >= below)
+    );
+    return (this._nonces.get(sender) ?? 0) - open.length;
   }
 
   /** Deploys a token at an address, answering the functions of ERC-20. */
@@ -636,8 +645,11 @@ export class MockBlockchainDriver extends BlockchainDriver {
     };
   }
 
-  public async getNonce(address: string): Promise<number> {
-    return this._chain.nonce(address);
+  public async getNonce(
+    address: string,
+    options: { confirmations?: number } = {}
+  ): Promise<number> {
+    return this._chain.nonce(address, options.confirmations);
   }
 
   public async estimateFee(): Promise<FeeEstimate> {

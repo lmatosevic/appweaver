@@ -427,6 +427,27 @@ describe('memory-queue', () => {
     });
   });
 
+  describe('onShutdown', () => {
+    test('finishes the jobs that have a worker, and starts no other one', async () => {
+      const processor = queue.get<number>('stopping');
+      const finished: number[] = [];
+      processor.addWorker(async (job) => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        finished.push(job.data);
+      });
+      await processor.sendJob(1);
+      await processor.sendJob(2);
+
+      await queue.onShutdown();
+      expect(finished).toEqual([1]);
+
+      // Sent by a service while it is destroyed: taken, though no worker is left
+      await expect(processor.sendJob(3)).resolves.toMatchObject({ data: 3 });
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(finished).toEqual([1]);
+    });
+  });
+
   describe('listeners', () => {
     test('removes a registered listener', async () => {
       const processor = queue.get('emails');

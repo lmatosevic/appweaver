@@ -353,6 +353,75 @@ describe('auth', () => {
     });
   });
 
+  describe('authenticateOptional', () => {
+    const start = async (hook?: (request: any) => Promise<void>) => {
+      server = createTestServer();
+      server.register(auth);
+      if (hook) {
+        server.after(() => {
+          (server as any).authenticateJWT = hook;
+        });
+      }
+      addMeRoute(server, (s) => s.authenticateOptional());
+      await server.ready();
+    };
+
+    test('knows the user of valid credentials, any other request being anonymous', async () => {
+      await start();
+
+      expect(
+        (await getMe({ authorization: 'Bearer valid' })).json().user
+      ).toEqual({ id: 1, via: 'jwt' });
+      for (const headers of [
+        {},
+        { authorization: 'Bearer expired' },
+        { authorization: 'Basic d2ViaG9vaw==' },
+        { authorization: 'Signature abc' },
+        { 'x-api-key': 'valid' }
+      ] as Record<string, string>[]) {
+        const response = await getMe(headers);
+        expect(response.statusCode).toBe(200);
+        expect(response.json().user).toBeNull();
+      }
+    });
+
+    test('leaves the user of a refused tenant header anonymous', async () => {
+      (actInHeaderTenant as jest.Mock).mockRejectedValueOnce(
+        new common.AuthError(common.ErrorCode.AuthForbidden, 'Forbidden')
+      );
+      await start();
+
+      const response = await getMe({ authorization: 'Bearer valid' });
+
+      expect(response.json().user).toBeNull();
+    });
+
+    test('leaves a request past the limit of the password sign-ins anonymous', async () => {
+      await start(async () => {
+        throw new common.RequestError(
+          common.ErrorCode.RateLimited,
+          'Rate limit exceeded',
+          { retryAfter: 60 }
+        );
+      });
+
+      const response = await getMe({ authorization: 'Bearer valid' });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().user).toBeNull();
+    });
+
+    test('fails on an error other than an authentication one', async () => {
+      await start(async () => {
+        throw new Error('Database down');
+      });
+
+      const response = await getMe({ authorization: 'Bearer valid' });
+
+      expect(response.statusCode).toBe(500);
+    });
+  });
+
   describe('currentUser', () => {
     test('throws when no user is authenticated', async () => {
       await startServer();

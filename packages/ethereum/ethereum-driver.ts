@@ -358,13 +358,27 @@ export class EthereumDriver extends BlockchainDriver {
     }
   }
 
-  public getNonce(address: string): Promise<number> {
-    return this.run('getNonce', () =>
-      this._client.getTransactionCount({
-        address: this.address(address),
-        blockTag: 'pending'
-      })
-    );
+  public getNonce(
+    address: string,
+    { confirmations }: { confirmations?: number } = {}
+  ): Promise<number> {
+    const owner = this.address(address);
+    return this.run('getNonce', async () => {
+      if (confirmations === undefined) {
+        return this._client.getTransactionCount({
+          address: owner,
+          blockTag: 'pending'
+        });
+      }
+      const head = await this._client.getBlockNumber({ cacheTime: 0 });
+      const settled = head - BigInt(Math.max(confirmations - 1, 0));
+      return settled < 0n
+        ? 0
+        : this._client.getTransactionCount({
+            address: owner,
+            blockNumber: settled
+          });
+    });
   }
 
   public async estimateFee(

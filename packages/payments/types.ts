@@ -461,6 +461,8 @@ export type PaymentSubscriptionRecord = {
   canceledAt: Date | null;
   endedAt: Date | null;
   pastDueAt: Date | null;
+  idempotencyKey: string | null;
+  checkout: boolean;
   metadata: PaymentMetadata | null;
   createdAt: Date;
   updatedAt: Date;

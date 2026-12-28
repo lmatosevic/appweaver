@@ -7,6 +7,7 @@ import {
   ResourceId,
   ResourceError
 } from '@appweaver/common';
+import { plainResourceId } from '../../utils/model-util';
 
 /** The cursors a query response carries, kept in step with the response contract. */
 export type PageCursors = Pick<
@@ -88,7 +89,7 @@ export function encodeCursor(
   fingerprint: string,
   backward: boolean = false
 ): string {
-  const payload: CursorPayload = { i: id, f: fingerprint };
+  const payload: CursorPayload = { i: plainResourceId(id), f: fingerprint };
   if (backward) {
     payload.b = true;
   }
@@ -201,5 +202,8 @@ function stableStringify(value: any): string {
     return `{${entries.join(',')}}`;
   }
 
-  return JSON.stringify(value) ?? 'null';
+  // The values a filter read from the database holds have no JSON form
+  return typeof value === 'bigint'
+    ? `${value}n`
+    : (JSON.stringify(value) ?? 'null');
 }

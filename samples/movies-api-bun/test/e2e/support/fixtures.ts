@@ -6,6 +6,11 @@ export const PASSWORD = 'Passw0rd!';
 
 const db = () => inject<any>(Database).client();
 
+let requests = 0;
+
+/** An address per request, so the requests of the files sharing the application reach no rate limit together. */
+const nextAddress = () => `10.0.${requests >> 8}.${requests++ & 255}`;
+
 const slugify = (value: string) =>
   value.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
@@ -39,7 +44,8 @@ export async function signIn(
   const response = await app.server.inject({
     method: 'POST',
     url: '/auth/login',
-    payload: { username: user.email, password: PASSWORD }
+    payload: { username: user.email, password: PASSWORD },
+    remoteAddress: nextAddress()
   });
 
   return { authorization: `Bearer ${response.json().accessToken}` };
@@ -70,7 +76,8 @@ export async function request(
     method,
     url: `/api${url}`,
     headers: options.auth,
-    payload: options.payload
+    payload: options.payload,
+    remoteAddress: nextAddress()
   });
 
   return { status: response.statusCode, body: response.json() };

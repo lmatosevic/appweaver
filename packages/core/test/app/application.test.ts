@@ -1,4 +1,4 @@
-import { LIFECYCLE } from '@appweaver/common';
+import { createLogger, LIFECYCLE } from '@appweaver/common';
 import { define } from '../../context/dependency-injection';
 import { Application } from '../../app/application';
 import { resetContext } from '../fixtures/context-fixture';
@@ -175,6 +175,38 @@ describe('application', () => {
         expect(calls).toEqual(['server.close', 'service.onDestroy']);
         expect(exit).toHaveBeenCalledWith(1);
       });
+    });
+
+    test('keeps stopping after a rejection nobody awaits', async () => {
+      const error = jest
+        .spyOn(createLogger('app'), 'error')
+        .mockImplementation();
+      const listeners = process.listenerCount('unhandledRejection');
+      let during = 0;
+      define(
+        {
+          [LIFECYCLE]: true,
+          onShutdown: async () => {
+            during = process.listenerCount('unhandledRejection');
+            process.listeners('unhandledRejection').at(-1)!(
+              new Error('stray'),
+              Promise.resolve()
+            );
+          }
+        },
+        'StrayService'
+      );
+      const app = new Application();
+      await app.start();
+
+      await app.stop();
+
+      expect(during).toBe(listeners + 1);
+      expect(error).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'stray' }),
+        'Unhandled rejection while stopping application'
+      );
+      expect(process.listenerCount('unhandledRejection')).toBe(listeners);
     });
 
     test('shuts the server down before destroying the services', async () => {

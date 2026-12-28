@@ -1,4 +1,4 @@
-import { Application, createApp } from '@appweaver/core';
+import { Application, createApp, injectService, runAs } from '@appweaver/core';
 import { Role } from '@/features/access/roles';
 import { resetTestData } from './support/reset';
 import {
@@ -125,6 +125,27 @@ describe('Storefront', () => {
     });
     expect(browsed.body.verifiedPurchase).toBe(false);
     expect(JSON.stringify(bought.body)).not.toContain('@test.example.com');
+  });
+
+  test('keeps the customers and their orders from an anonymous call', async () => {
+    // Through the filters of the public catalog and reviews
+    for (const [path, filter] of [
+      [
+        'products',
+        { reviews: { _some: { customer: { email: { _starts: 'b' } } } } }
+      ],
+      ['reviews', { customer: { email: { _starts: 'c' } } }]
+    ] as const) {
+      const { status } = await request(app, 'POST', `/${path}/query`, {
+        payload: { filter }
+      });
+      expect(status).toBe(400);
+    }
+
+    for (const model of ['User', 'Order', 'Address'] as const) {
+      const { items } = await runAs(null, () => injectService(model).query({}));
+      expect(items).toEqual([]);
+    }
   });
 
   test('reports the sales to admins only', async () => {

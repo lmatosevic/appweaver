@@ -265,9 +265,18 @@ interfaces of `@appweaver/common`, called in this order:
 | `onTerminate()` | `OnTerminate` | Last when the application stops, once every service and driver is destroyed.                                         |
 
 The services are destroyed before the drivers of the contracts (the queue, the database, ...), so the last writes of
-an `onDestroy` reach them; the hooks of one group run at once. The drivers finish their in-flight work (i.e. the queue
-jobs) in their own `onDestroy`, so a service that must outlive them, like `TelemetryService` of
-`@appweaver/opentelemetry` exporting the spans and logs of those jobs, flushes and stops in `onTerminate`.
+an `onDestroy` reach them; the hooks of one group run at once. The queue and the scheduler finish their running jobs
+in their own `onShutdown`, after the ones of the services and before any service or driver is destroyed, so a running
+job never meets a closed database. A driver you write does the same with its work in flight. A service that must outlive
+the drivers, like `TelemetryService` of `@appweaver/opentelemetry` exporting their last spans and logs, flushes and
+stops in `onTerminate`.
+
+The stop is bounded by `app.shutdownTimeout` (`10s`, the time Docker waits before it kills a container). The
+`onShutdown` hooks have all of it but the last fifth (2 seconds at most): one still running then (a hung job or request)
+is left behind, so the database still closes and the telemetry is still flushed, and the process exits with a failure
+(`CONTEXT_SHUTDOWN_TIMEOUT` naming the hook in the log). Raise it, with the grace period of the platform
+(`docker stop --time`, `stop_grace_period` of Compose, `terminationGracePeriodSeconds` of Kubernetes, 30 seconds there),
+for jobs that run longer.
 
 A start that fails (a hook of `onInit` or `onReady` throwing, i.e. an invalid config or a port in use) stops the
 application the same way before `createApp` rejects with the error of the start, so the connections, timers and locks

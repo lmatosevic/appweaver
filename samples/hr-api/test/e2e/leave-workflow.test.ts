@@ -124,6 +124,76 @@ describe('Leave workflow', () => {
     });
   });
 
+  test('books and gives back the days once under concurrent requests', async () => {
+    const monday = futureMonday(23);
+    await setBalance(employee.id, monday, 20);
+    const filed = await file(as.employee, monday, fridayOf(monday));
+    const url = `/leave-requests/${filed.body.id}`;
+    const times = (auth: Record<string, string>, action: string) =>
+      Promise.all(
+        Array.from({ length: 6 }, () =>
+          request(auth, 'POST', `${url}/${action}`, {})
+        )
+      ).then((responses) => responses.map(({ status }) => status).sort());
+
+    expect(await times(as.manager, 'approve')).toEqual([
+      200, 409, 409, 409, 409, 409
+    ]);
+    expect((await balanceOf(employee.id, monday)).usedDays).toBe(5);
+
+    expect(await times(as.employee, 'cancel')).toEqual([
+      200, 409, 409, 409, 409, 409
+    ]);
+    expect((await balanceOf(employee.id, monday)).usedDays).toBe(0);
+  });
+
+  test('never books more days than remain for two requests approved at once', async () => {
+    const monday = futureMonday(25);
+    const next = futureMonday(26);
+    await setBalance(employee.id, monday, 7);
+    const requests = [
+      await file(as.employee, monday, fridayOf(monday)),
+      await file(as.employee, next, fridayOf(next))
+    ];
+
+    const responses = await Promise.all(
+      requests.map(({ body }) =>
+        request(as.manager, 'POST', `/leave-requests/${body.id}/approve`, {})
+      )
+    );
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect((await balanceOf(employee.id, monday)).usedDays).toBe(5);
+  });
+
+  test('tells nothing of the leave of a colleague', async () => {
+    const monday = futureMonday(27);
+    const filed = await colleagueFiles(monday);
+
+    // Filed for the signed-in employee, whoever the request names
+    const { status, body } = await request(
+      as.employee,
+      'POST',
+      '/leave-requests',
+      {
+        type: 'Annual',
+        employee: colleague.id,
+        startDate: monday.toISOString(),
+        endDate: fridayOf(monday).toISOString()
+      }
+    );
+    const changed = await request(
+      as.employee,
+      'PATCH',
+      `/leave-requests/${filed.body.id}`,
+      { startDate: monday.toISOString() }
+    );
+
+    expect(status).toBe(201);
+    expect(body.employee.id).toBe(employee.id);
+    expect(changed.status).toBe(404);
+  });
+
   test('refuses to approve more days than remain', async () => {
     const monday = futureMonday(9);
     await setBalance(employee.id, monday, 20, 18);

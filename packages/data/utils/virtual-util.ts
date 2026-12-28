@@ -5,11 +5,13 @@ import {
   extractSchemaProperties,
   isArray,
   isFunction,
+  idFieldType,
   isPlainObject,
+  isRelationOwner,
   ResourceModel
 } from '@appweaver/common';
 import { injectModel } from '@appweaver/core';
-import { isSoftDeleteModel } from './model-util';
+import { isSoftDeleteModel, plainResourceId } from './model-util';
 
 /** How the value of a virtual field is set on a projected record. */
 type VirtualStep =
@@ -28,9 +30,11 @@ interface NestedStep {
 interface ProjectionPlan {
   virtual: VirtualStep[];
   nested: NestedStep[];
+  /** The id and the foreign keys the database client reads as a `bigint`. */
+  bigIds: string[];
 }
 
-const EMPTY_PLAN: ProjectionPlan = { virtual: [], nested: [] };
+const EMPTY_PLAN: ProjectionPlan = { virtual: [], nested: [], bigIds: [] };
 
 // Keyed by the relations schema, which is replaced when the model is linked again, so a stale plan is never read
 const plans = new WeakMap<object, ProjectionPlan>();
@@ -80,6 +84,12 @@ function projectWithPlan<T>(
 
   const plan = projectionPlan(resourceName);
   const projected = { ...resource } as Record<string, any>;
+
+  for (const name of plan.bigIds) {
+    if (typeof projected[name] === 'bigint') {
+      projected[name] = plainResourceId(projected[name]);
+    }
+  }
 
   for (const step of plan.nested) {
     const value = projected[step.key];
@@ -168,5 +178,20 @@ function compilePlan(resourceModel: ResourceModel): ProjectionPlan {
     }
   }
 
-  return { virtual, nested };
+  return { virtual, nested, bigIds: bigIdFields(resourceModel) };
+}
+
+/** The id of a model with a `bigInt` one, and the foreign keys of its relations to such models. */
+function bigIdFields(resourceModel: ResourceModel): string[] {
+  const { config } = resourceModel;
+  const names = Object.entries(config?.relations ?? {})
+    .filter(
+      ([, relation]) =>
+        isRelationOwner(relation) &&
+        idFieldType(
+          injectModel(capitalize(relation.model), false)?.config.id
+        ) === 'bigInt'
+    )
+    .map(([key]) => `${key}Id`);
+  return idFieldType(config?.id) === 'bigInt' ? ['id', ...names] : names;
 }

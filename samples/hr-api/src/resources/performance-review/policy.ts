@@ -1,23 +1,27 @@
 import { createPolicy } from '@appweaver/data';
+import { noRecords } from '@/features/access/no-records';
 import { can, Permission } from '@/features/access/permissions';
 
 export default createPolicy({
   modelName: 'PerformanceReview',
   // Employees see their reviews once shared, reviewers the ones they wrote
-  readRestrictions: (user) =>
-    !user || can(user, Permission.ReviewManage)
+  readRestrictions: (user) => {
+    if (!user) {
+      return noRecords;
+    }
+    return can(user, Permission.ReviewManage)
       ? {}
       : {
           OR: [
             { employeeId: user.id, status: 'Shared' },
             { reviewerId: user.id }
           ]
-        },
+        };
+  },
   writeRestrictions: (user, _, action) =>
     user && action === 'create' ? { reviewer: user.id } : null,
   checkAccess: (user, review, action) =>
     action !== 'update' ||
-    !user ||
     can(user, Permission.ReviewManage) ||
-    review.reviewerId === user.id
+    (!!user && review.reviewerId === user.id)
 });

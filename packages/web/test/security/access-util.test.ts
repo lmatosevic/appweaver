@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { AuthScope, configOverrides } from '@appweaver/common';
 import {
+  checkAudience,
   checkScopeAccess,
   validateRedirectUrl,
   verifyCodeChallenge
@@ -58,6 +59,28 @@ describe('access-util', () => {
         expect(validateRedirectUrl('myapp://callback').valid).toBe(true);
       } finally {
         delete configOverrides.SECURITY_ALLOWED_REDIRECT_HOSTS;
+      }
+    });
+  });
+
+  describe('checkAudience', () => {
+    afterEach(() => {
+      delete configOverrides.APP_HOSTNAME;
+    });
+
+    test('allows a token for one route on that route only', () => {
+      configOverrides.APP_HOSTNAME = 'https://app.example.com/base/';
+      const audience = 'https://app.example.com/base/mcp';
+
+      expect(checkAudience('/api/posts')).toBe(true);
+      expect(checkAudience('/MCP/', audience)).toBe(true);
+      for (const [url, aud] of [
+        ['/api/posts', audience],
+        ['/auth/refresh', audience],
+        ['/mcp', 'https://other.example.com/base/mcp'],
+        ['/mcp', ['https://app.example.com/base/mcp'] as never]
+      ]) {
+        expect(checkAudience(url, aud)).toBe(false);
       }
     });
   });

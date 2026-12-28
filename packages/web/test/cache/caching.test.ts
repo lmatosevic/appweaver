@@ -402,19 +402,27 @@ describe('caching', () => {
     );
   });
 
-  test('builds the key without the user on a public route', async () => {
-    await server({ cache: { modelName: 'Post' }, public: true });
+  test.each([undefined, 'public'])(
+    'keeps the anonymous response of a public route apart from the ones of its users (scope %s)',
+    async (scope) => {
+      const config = { cache: { modelName: 'Post', scope }, public: true };
+      await server(config, 'GET', 200, null);
+      await send();
+      expect(cacheService.buildCacheKey).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          baseKey: 'req',
+          modelName: 'Post',
+          authUser: undefined
+        })
+      );
 
-    await send();
-
-    expect(cacheService.buildCacheKey).toHaveBeenCalledWith(
-      expect.objectContaining({
-        baseKey: 'req',
-        modelName: 'Post',
-        authUser: undefined
-      })
-    );
-  });
+      setUser = user;
+      await send();
+      expect(cacheService.buildCacheKey).toHaveBeenLastCalledWith(
+        expect.objectContaining({ authUser: user })
+      );
+    }
+  );
 
   test('builds the key of the user scope with the user', async () => {
     await server({ cache: { scope: 'user' } });

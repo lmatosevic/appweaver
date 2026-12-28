@@ -96,14 +96,35 @@ describe('config-loader', () => {
       expect('EMPTY_VALUE' in config).toBe(false);
     });
 
-    test('expands references between environment variables', () => {
+    test('expands the references of the .env files to other environment variables', () => {
       process.env.TEST_BASE_DIR = '/data';
-      process.env.TEST_FULL_DIR = '${TEST_BASE_DIR}/storage';
+      fs.writeFileSync(
+        path.join(tempDir, '.env'),
+        'TEST_FULL_DIR=${TEST_BASE_DIR}/storage\n'
+      );
 
       const { config } = loadConfigFromEnv(schema);
 
       expect(config[`_${CONFIG_NAME}_TEST_FULL_DIR`]).toBe('/data/storage');
       expect(process.env.TEST_FULL_DIR).toBe('/data/storage');
+    });
+
+    test('keeps a value the environment already had as it is, in a reference too', () => {
+      const password = "pa$$w0rd$HOME${HOME}$&$'end";
+      process.env.TEST_PASSWORD = password;
+      fs.writeFileSync(
+        path.join(tempDir, '.env'),
+        'TEST_PASSWORD=other\nTEST_URL=db://${TEST_PASSWORD}@host\nTEST_LITERAL=a\\$b\n'
+      );
+
+      loadConfigFromEnv(schema);
+      // As in a process started with this environment, by the CLI
+      const { config } = loadConfigFromEnv(schema);
+
+      expect(process.env.TEST_PASSWORD).toBe(password);
+      expect(config[`_${CONFIG_NAME}_TEST_PASSWORD`]).toBe(password);
+      expect(process.env.TEST_URL).toBe(`db://${password}@host`);
+      expect(process.env.TEST_LITERAL).toBe('a$b');
     });
 
     test('reports no files when no .env file exists', () => {

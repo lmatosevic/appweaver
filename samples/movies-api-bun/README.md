@@ -50,7 +50,7 @@ bun run seed         # roles, the admin, ten movies with their cast and crew, an
 bun run dev          # http://localhost:5005, Swagger UI at http://localhost:5005/swagger
 ```
 
-The seeder prints the generated admin password (`admin@appweaver.co`, an Admin and a Curator). The demo members
+The seeder prints the generated admin password (`admin@example.com`, an Admin and a Curator). The demo members
 `cinephile42@movies.example.com`, `nightowl@movies.example.com`, and `popcorn.critic@movies.example.com` sign in with
 `Passw0rd!`.
 

@@ -108,8 +108,8 @@ export const blockchainTransactionsConfig = defineConfig(
     /** How often the stored transactions that are not final are read from their network again, milliseconds or a
      * duration string. Default: `'15s'`. */
     MONITOR_INTERVAL: Duration({ default: '15s', minimum: 1000 }),
-    /** How long a sent transaction no node knows may stay unconfirmed before it is marked as dropped, milliseconds or
-     * a duration string. Default: `'1h'`. */
+    /** How long after it was sent a transaction no node knows, whose nonce another one took, is marked as dropped,
+     * milliseconds or a duration string. Default: `'1h'`. */
     DROP_AFTER: Duration({ default: '1h', minimum: 1000 }),
     /** The attempts of delivering the event of a transaction to its handlers, before it is given up. Default: `5`. */
     EVENT_MAX_ATTEMPTS: Type.Integer({ default: 5, minimum: 1 }),

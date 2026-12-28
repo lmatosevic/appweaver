@@ -1,5 +1,7 @@
+import type { onRequestHookHandler, RouteOptions } from 'fastify';
+import fastifyPlugin from 'fastify-plugin';
 import fastifyRateLimit from '@fastify/rate-limit';
-import { ErrorCode, Memory, RequestError } from '@appweaver/common';
+import { ErrorCode, isFunction, Memory, RequestError } from '@appweaver/common';
 import { inject } from '@appweaver/core';
 import { Server } from '../types/server';
 import { rateLimitConfig, RateLimitStore } from './server-config';
@@ -48,6 +50,11 @@ export function registerRateLimit(server: Server): void {
     }
   });
 
+  const routeHooks = new WeakMap<object, number>();
+  server.addHook('onRoute', (route) => {
+    routeHooks.set(route, onRequestHooks(route).length);
+  });
+
   server.register(fastifyRateLimit, {
     max: rateLimitConfig.MAX,
     timeWindow: rateLimitConfig.WINDOW,
@@ -64,4 +71,24 @@ export function registerRateLimit(server: Server): void {
         { retryAfter: Math.ceil(context.ttl / 1000) }
       )
   });
+
+  // The plugin adds its hook after the ones of the route, whose authentication would answer first and leave the
+  // requests it refuses uncounted. A limit computed by a function stays there, since it may read the user
+  server.register(
+    fastifyPlugin(async (scope) => {
+      scope.addHook('onRoute', (route) => {
+        if (Object.values(route.config?.rateLimit || {}).some(isFunction)) {
+          return;
+        }
+        const hooks = onRequestHooks(route);
+        const own = routeHooks.get(route) ?? hooks.length;
+        route.onRequest = [...hooks.slice(own), ...hooks.slice(0, own)];
+      });
+    })
+  );
+}
+
+/** The `onRequest` hooks of a route as a list. */
+function onRequestHooks(route: RouteOptions): onRequestHookHandler[] {
+  return [route.onRequest ?? []].flat();
 }

@@ -31,6 +31,7 @@ import { realtimeConfig } from '../config';
 import { ConnectionAuth, RealtimeConnection } from '../gateway/connection';
 import { RealtimeGateway } from '../gateway/realtime-gateway';
 import { TicketService } from '../gateway/ticket-service';
+import { currentApiKeyScope } from '../utils/auth-user';
 import { SseConnection } from '../transport/sse-connection';
 import { ResponseSink } from '../transport/response-sink';
 import { WsConnection } from '../transport/ws-connection';
@@ -182,7 +183,7 @@ export function registerRealtimeRoutes(): void {
       );
     },
     // A ticket is a secret, an action or an event stream is written as it goes
-    { public: true, compress: false }
+    { public: true, auth: [], compress: false }
   );
 
   registerRoute(
@@ -245,7 +246,7 @@ export function registerRealtimeRoutes(): void {
       }
     },
     // A ticket is a secret, an action or an event stream is written as it goes
-    { public: true, compress: false }
+    { public: true, auth: [], compress: false }
   );
 
   registerSpecExtension('realtime', realtimeSpec);
@@ -299,12 +300,18 @@ async function issueTicket(
 ): Promise<{ ticket: string; expiresIn: number }> {
   const authType = currentAuthType() ?? null;
   const exp = (request as { user?: { exp?: number } }).user?.exp;
+  const apiKey = currentApiKeyScope();
 
   return inject(TicketService).issue({
     user: currentAuthUser()!,
     authType,
     authSource: currentAuthSource() ?? null,
-    expiresAt: authType === AuthType.Jwt && exp ? exp * 1000 : null
+    expiresAt: apiKey?.expiresAt
+      ? new Date(apiKey.expiresAt).getTime()
+      : authType === AuthType.Jwt && exp
+        ? exp * 1000
+        : null,
+    ...(apiKey ? { apiKey } : {})
   });
 }
 
@@ -374,7 +381,7 @@ async function streamAction(
     name,
     request.body,
     { user: currentAuthUser() ?? null, transport: 'http', ack: true },
-    { sink }
+    { sink, apiKey: currentApiKeyScope() }
   );
   reply.raw.on('close', () => call.cancel());
 }
@@ -449,7 +456,10 @@ async function openWebSocket(
         socket.close(RealtimeCloseCode.PolicyViolation, 'Binary message');
       }
     } else if (connection) {
-      void gateway.handleMessage(connection, messageText(data));
+      const current = connection;
+      void gateway
+        .handleMessage(current, messageText(data))
+        .finally(() => current.throttle(realtimeConfig.SEND_BUFFER_LIMIT));
     } else if (early.length < EARLY_MESSAGES_LIMIT) {
       early.push(messageText(data));
     }
