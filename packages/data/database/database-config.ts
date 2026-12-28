@@ -92,6 +92,9 @@ export const databaseConfig = defineConfig('database', {
   SQLITE_JOURNAL_MODE: Type.Optional(
     Type.Union([Type.Literal('wal'), Type.Literal('delete')])
   ),
+  /** Fail the start of the application when the database cannot be reached, instead of logging the error and serving
+   * the requests until it can. Default: `false`. */
+  REQUIRED_ON_START: Type.Boolean({ default: false }),
   /** Database provider: `auto` or `prisma`, or `none` for an application without a database. Default: `'auto'`. */
   PROVIDER: Type.String({ default: 'auto' })
 });

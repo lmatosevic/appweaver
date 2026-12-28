@@ -2,8 +2,10 @@
 
 The database module exposes a thin abstraction over the underlying database client. The default implementation
 wraps [Prisma](https://www.prisma.io/) and is registered under the abstract `Database` class. The framework connects on
-startup and disconnects on shutdown automatically. An unreachable database never fails the startup: the connection is
+startup and disconnects on shutdown automatically. An unreachable database does not fail the startup: the connection is
 checked with a `SELECT 1`, the failure is logged as an error, and the next query connects again with a new client.
+With `database.requiredOnStart` the startup fails instead, with a `DATABASE_UNAVAILABLE` error
+(see [configuration](./configuration.md#database-database_)).
 
 ## Injecting the client
 

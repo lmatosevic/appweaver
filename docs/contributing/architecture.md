@@ -226,7 +226,7 @@ An application may use a database it does not manage (`isDatabaseManaged()` of `
 interval and the policies being of the managing application). A new part running DDL at a start follows the same
 rule. `database.clientModule` makes `createClient` load `PrismaClient` from a module resolved from the project
 instead of the generated client directory, and `PrismaDatabase.onInit` rethrows a configuration error instead of
-logging it as an unreachable database.
+logging it as an unreachable database, which fails the start only with `database.requiredOnStart`.
 
 | Module        | Purpose                                                                                                                                                                                                                         |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

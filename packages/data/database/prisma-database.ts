@@ -55,7 +55,10 @@ export class PrismaDatabase extends Database {
 
   /**
    * Connects to the database and checks the connection, logging an error when the database is unreachable instead of
-   * failing the start, since most drivers connect lazily and the queries reconnect once it is reachable.
+   * failing the start, since most drivers connect lazily and the queries reconnect once it is reachable. With
+   * `database.requiredOnStart` the start fails instead.
+   *
+   * @throws {DatabaseError} When the database is unreachable and the start requires it.
    */
   public async onInit(): Promise<void> {
     const dbType = resolveDatabaseType(databaseConfig.TYPE, databaseConfig.URL);
@@ -69,13 +72,19 @@ export class PrismaDatabase extends Database {
       if (isAppweaverError(error) && error.module === 'configuration') {
         throw error;
       }
-      logger.error(
-        error,
-        `Cannot connect to the ${dbType} database${url ? ` at ${url}` : ''}`
-      );
+      const message = `Cannot connect to the ${dbType} database${url ? ` at ${url}` : ''}`;
       // The next query creates a new client, which detects the capabilities of the database again
       await this.disconnect().catch(() => undefined);
       this._client = undefined;
+      if (databaseConfig.REQUIRED_ON_START) {
+        throw new DatabaseError(
+          ErrorCode.DatabaseUnavailable,
+          `${message}, which the start requires (database.requiredOnStart)`,
+          {},
+          { cause: error }
+        );
+      }
+      logger.error(error, message);
     }
   }
 
