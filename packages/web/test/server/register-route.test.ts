@@ -81,6 +81,23 @@ describe('register-route', () => {
       expect(authenticateOptional).toHaveBeenCalledTimes(1);
     });
 
+    test('serves a public route without a database, which authenticates nobody', async () => {
+      await server.close();
+      server = Fastify({ logger: false });
+      server.addSchema(ProblemDetailsSchema);
+      registerRoute((router) => router.get('/open', async () => 'ok'), {
+        public: true
+      });
+      await buildRoutes();
+
+      const response = await server.inject({
+        url: '/open',
+        headers: { authorization: 'Bearer token' }
+      });
+
+      expect(response.statusCode).toBe(200);
+    });
+
     test('marks the routes registered at the root instead of under the API prefix', () => {
       registerRoute(() => {}, { public: true });
       registerRoute(() => {}, { public: true, apiPrefix: false });

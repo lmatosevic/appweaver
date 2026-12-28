@@ -15,7 +15,8 @@ export function routeAuthentication(server: Server, config?: RouteConfig) {
   if (!config?.public) {
     return server.authenticate(authTypes);
   }
-  return authTypes?.length === 0
+  // Without a database there are no users to know, nor the plugin authenticating them
+  return authTypes?.length === 0 || !server.hasDecorator('authenticateOptional')
     ? undefined
     : server.authenticateOptional(authTypes);
 }
