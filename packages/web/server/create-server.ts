@@ -30,6 +30,7 @@ import {
   registerHttpTelemetry,
   runInRequestTrace
 } from '../telemetry/http-telemetry';
+import { requireOpenHealthRoutes } from '../health/health-access';
 import { healthCheckConfig } from '../health/health-check-config';
 import {
   compressionConfig,
@@ -221,8 +222,11 @@ export function createServer(): Server {
     server.register(caching);
   }
 
-  // Register a health route
+  // Register the health routes, which authenticate nobody without a database
   if (healthCheckConfig.ENABLED) {
+    if (!isDefined(Database)) {
+      requireOpenHealthRoutes();
+    }
     server.register(health, { prefix: healthCheckConfig.ROUTE_PREFIX });
   }
 

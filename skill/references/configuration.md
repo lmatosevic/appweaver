@@ -472,6 +472,11 @@ with `HealthService.setReady`, so `checkReadiness()` reports the same state in c
 `HEALTH_CHECK_ROLES` and `HEALTH_CHECK_PERMISSIONS` narrow it to the users having one of the roles and one of the
 permissions (`403 AUTH_FORBIDDEN` for the others), and require authentication even with `HEALTH_CHECK_AUTH=false`.
 
+An application without a database (`DATABASE_PROVIDER=none`) has no users to authenticate, so it sets
+`HEALTH_CHECK_AUTH=false` and no roles or permissions for the health check and the metrics, or
+`HEALTH_CHECK_ENABLED=false`: otherwise its start fails with a `CONFIGURATION_INVALID` error naming these keys, rather
+than serving the health routes to anyone.
+
 ### System metrics (HEALTH*CHECK_METRICS*\*)
 
 With `HEALTH_CHECK_METRICS_ENABLED` the instance samples its system metrics every `HEALTH_CHECK_METRICS_SAMPLE_INTERVAL`

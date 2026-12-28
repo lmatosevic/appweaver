@@ -1,7 +1,8 @@
-import { configOverrides } from '@appweaver/common';
+import { configOverrides, ErrorCode } from '@appweaver/common';
 import {
   healthCheckAccess,
-  healthMetricsAccess
+  healthMetricsAccess,
+  requireOpenHealthRoutes
 } from '../../health/health-access';
 
 describe('health-access', () => {
@@ -111,6 +112,56 @@ describe('health-access', () => {
       configOverrides.HEALTH_CHECK_METRICS_ROLES = [];
 
       expect(healthMetricsAccess().roles).toEqual(['Ops']);
+    });
+  });
+
+  describe('requireOpenHealthRoutes', () => {
+    test('fails for a health check requiring authentication, naming the keys', () => {
+      expect(() => requireOpenHealthRoutes()).toThrow(
+        expect.objectContaining({
+          code: ErrorCode.ConfigurationInvalid,
+          message: expect.stringContaining('set healthCheck.auth to false')
+        })
+      );
+    });
+
+    test('fails for a health check kept for roles or permissions', () => {
+      configOverrides.HEALTH_CHECK_AUTH = false;
+      configOverrides.HEALTH_CHECK_ROLES = ['Admin'];
+      expect(() => requireOpenHealthRoutes()).toThrow(/healthCheck\.roles/);
+
+      delete configOverrides.HEALTH_CHECK_ROLES;
+      configOverrides.HEALTH_CHECK_PERMISSIONS = ['health:read'];
+      expect(() => requireOpenHealthRoutes()).toThrow(
+        /healthCheck\.permissions/
+      );
+    });
+
+    test('passes for a health check open to anyone', () => {
+      configOverrides.HEALTH_CHECK_AUTH = false;
+      configOverrides.HEALTH_CHECK_METRICS_ENABLED = true;
+
+      expect(() => requireOpenHealthRoutes()).not.toThrow();
+    });
+
+    test('fails for enabled system metrics kept for roles or permissions', () => {
+      configOverrides.HEALTH_CHECK_AUTH = false;
+      configOverrides.HEALTH_CHECK_METRICS_ENABLED = true;
+      configOverrides.HEALTH_CHECK_METRICS_ROLES = ['Admin'];
+
+      expect(() => requireOpenHealthRoutes()).toThrow(
+        expect.objectContaining({
+          code: ErrorCode.ConfigurationInvalid,
+          message: expect.stringContaining('healthCheck.metrics.enabled')
+        })
+      );
+    });
+
+    test('ignores the roles of the system metrics while they are disabled', () => {
+      configOverrides.HEALTH_CHECK_AUTH = false;
+      configOverrides.HEALTH_CHECK_METRICS_ROLES = ['Admin'];
+
+      expect(() => requireOpenHealthRoutes()).not.toThrow();
     });
   });
 });

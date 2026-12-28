@@ -1,11 +1,12 @@
 import {
   Cache,
   configOverrides,
+  ErrorCode,
   Events,
   Memory,
   Storage
 } from '@appweaver/common';
-import { CacheService, define } from '@appweaver/core';
+import { CacheService, define, HealthService } from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
 import {
   FilesystemStorage,
@@ -71,6 +72,35 @@ describe('create-server', () => {
 
     test('calls a cached route every time without a cache provider', async () => {
       expect(await requestTwice()).toEqual([{ calls: 1 }, { calls: 2 }]);
+    });
+
+    test('fails for a health check requiring authentication without a database', () => {
+      configOverrides.HEALTH_CHECK_ENABLED = true;
+      define(new HealthService(), HealthService);
+
+      expect(() => createServer()).toThrow(
+        expect.objectContaining({
+          code: ErrorCode.ConfigurationInvalid,
+          message: expect.stringContaining('set healthCheck.auth to false')
+        })
+      );
+    });
+
+    test('serves an open health check without a database', async () => {
+      configOverrides.HEALTH_CHECK_ENABLED = true;
+      configOverrides.HEALTH_CHECK_AUTH = false;
+      define(new HealthService(), HealthService);
+
+      server = createServer();
+      // The schemas the health routes create while registering are added to the running server
+      define({ instance: server }, 'HttpServer');
+      const check = await server.inject('/health/check');
+      const ready = await server.inject('/health/ready');
+
+      // Answered to anyone: the checks of the drivers, and the readiness of an application that is not started
+      expect(check.statusCode).not.toBe(401);
+      expect(Object.keys(check.json().checks)).toEqual(['storage', 'memory']);
+      expect(ready.statusCode).toBe(503);
     });
   });
 });
