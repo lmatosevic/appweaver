@@ -20,6 +20,11 @@ const FLUENT_SCHEMA = Symbol.for('fluent-schema-object');
  * needs an `$id` not taken in its context, and a schema added inside a context
  * is not seen outside of it.
  *
+ * The contexts share the stored schemas, so a schema read with `getSchema` or
+ * `getSchemas` must never be changed in place: the change would reach every
+ * context, though not the validators compiled by then. A variant is made
+ * from a copy, added under an `$id` of its own.
+ *
  * @return {SchemaBucket} The store factory for the `schemaController.bucket`
  * server option.
  */

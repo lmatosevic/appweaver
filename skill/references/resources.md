@@ -2399,6 +2399,11 @@ registerModel(
 | `schema`  | TObject | TypeBox object schema definition.                            |
 | `name`    | string? | Override schema name identifier for `Type.Ref()` references. |
 
+The server keeps one copy of every registered schema, shared by all its routes and plugins. Treat a schema read with
+`server.getSchema(id)` or `server.getSchemas()` as read-only: changing it in place changes it for every route of the
+server, and not for the validators already compiled. To derive a variant, copy it first (`structuredClone`, or a new
+TypeBox schema) and register the copy under its own `$id`.
+
 ---
 
 ## registerPlugin
