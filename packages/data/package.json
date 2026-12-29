@@ -60,7 +60,6 @@
     "module": "./module.js"
   },
   "dependencies": {
-    "csv-stringify": "6.8.0",
     "typebox": "1.4.7"
   },
   "peerDependencies": {
