@@ -19,7 +19,10 @@ describe('module-command', () => {
 
   beforeEach(async () => {
     originalCwd = process.cwd();
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-module-'));
+    // Resolved, since the working directory is the real path of a linked temporary directory
+    dir = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-module-'))
+    );
     await createProject({
       dir,
       name: 'MyApp',

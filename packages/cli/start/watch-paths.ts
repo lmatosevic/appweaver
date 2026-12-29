@@ -5,10 +5,11 @@ import { watch } from 'node:fs/promises';
 /**
  * Watches directories recursively, calling the callback once for every burst of file changes. A directory that does not
  * exist is skipped. An event leaving the modification time and size of its file unchanged is ignored, since Windows
- * reports reading a file as a change when it updates its last access time.
+ * reports reading a file as a change when it updates its last access time. The order of the changes in different
+ * directories is not guaranteed.
  *
  * @param {string[]} paths - The directories to watch.
- * @param {(fileName: string) => void} onChange - Called with the last changed file once the changes settle.
+ * @param {(fileName: string) => void} onChange - Called with the last reported file once the changes settle.
  * @param {number} [delay=100] - The milliseconds to wait for further changes before calling the callback.
  * @return {AbortController} The controller that stops watching when aborted.
  */
@@ -46,7 +47,8 @@ export function watchPaths(
           }
           const file = path.join(dir, filename);
           const current = fingerprint(file);
-          if (fingerprints.has(file) && fingerprints.get(file) === current) {
+          // Also skips an unknown missing file: macOS reports the watched directory itself, named as an entry inside it
+          if (fingerprints.get(file) === current) {
             continue;
           }
           fingerprints.set(file, current);
