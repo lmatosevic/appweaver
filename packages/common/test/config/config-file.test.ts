@@ -122,6 +122,43 @@ environments:
       }
     );
 
+    describe('with LOG_STREAM set', () => {
+      let stream: string | undefined;
+
+      beforeEach(() => {
+        stream = process.env.LOG_STREAM;
+        process.env.LOG_STREAM = 'stderr';
+      });
+
+      afterEach(() => {
+        if (stream === undefined) {
+          delete process.env.LOG_STREAM;
+        } else {
+          process.env.LOG_STREAM = stream;
+        }
+        jest.restoreAllMocks();
+      });
+
+      // The yaml library takes LOG_STREAM, the stream of the logger, for its own debug switch
+      test('reads a YAML file without printing its tokens', () => {
+        const dir = jest.spyOn(console, 'dir').mockImplementation();
+        fs.writeFileSync('appweaver.yml', 'config:\n  app:\n    name: App\n');
+
+        expect(readConfigFile('./appweaver.yml')).toEqual({
+          config: { app: { name: 'App' } }
+        });
+        expect(dir).not.toHaveBeenCalled();
+        expect(process.env.LOG_STREAM).toBe('stderr');
+      });
+
+      test('keeps it after a malformed YAML file', () => {
+        fs.writeFileSync('appweaver.yml', 'config: [1');
+
+        expect(() => readConfigFile('./appweaver.yml')).toThrow();
+        expect(process.env.LOG_STREAM).toBe('stderr');
+      });
+    });
+
     test.each([
       ['appweaver.json', '{ not json'],
       ['appweaver.yml', 'config: [1'],

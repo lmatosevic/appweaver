@@ -1,15 +1,8 @@
-import {
-  Document,
-  isAlias,
-  isMap,
-  isScalar,
-  parseDocument,
-  Scalar,
-  YAMLMap
-} from 'yaml';
+import { Document, isAlias, isMap, isScalar, Scalar, YAMLMap } from 'yaml';
 import type { ConfigEntry } from './modules';
 import type { ProjectFiles } from './project-files';
 import { ScaffoldError } from './types';
+import { parseYamlDocument } from './yaml-util';
 
 /** The config file of a project created without `--yaml`. */
 export const defaultConfigFile = 'appweaver.json';
@@ -124,7 +117,7 @@ export function updateYamlValues(
 /** Parses a YAML config file, an empty one as an empty object. */
 function parseYamlConfig(content: string): Document {
   // Read like the framework does, with the `<<` merge keys
-  const doc: Document = parseDocument(content, { merge: true });
+  const doc: Document = parseYamlDocument(content, { merge: true });
   if (doc.errors.length > 0) {
     throw doc.errors[0];
   }

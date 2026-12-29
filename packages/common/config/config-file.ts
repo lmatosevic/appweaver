@@ -72,5 +72,14 @@ function parseYaml(content: string): unknown {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { parse } = require('yaml') as typeof import('yaml');
 
-  return parse(content, { merge: true }) ?? {};
+  // The library prints every token it reads while LOG_STREAM is set, which is the stream of the logger here
+  const stream = process.env.LOG_STREAM;
+  delete process.env.LOG_STREAM;
+  try {
+    return parse(content, { merge: true }) ?? {};
+  } finally {
+    if (stream !== undefined) {
+      process.env.LOG_STREAM = stream;
+    }
+  }
 }
