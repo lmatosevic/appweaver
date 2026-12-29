@@ -177,6 +177,10 @@ function createProjectProgram(): Command {
     )
     .option('--bun', 'Use Bun as the application runtime.')
     .option(
+      '--yaml',
+      'Write the config file as YAML, appweaver.yml instead of appweaver.json.'
+    )
+    .option(
       '--agent <agent>',
       `AI agent to configure the guidelines and skill files for (${agentTypes.join(', ')}).`,
       parseAgentType,
@@ -185,7 +189,7 @@ function createProjectProgram(): Command {
     .option('--no-install', 'Skip the installation of the dependencies.')
     .option(
       '-f, --force',
-      'Create the project in a directory that is not empty, overwriting its files.'
+      'Create the project in a directory that is not empty, overwriting its files and deleting its config file of the other format (appweaver.json or appweaver.yml).'
     );
 
   program.action((name: string, description: string, _, command: Command) => {
@@ -278,6 +282,7 @@ async function createApp(
     port: command.getOptionValue('port'),
     runtime,
     database: command.getOptionValue('database'),
+    yaml: command.getOptionValue('yaml'),
     modules: selectedModules
   });
   for (const warning of warnings) {
@@ -378,7 +383,7 @@ async function createApp(
 
   console.log(`Configuring application...`);
 
-  // Without the data module, there are no types to generate, only the schema of appweaver.json
+  // Without the data module, there are no types to generate, only the schema of the config file
   const configured = selectedModules.includes('data')
     ? await runProcess(packageManager, ['run', 'generate'], { destDir })
     : await runProcess(

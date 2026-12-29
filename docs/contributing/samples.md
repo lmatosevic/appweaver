@@ -64,12 +64,14 @@ to highest precedence:
 | `appweaver.json` → `config`             | Always (base configuration)                                 |
 | `appweaver.json` → `environments.<env>` | `NODE_ENV` resolves to `<env>` (`development` → `dev`, ...) |
 | `appweaver.<env>.json` → `config`       | The file exists (optional, i.e. mounted in a container)     |
-| `.env`, `.env.<env>`, process env       | Always, overriding the JSON files                           |
+| `.env`, `.env.<env>`, process env       | Always, overriding the config files                         |
 
 The samples and the scaffolded projects keep every environment in `appweaver.json`. For example, its `config` sets the
 server port, database URL, and app metadata, the `dev` section enables debug logging with pretty-printing, while the
 `test` section redirects the database to a temporary path, selects the `memory` providers of the memory and the queue
 and the `json` mailer, and disables the scheduler auto-start. Only `appweaver.json` may declare `environments`.
+Each file can also be YAML (`appweaver.yml`), as `create-appweaver --yaml` scaffolds it: `reports-worker` uses it, the
+other samples JSON.
 
 ### Seeding the database
 
@@ -127,11 +129,10 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
 | `samples/loan-calculator`      | Node    | —                    | Core only (no data, no web): a local module, its config, a cached calculator service, `weaver run` tasks                                                                                                                                                                                                  |
 | `samples/vehicle-tracking-api` | Node    | PostgreSQL (PostGIS) | Spatial fields of every type on the `postgis` provider (`_near`, `_within`, `_withinBox`, `_intersects`), telemetry of an API key gateway building trips and raising geofence, speed and route alerts, vehicle readings in a TimescaleDB hypertable, a trip simulator task                                |
 
-- `reports-worker` (`--add scheduler docker --exclude web`) and `loan-calculator` (`--exclude data web`) show the
-  applications without a
-  server: the worker is kept running by its cron jobs and answers the health checks on `healthCheck.port`, the
-  calculator starts, calculates and stops, and both do their work in `weaver run` tasks. `loan-calculator` has no
-  database, so no migrations, seeders or e2e database setup.
+- `reports-worker` (`--add scheduler docker --exclude web --yaml`) and `loan-calculator` (`--exclude data web`) show the
+  applications without a server: the worker is kept running by its cron jobs and answers the health checks on
+  `healthCheck.port`, the calculator starts, calculates and stops, and both do their work in `weaver run` tasks.
+  `loan-calculator` has no database, so no migrations, seeders or e2e database setup.
 - The PostgreSQL, MySQL and SQL Server samples start their database with `docker compose up -d postgres redis` (or
   `mysql`, `sqlserver`); their end-to-end tests run against a `-test` database of the same container. The SQL Server
   sample connects as `sa` (`${DB_USER:-sa}`), whose password SQL Server requires to be complex. The PostgreSQL

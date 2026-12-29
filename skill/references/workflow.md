@@ -135,7 +135,7 @@ weaver module new audit-log            # create the local module src/modules/aud
 ```
 
 A module is enabled when the project depends on its packages (`locales` and `docker` when `locales/` and `Dockerfile`
-exist, `timeseries` when `appweaver.json` sets `timeseries.provider`). `add` writes the module's packages into `package.json`, its values into `appweaver.json`, its files (skipping
+exist, `timeseries` when `appweaver.json` sets `timeseries.provider`). `add` writes the module's packages into `package.json`, its values into `appweaver.json` (or `appweaver.yml`), its files (skipping
 the existing ones that differ), and what it adds to the enabled modules: the database, migrations and seed services and
 the Redis service of `docker-compose.yml`, the server port and health check, the Dockerfile `COPY` of the public,
 template, translation and Prisma files, the email templates and texts of the mailer. `data` is added on the database of

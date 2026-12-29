@@ -45,7 +45,7 @@ COPY --from=build /usr/app/database/migrations /usr/app/database/migrations
 COPY --from=build /usr/app/database/schema.prisma /usr/app/database/schema.prisma
 
 # Copy config file/s
-COPY --from=build /usr/app/appweaver*.json /usr/app/
+COPY --from=build /usr/app/appweaver.* /usr/app/
 
 # Copy start script
 COPY --from=build /usr/app/start.sh /usr/app/start.sh

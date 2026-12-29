@@ -159,6 +159,45 @@ describe('create', () => {
   const exists = (...segments: string[]) =>
     fs.existsSync(path.join(root, ...segments));
 
+  describe('config file', () => {
+    test('writes the config as YAML with the yaml flag', async () => {
+      await run('MyApp', '--yaml', '--no-install', '--agent', 'none');
+
+      expect(exists('my-app', 'appweaver.json')).toBe(false);
+      const content = read('my-app', 'appweaver.yml');
+      expect(content).toMatch(
+        /^# yaml-language-server: \$schema=\.\/appweaver\.schema\.json\n/
+      );
+      expect(mockYaml.parse(content)).toMatchObject({
+        config: { app: { name: 'MyApp' }, server: { port: 5000 } },
+        environments: { test: { log: { level: 'silent' } } }
+      });
+    });
+
+    test.each([
+      [['--yaml'], 'appweaver.yml', 'appweaver.json'],
+      [[], 'appweaver.json', 'appweaver.yaml']
+    ])(
+      'replaces the config file of another format with the force flag and %p',
+      async (flags, created, replaced) => {
+        fs.mkdirSync(path.join(tempDir, 'my-app'));
+        fs.writeFileSync(path.join(tempDir, 'my-app', replaced), '');
+
+        await run(
+          'MyApp',
+          '--no-install',
+          '--agent',
+          'none',
+          '--force',
+          ...flags
+        );
+
+        expect(exists('my-app', created)).toBe(true);
+        expect(exists('my-app', replaced)).toBe(false);
+      }
+    );
+  });
+
   describe('project directory', () => {
     test('creates a directory from the sanitized project name', async () => {
       await run(

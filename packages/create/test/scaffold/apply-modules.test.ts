@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { parse } from 'yaml';
 import { defaultTranslations } from '../../../core/locale/default-translations';
 import { disableModules, enableModules } from '../../scaffold/apply-modules';
 import { createProject } from '../../scaffold/create-project';
@@ -785,6 +786,76 @@ describe('apply-modules', () => {
       );
       expect(config).not.toHaveProperty('scheduler');
       expect(environments.test.scheduler).toEqual({ autoStartJob: true });
+    });
+  });
+
+  describe('YAML config', () => {
+    /** The snapshot of a project, with its YAML config parsed, so its key order does not matter. */
+    const yamlSnapshot = (project: Project): Record<string, unknown> => {
+      const files = snapshot(project);
+      return {
+        ...files,
+        'appweaver.yml': parse(files['appweaver.yml'] as string)
+      };
+    };
+
+    const stageYaml = async (modules: ModuleName[]) => {
+      const files = new MemoryFiles(path.join(tempDir, 'staged'));
+      await createProject(
+        { ...projectOptions(files.dir, modules), yaml: true },
+        files
+      );
+      return files;
+    };
+
+    test('creates the same config as the JSON one', async () => {
+      const { 'appweaver.yml': config, ...yamlFiles } = yamlSnapshot(
+        await stageYaml([...moduleNames])
+      );
+      const { 'appweaver.json': jsonConfig, ...jsonFiles } = snapshot(
+        await stage([...moduleNames])
+      );
+      const { $schema, ...expected } = jsonConfig as Record<string, unknown>;
+
+      expect($schema).toBe('./appweaver.schema.json');
+      expect(config).toEqual(expected);
+      expect(Object.keys(yamlFiles)).toEqual(Object.keys(jsonFiles));
+      expect(yamlFiles['.env']).toContain('of the appweaver.yml files');
+    });
+
+    test('adds the modules one at a time like a created project', async () => {
+      const added = await stageYaml([]);
+
+      await add(added, ...moduleNames);
+
+      expect(yamlSnapshot(added)).toEqual(
+        yamlSnapshot(await stageYaml([...moduleNames]))
+      );
+      expect(added.exists('appweaver.json')).toBe(false);
+    });
+
+    test('removes the modules one at a time like a created project', async () => {
+      const removed = await stageYaml([...moduleNames]);
+
+      await remove(removed, ...[...moduleNames].reverse());
+
+      expect(snapshot(removed)).toEqual(snapshot(await stageYaml([])));
+    });
+
+    test('restores the file of the project, keeping its comments', async () => {
+      const files = await stageYaml(['data', 'web']);
+      const content = files
+        .read('appweaver.yml')!
+        .replace('  server:\n', '  # The API server\n  server:\n')
+        .replace('port: 5000', 'port: 5000 # behind the proxy');
+      files.write('appweaver.yml', content);
+
+      await add(files, 'redis', 'ai');
+      expect(files.read('appweaver.yml')).toContain('# behind the proxy');
+      expect(files.read('appweaver.yml')).toContain('  redis:\n');
+
+      await remove(files, 'ai', 'redis');
+      expect(files.read('appweaver.yml')).toBe(content);
     });
   });
 });

@@ -29,9 +29,13 @@ npm create @appweaver <name> [description] -- [options]  # the same, npm passes 
 | `--host <host>`          | Hostname or IP address the server of `web` binds to                           | `0.0.0.0`    |
 | `--port <port>`          | Port number the server of `web` listens on                                    | `5000`       |
 | `--bun`                  | Use Bun as the application runtime (Node and npm otherwise)                   | Node         |
+| `--yaml`                 | Write the config as `appweaver.yml` instead of `appweaver.json`               | JSON         |
 | `--agent <agent>`        | The AI agent to configure the guidelines and skill files for                  | `claude`     |
 | `--no-install`           | Skip the installation of the dependencies                                     | installs     |
 | `-f, --force`            | Create the project in a directory that is not empty, overwriting its files    | refused      |
+
+`--force` also deletes the config file of the other format, since a project has only one: `appweaver.json` with `--yaml`,
+`appweaver.yml` or `appweaver.yaml` without it.
 
 **Modules:** the base project depends only on `@appweaver/cli`, `@appweaver/common`, `@appweaver/core` and TypeBox: an
 application with neither a database nor a server (`src/main.ts`, an e2e test of its health checks). `data` and `web` are
@@ -269,9 +273,9 @@ Dependencies: **model** ← **service** ← **routes**, and **model** ← **poli
 - Use default configuration values whenever possible
 - Rely on library defaults for `omit`/`pick`, ad `input`/`output` settings
 - Use default `mimeType` and `namePattern` patterns in file configurations unless specifically requested
-- Prefer storing configuration in JSON file (`appweaver.json`) over environment (`.env`) file, but keep secrets in
+- Prefer storing configuration in the config file (`appweaver.json` or `appweaver.yml`) over environment (`.env`) file, but keep secrets in
   `.env`
-  and reference them from the JSON file as `${VAR}` (i.e. `"url": "postgresql://${DB_USER:-app}:${DB_PASSWORD}@..."`)
+  and reference them from the config file as `${VAR}` (i.e. `"url": "postgresql://${DB_USER:-app}:${DB_PASSWORD}@..."`)
 - Always create all four resource configs (model, service, routes, and policy) unless specified otherwise
 
 **DON'TS:**

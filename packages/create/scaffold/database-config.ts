@@ -1,4 +1,5 @@
-import type { DatabaseType, Runtime } from './types';
+import { defaultConfigFile } from './config-file';
+import type { DatabaseType, ProjectContext, Runtime } from './types';
 
 /** The Prisma driver adapter packages of the databases. */
 export function getDatabaseAdapter(
@@ -56,7 +57,7 @@ function getDatabaseCredentials(
 }
 
 /**
- * Returns the appweaver.json database URL. A database server URL references
+ * Returns the database URL of the config file. A database server URL references
  * the credentials of the .env file, and the `DB_HOST` the containers override.
  */
 export function getDatabaseUrl(
@@ -85,17 +86,21 @@ export function getDatabaseUrl(
 }
 
 /**
- * Returns the .env database password, referenced by the appweaver.json URL and
+ * Returns the .env database password, referenced by the URL of the config file and
  * shared with the docker-compose database service.
  */
-export function getSecretsEnv(database: DatabaseType, name: string): string {
+export function getSecretsEnv({
+  database,
+  name,
+  configFile
+}: ProjectContext): string {
   if (database === 'sqlite') {
     return '';
   }
 
   const { password } = getDatabaseCredentials(database, name);
 
-  return `\n# Secrets referenced by the \${VAR} placeholders of the appweaver.json files\nDB_PASSWORD=${password}\n`;
+  return `\n# Secrets referenced by the \${VAR} placeholders of the ${configFile ?? defaultConfigFile} files\nDB_PASSWORD=${password}\n`;
 }
 
 /** Returns the .gitignore rules of the SQLite database files, kept in "data/". */

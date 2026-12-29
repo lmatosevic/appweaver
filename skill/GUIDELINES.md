@@ -16,7 +16,8 @@ provides factory methods for creating resource models, services, policies, and r
 - `test/e2e/` - end-to-end tests
 - `test/unit/` - unit tests
 - `.env` / `.env.{env}` - environment variable overrides (optional)
-- `appweaver.json` - central configuration, with the overrides of each environment under `environments`
+- `appweaver.json` - central configuration, with the overrides of each environment under `environments`, or
+  `appweaver.yml` in YAML, never both
 - `appweaver.{env}.json` - environment-specific overrides, loaded over the `environments` section (optional)
 - `Dockerfile` - Docker image definition
 
@@ -57,8 +58,8 @@ needs only the model.
 - Use default configuration values whenever possible
 - Rely on library defaults for `omit`/`pick`, and `input`/`output` settings
 - Use default `mimeType` and `namePattern` patterns in file configurations unless specifically requested
-- Prefer storing configuration in JSON file (`appweaver.json`) over environment (`.env`) file, but keep secrets in
-  `.env` and reference them from the JSON file as `${VAR}` (i.e.
+- Prefer storing configuration in the config file (`appweaver.json` or `appweaver.yml`) over environment (`.env`) file, but keep secrets in
+  `.env` and reference them from the config file as `${VAR}` (i.e.
   `"url": "postgresql://${DB_USER:-app}:${DB_PASSWORD}@..."`)
 - Always create all four resource configs (model, service, routes, and policy) unless specified otherwise
 

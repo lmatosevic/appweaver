@@ -51,14 +51,14 @@ export function generateCommand(program: Command): void {
     .command('generate')
     .alias('g')
     .description(
-      'Generate the TypeScript types and the Prisma schema of the models, and the JSON Schema of appweaver.json.'
+      'Generate the TypeScript types and the Prisma schema of the models, and the JSON Schema of the config file.'
     )
     .option('--types', 'Generate the TypeScript types.')
     .option('--prisma-schema', 'Generate the Prisma schema and client.')
-    .option('--config-schema', 'Generate the JSON Schema of appweaver.json.')
+    .option('--config-schema', 'Generate the JSON Schema of the config file.')
     .option(
       '--no-config-schema',
-      'Leave the JSON Schema of appweaver.json out when generating everything.'
+      'Leave the JSON Schema of the config file out when generating everything.'
     )
     .option(
       '--model-pattern <pattern>',
@@ -78,7 +78,7 @@ export function generateCommand(program: Command): void {
     )
     .option(
       '--config-schema-path <path>',
-      'Output path of the JSON Schema of appweaver.json.',
+      'Output path of the JSON Schema of the config file.',
       './appweaver.schema.json'
     )
     .option(

@@ -69,12 +69,14 @@ npm run dev
 | `--host <host>`          | Hostname or IP address the server of `web` binds to                               | `0.0.0.0`    |
 | `--port <port>`          | Port number the server of `web` listens on                                        | `5000`       |
 | `--bun`                  | Use Bun as the application runtime                                                | Node         |
+| `--yaml`                 | Write the config as `appweaver.yml` instead of `appweaver.json`                   | JSON         |
 | `--agent <agent>`        | `claude`, `codex`, `junie`, `cursor`, `copilot`, `opencode`, `kiro`, `pi`, `none` | `claude`     |
 | `--no-install`           | Skip the installation of the dependencies                                         | installs     |
 | `-f, --force`            | Create the project in a directory that is not empty, overwriting its files        | refused      |
 
 An existing directory that is not empty (anything but `.git`) is refused without `--force`, for a project and a module
-package alike.
+package alike. For a project, `--force` also deletes the config file of the other format, since only one may exist:
+`appweaver.json` with `--yaml`, `appweaver.yml` or `appweaver.yaml` without it.
 
 ## Modules
 

@@ -37,7 +37,7 @@ COPY --from=build /usr/app/node_modules /usr/app/node_modules
 COPY --from=build /usr/app/dist /usr/app/dist
 
 # Copy config file/s
-COPY --from=build /usr/app/appweaver*.json /usr/app/
+COPY --from=build /usr/app/appweaver.* /usr/app/
 
 # Copy start script
 COPY --from=build /usr/app/start.sh /usr/app/start.sh

@@ -180,7 +180,7 @@ export default defineModule({
 });
 ```
 
-- The order is: the environment, the `appweaver*.json` files, the `configDefaults` of the modules, the schema
+- The order is: the environment, the `appweaver` config files, the `configDefaults` of the modules, the schema
   defaults. An application overrides a module default like any key, and `weaver config print` names its source
   `module`.
 - A module overrides the keys of the modules before it in the load order (the modules it `requires` come first); the

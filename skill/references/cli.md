@@ -85,7 +85,8 @@ all defined.
 
 Writes the JSON Schema of `appweaver.json`, built from the config sections of the enabled modules: every key under its
 camelCase name in the nested object of its section, with its type and default, for `config` and each
-`environments.<env>`. The `$schema` of `appweaver.json` points to it (`"$schema": "./appweaver.schema.json"`), for the
+`environments.<env>`. The `$schema` of `appweaver.json` points to it (`"$schema": "./appweaver.schema.json"`, or the
+`# yaml-language-server: $schema=./appweaver.schema.json` comment of an `appweaver.yml`), for the
 completion and validation of the module packages' sections too. `weaver generate` writes the same file from the
 sections the modules list, while this command creates the application, so it also finds a section defined in an
 application file outside a module.
@@ -103,7 +104,7 @@ STORAGE_PROVIDER     default   "auto"
 ```
 
 The source is `override` (`configOverrides` of a test), `env` (the environment and the `.env` files), `json` (the
-`appweaver*.json` files), `module` (the `configDefaults` of an enabled module) or `default` (the schema default), the
+`appweaver` config files, the YAML ones too), `module` (the `configDefaults` of an enabled module) or `default` (the schema default), the
 one `configSource(key)` of `@appweaver/common` returns.
 A value is hidden when its key ends with `PASSWORD`, `SECRET`, `TOKEN`, `PRIVATE_KEY`, `CREDENTIALS` or `API_KEY`, or
 its schema has the `secret: true` option, and so is the property of a record entry (an AI endpoint's `apiKey`). In the
@@ -523,7 +524,7 @@ weaver module add <modules...> [options]
 ```
 
 Add the modules, with the modules they require: their packages to `package.json` (at the versions of the release),
-their values to `appweaver.json`, their files, and what they add to the other enabled modules. An existing file that
+their values to `appweaver.json` (or `appweaver.yml`, keeping its comments), their files, and what they add to the other enabled modules. An existing file that
 differs is skipped and reported. Adding `locales` restores the `t` calls of the scaffolded templates still holding
 the English texts. The dependencies are installed when `package.json` changed. `--database` picks the database of
 the `data` module (`weaver module add data --database postgresql`), SQLite by default; it is refused once `data` is
