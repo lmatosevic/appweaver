@@ -100,6 +100,9 @@ Common options:
 | `--no-install`           | Skip the installation of the dependencies                                                                                              | installs     |
 | `-f, --force`            | Create the project in a directory that is not empty, overwriting its files                                                             | refused      |
 
+`--force` also deletes the config file of the other format, since a project has only one: `appweaver.json` with `--yaml`,
+`appweaver.yml` or `appweaver.yaml` without it.
+
 ### 2. Run the initial migration and seed
 
 ```sh

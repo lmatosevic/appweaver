@@ -34,6 +34,9 @@ npm create @appweaver <name> [description] -- [options]  # the same, npm passes 
 | `--no-install`           | Skip the installation of the dependencies                                     | installs     |
 | `-f, --force`            | Create the project in a directory that is not empty, overwriting its files    | refused      |
 
+`--force` also deletes the config file of the other format, since a project has only one: `appweaver.json` with `--yaml`,
+`appweaver.yml` or `appweaver.yaml` without it.
+
 **Modules:** the base project depends only on `@appweaver/cli`, `@appweaver/common`, `@appweaver/core` and TypeBox: an
 application with neither a database nor a server (`src/main.ts`, an e2e test of its health checks). `data` and `web` are
 the default modules, added to it unless excluded, so a project is a web API by default. Every other module is added with

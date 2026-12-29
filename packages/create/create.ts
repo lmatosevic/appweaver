@@ -189,7 +189,7 @@ function createProjectProgram(): Command {
     .option('--no-install', 'Skip the installation of the dependencies.')
     .option(
       '-f, --force',
-      'Create the project in a directory that is not empty, overwriting its files.'
+      'Create the project in a directory that is not empty, overwriting its files and deleting its config file of the other format (appweaver.json or appweaver.yml).'
     );
 
   program.action((name: string, description: string, _, command: Command) => {

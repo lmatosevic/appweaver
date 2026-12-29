@@ -75,7 +75,8 @@ npm run dev
 | `-f, --force`            | Create the project in a directory that is not empty, overwriting its files        | refused      |
 
 An existing directory that is not empty (anything but `.git`) is refused without `--force`, for a project and a module
-package alike.
+package alike. For a project, `--force` also deletes the config file of the other format, since only one may exist:
+`appweaver.json` with `--yaml`, `appweaver.yml` or `appweaver.yaml` without it.
 
 ## Modules
 
