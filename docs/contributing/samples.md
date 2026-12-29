@@ -64,12 +64,13 @@ to highest precedence:
 | `appweaver.json` → `config`             | Always (base configuration)                                 |
 | `appweaver.json` → `environments.<env>` | `NODE_ENV` resolves to `<env>` (`development` → `dev`, ...) |
 | `appweaver.<env>.json` → `config`       | The file exists (optional, i.e. mounted in a container)     |
-| `.env`, `.env.<env>`, process env       | Always, overriding the JSON files                           |
+| `.env`, `.env.<env>`, process env       | Always, overriding the config files                         |
 
 The samples and the scaffolded projects keep every environment in `appweaver.json`. For example, its `config` sets the
 server port, database URL, and app metadata, the `dev` section enables debug logging with pretty-printing, while the
 `test` section redirects the database to a temporary path, selects the `memory` providers of the memory and the queue
 and the `json` mailer, and disables the scheduler auto-start. Only `appweaver.json` may declare `environments`.
+Each file can also be YAML (`appweaver.yml`), as `create-appweaver --yaml` scaffolds it; the samples use JSON.
 
 ### Seeding the database
 

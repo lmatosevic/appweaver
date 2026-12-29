@@ -8,9 +8,9 @@ from multiple sources and merged in priority order.
 Configuration is loaded and merged in the following order (later sources override earlier ones):
 
 1. **Default values** defined in the TypeBox schema
-2. **Global JSON config** `appweaver.json` (properties under the `config` key)
+2. **Global config** `appweaver.json` (properties under the `config` key)
 3. **Inline environment config** `appweaver.json` (properties under the `environments.{NODE_ENV}` key)
-4. **Environment-specific JSON config** `appweaver.{NODE_ENV}.json` (properties under the `config` key)
+4. **Environment-specific config** `appweaver.{NODE_ENV}.json` (properties under the `config` key)
 5. **Default .env file** `.env`, which never replaces a variable the process environment already has
 6. **Process environment** variables
 7. **Environment-specific .env file** `.env.{NODE_ENV}` (overrides all above, the process environment included)
@@ -18,6 +18,9 @@ Configuration is loaded and merged in the following order (later sources overrid
 The environment names are `test`, `local`, `dev`, `staging`, `qa`, and `prod`. `NODE_ENV=development` resolves to `dev`
 and `NODE_ENV=production` to `prod`, for `APP_ENV`, the names of the `environments` sections, and the
 environment-specific file names, and an unset `NODE_ENV` resolves to `prod`.
+
+Each config file is JSON or YAML (`appweaver.yml` or `appweaver.yaml`, see
+[YAML configuration format](#yaml-configuration-format)), and the order above is the same in any mix of them.
 
 The loaded files are logged at the `debug` level on startup, an inline section as `./appweaver.json#environments.test`.
 
@@ -93,17 +96,50 @@ section. Use it when an environment's config is supplied separately from the pro
 container, or kept out of git. Only `appweaver.json` may declare `environments`; an `appweaver.{env}.json` declaring
 them fails the startup with a `CONFIGURATION_INVALID` error.
 
+### YAML configuration format
+
+`appweaver.yml` (or `.yaml`) replaces `appweaver.json`, and `appweaver.{env}.yml` an `appweaver.{env}.json`, with the
+same `config` and `environments` keys, so every JSON example of this documentation applies to it. Create a project
+with it by `npx @appweaver/create <name> --yaml`; `weaver module add` and `remove` edit it in place, keeping its
+comments:
+
+```yaml
+# yaml-language-server: $schema=./appweaver.schema.json
+
+config:
+  database:
+    url: postgresql://${DB_USER:-app}:${DB_PASSWORD}@${DB_HOST:-localhost}:5432/app
+
+environments:
+  dev:
+    log: { level: debug, pretty: true }
+  test:
+    log: { level: silent, sync: true }
+```
+
+- A file exists in one format only: `appweaver.json` beside `appweaver.yml`, or `appweaver.prod.yml` beside
+  `appweaver.prod.yaml`, fails the startup with `CONFIGURATION_INVALID`, for the files of `test`, `local`, `dev`,
+  `staging`, `qa` and `prod` in every environment. The global file and the one of an environment may differ in format,
+  i.e. `appweaver.yml` with a mounted `appweaver.prod.json`.
+- The first comment gives an editor using the YAML language server the JSON Schema, in place of the `$schema` key.
+- Quote a string that reads as a number: `senderNumber: "+385911234567"`, `version: "1.0"`. The YAML is 1.2, so `no`,
+  `on` and a date stay strings.
+- Anchors, aliases and `<<` merge keys work, i.e. for a section two environments share. A merge key replaces a nested
+  section as a whole, unlike `environments` over `config`.
+- A Docker image needs the file too: the `Dockerfile` of a project created before the YAML support copies only
+  `appweaver*.json`, so change it to `COPY --from=build /usr/app/appweaver.* /usr/app/`.
+
 ### Environment variable references
 
-String values (and the strings of array values) of the JSON files expand references to the environment variables,
+String values (and the strings of array values) of the config files expand references to the environment variables,
 which include the variables of the `.env` files. Keep passwords and other secrets in the gitignored `.env`, and
-reference them from the committed JSON files instead of writing them there:
+reference them from the committed config files instead of writing them there:
 
 | Syntax                    | Expands to                                                     |
 | ------------------------- | -------------------------------------------------------------- |
 | `${VAR_NAME}`             | The variable's value, or an empty string when it is not set    |
 | `${VAR_NAME:-default}`    | The variable's value, or `default` when it is not set or empty |
-| `\\${VAR_NAME}` (in JSON) | The literal `${VAR_NAME}`                                      |
+| `\\${VAR_NAME}` (in JSON) | The literal `${VAR_NAME}`, as `\${VAR_NAME}` in unquoted YAML  |
 
 Only the braced form is expanded, so a `$` elsewhere in a value stays as it is. A value expanding to an empty string is
 skipped like an empty value, so the schema default applies. Use a `:-default` for the values a deployment overrides,
@@ -205,7 +241,7 @@ config.bool('CACHE_ENABLED', true); // boolean
 config.arr('CORS_METHODS', ['*']); // string[]
 ```
 
-A key of a section returns its parsed value, any other key its raw value from the environment or the JSON files.
+A key of a section returns its parsed value, any other key its raw value from the environment or the config files.
 
 ### Overriding the config in tests
 
@@ -241,7 +277,8 @@ NODE_ENV=prod weaver config check              # validate every section, exit 1 
 - **`schema`** writes the JSON Schema of `appweaver.json` from the sections of the enabled modules: every key under its
   camelCase name in its section, with its type and default, for `config` and each `environments.<env>`.
   The `$schema` of `appweaver.json` points to it, for the completion and validation of the sections of the module
-  packages and of the application. `weaver generate` writes the same file from the sections the enabled modules list
+  packages and of the application (an `appweaver.yml` by its `# yaml-language-server: $schema=./appweaver.schema.json`
+  comment). `weaver generate` writes the same file from the sections the enabled modules list
   in their `config` (on every run, so after adding a module too), and this command is only needed for a section
   defined in an application file outside a module:
 
@@ -253,7 +290,7 @@ NODE_ENV=prod weaver config check              # validate every section, exit 1 
   ```
 
 - **`print`** lists every flattened key with its source: `override` (`configOverrides`), `env` (the environment and
-  the `.env` files), `json` (the `appweaver*.json` files) or `default`. `configSource(key)` of `@appweaver/common`
+  the `.env` files), `json` (the `appweaver` config files, the YAML ones too) or `default`. `configSource(key)` of `@appweaver/common`
   returns the same in code. A value is shown as `********` when its key ends with `PASSWORD`, `SECRET`, `TOKEN`,
   `PRIVATE_KEY`, `CREDENTIALS` or `API_KEY`, or its schema has the `secret: true` option:
 
@@ -1454,6 +1491,7 @@ With `@appweaver/opentelemetry`:
 | ----------------------- | ------------------------------------------------------------------------------- |
 | `appweaver.json`        | Global configuration (`config`) and the overrides of each env (`environments`)  |
 | `appweaver.{env}.json`  | Optional environment-specific overrides, loaded over the `environments` section |
+| `appweaver[.{env}].yml` | The same files in YAML (or `.yaml`), each one instead of its JSON file          |
 | `appweaver.schema.json` | The JSON Schema of the enabled modules' sections, from `weaver generate`        |
 | `.env`                  | Environment variables (all environments)                                        |
 | `.env.{env}`            | Environment-specific env variable overrides                                     |

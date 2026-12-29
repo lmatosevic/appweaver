@@ -63,6 +63,8 @@ export type ProjectContext = {
   database: DatabaseType;
   /** The host the server of the web module binds to. Default: `'0.0.0.0'`. */
   host?: string;
+  /** The config file of the project, i.e. `appweaver.yml`. Default: `'appweaver.json'`. */
+  configFile?: string;
 };
 
 /** Thrown for a module selection or a project that cannot be scaffolded. */

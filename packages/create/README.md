@@ -69,6 +69,7 @@ npm run dev
 | `--host <host>`          | Hostname or IP address the server of `web` binds to                               | `0.0.0.0`    |
 | `--port <port>`          | Port number the server of `web` listens on                                        | `5000`       |
 | `--bun`                  | Use Bun as the application runtime                                                | Node         |
+| `--yaml`                 | Write the config as `appweaver.yml` instead of `appweaver.json`                   | JSON         |
 | `--agent <agent>`        | `claude`, `codex`, `junie`, `cursor`, `copilot`, `opencode`, `kiro`, `pi`, `none` | `claude`     |
 | `--no-install`           | Skip the installation of the dependencies                                         | installs     |
 | `-f, --force`            | Create the project in a directory that is not empty, overwriting its files        | refused      |

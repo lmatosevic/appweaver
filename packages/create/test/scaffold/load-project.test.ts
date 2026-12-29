@@ -98,8 +98,42 @@ describe('load-project', () => {
 
       fs.writeFileSync(path.join(dir, 'package.json'), '{}');
       expect(() => loadProject(dir)).toThrow(
-        `No appweaver.json file found in ${dir}`
+        `No appweaver.json or appweaver.yml file found in ${dir}`
       );
     });
+
+    test.each(['appweaver.yml', 'appweaver.yaml'])(
+      'loads a project configured in %s',
+      async (configFile) => {
+        await createProject({
+          dir,
+          name: 'MyApp',
+          packageName: 'my-app',
+          description: 'My description',
+          host: '127.0.0.1',
+          port: 8080,
+          database: 'postgresql',
+          runtime: 'node',
+          yaml: true,
+          modules: ['data', 'web', 'timeseries']
+        });
+        fs.renameSync(
+          path.join(dir, 'appweaver.yml'),
+          path.join(dir, configFile)
+        );
+
+        const { context, enabled } = loadProject(dir);
+
+        expect(context).toEqual({
+          name: 'my-app',
+          host: '127.0.0.1',
+          port: 8080,
+          runtime: 'node',
+          database: 'postgresql',
+          configFile
+        });
+        expect(enabled).toEqual(['data', 'web', 'timeseries']);
+      }
+    );
   });
 });

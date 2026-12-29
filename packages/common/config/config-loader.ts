@@ -7,9 +7,11 @@ import {
   resolveEnvironment,
   SchemaNode
 } from '../utils';
+import { findConfigFile, readConfigFile } from './config-file';
 import { parseEnvArray } from './env-array';
 import { expandEnvVariables, parseEnvFile } from './env-file';
 import { CONFIG_NAME } from '../constants';
+import { Environment } from '../enums';
 import { ConfigurationError, ErrorCode } from '../errors';
 
 export type ConfigEntry = {
@@ -128,21 +130,28 @@ function readEnvFile(filePath: string): Record<string, string> | null {
 }
 
 /**
- * Loads configuration from the JSON files based on the provided schema. Merges, from the lowest
- * to the highest precedence, the `config` of the global file, the section of its `environments`
- * matching the current environment, and the `config` of the environment-specific file.
+ * Loads configuration from the config files based on the provided schema, each one JSON or YAML
+ * (`appweaver.json`, `appweaver.yml` or `appweaver.yaml`). Merges, from the lowest to the highest
+ * precedence, the `config` of the global file, the section of its `environments` matching the
+ * current environment, and the `config` of the environment-specific file.
  *
  * @param {TObject} schema - The schema used to validate and parse the configuration files.
  * @return {ConfigEntry} An object containing the merged configuration data from the global
- * and environment-specific JSON configuration files. Also, the list of files (and the inline
+ * and environment-specific configuration files. Also, the list of files (and the inline
  * environment sections, as `./appweaver.json#environments.<name>`) from which configuration was loaded.
+ * @throws {ConfigurationError} When a file is invalid, or exists in more than one format.
  */
 export function loadConfigFromFiles(schema: TObject): ConfigEntry {
   const files: string[] = [];
   const environment = resolveEnvironment(process.env.NODE_ENV);
 
-  // Load config from the global JSON file
-  const globalConfigPath = `./${CONFIG_NAME}.json`;
+  // The files of the other environments are only searched, so one in two formats fails in every environment
+  for (const name of Object.values(Environment)) {
+    findConfigFile(`${CONFIG_NAME}.${name}`);
+  }
+
+  // Load config from the global file
+  const globalConfigPath = findConfigFile(CONFIG_NAME);
   const globalData = readConfigFile(globalConfigPath);
   const globalConfig = parseConfig(schema, globalData?.config);
   if (globalData) {
@@ -161,8 +170,8 @@ export function loadConfigFromFiles(schema: TObject): ConfigEntry {
     }
   }
 
-  // Load config from the environment-specific JSON file
-  const envConfigPath = `./${CONFIG_NAME}.${environment}.json`;
+  // Load config from the environment-specific file
+  const envConfigPath = findConfigFile(`${CONFIG_NAME}.${environment}`);
   const envData = readConfigFile(envConfigPath);
   if (envData?.environments !== undefined) {
     throw new ConfigurationError(
@@ -187,7 +196,7 @@ export function loadConfigFromFiles(schema: TObject): ConfigEntry {
  * the environment variables, so load the `.env` files first.
  *
  * @param {TObject} schema - The schema to validate the configuration data against.
- * @param {string} filePath - The path to the configuration file.
+ * @param {string} filePath - The path to the JSON or YAML configuration file.
  * @return {Record<string, string | string[]> | null} A record containing the validated configuration data.
  * Invalid or unspecified properties are omitted from the result. If the file path does not exist,
  * then the `null` value is returned.
@@ -216,7 +225,7 @@ export function loadPackageJson(
 }
 
 /**
- * Flattens a config object shaped like the `config` of the JSON files into the raw keys the sections are parsed from
+ * Flattens a config object shaped like the `config` of the config files into the raw keys the sections are parsed from
  * (`{ tenancy: { enabled: true } }` into `_appweaver_TENANCY_ENABLED`), expanding their environment variable
  * references.
  *
@@ -229,18 +238,8 @@ export function flattenConfig(
   return parseConfig(Type.Object({}), section);
 }
 
-/** Reads and parses a JSON config file, or returns `null` when it does not exist. */
-function readConfigFile(filePath: string): Record<string, any> | null {
-  const absoluteFilePath = path.resolve(filePath);
-  if (!fs.existsSync(absoluteFilePath)) {
-    return null;
-  }
-
-  return JSON.parse(fs.readFileSync(absoluteFilePath, 'utf8'));
-}
-
 /**
- * Flattens a `config` or environment section of a JSON config file into the schema property
+ * Flattens a `config` or environment section of a config file into the schema property
  * names, expanding the environment variable references of its values. Unknown properties keep
  * a prefixed name, while the empty values are omitted.
  */
@@ -277,7 +276,7 @@ function parseConfig(
 const referencePattern = /\\\$\{|\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g;
 
 /**
- * Expands the environment variable references of a JSON config value, or of each string of an
+ * Expands the environment variable references of a config file value, or of each string of an
  * array value. Like in the `.env` files, an unset reference expands to an empty string, while
  * `:-default` also replaces an empty one, and `\${` keeps the reference literal.
  */

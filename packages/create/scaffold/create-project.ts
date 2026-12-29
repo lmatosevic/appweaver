@@ -5,6 +5,12 @@ import {
   initializeModules,
   ModuleChangeResult
 } from './apply-modules';
+import {
+  configFiles,
+  defaultConfigFile,
+  toYamlConfig,
+  yamlConfigFile
+} from './config-file';
 import { frameworkVersion, packageVersion } from './package-versions';
 import { ProjectFiles } from './project-files';
 import {
@@ -29,6 +35,8 @@ export type CreateProjectOptions = {
   database: DatabaseType;
   /** The host of the server, when the web module is added. Default: `'0.0.0.0'`. */
   host?: string;
+  /** Write the config file as YAML, `appweaver.yml`, instead of `appweaver.json`. Default: `false`. */
+  yaml?: boolean;
   /** The modules to add, including the modules they require. */
   modules: ModuleName[];
 };
@@ -65,6 +73,15 @@ export async function createProject(
     files.write(file.path, readTemplateFile(file, variables));
   }
 
+  const configFile = options.yaml ? yamlConfigFile : defaultConfigFile;
+  if (options.yaml) {
+    files.write(configFile, toYamlConfig(files.read(defaultConfigFile)!));
+  }
+  // The template file of a YAML project, and the ones of an overwritten project: only one may exist
+  for (const file of configFiles.filter((name) => name !== configFile)) {
+    files.remove(file);
+  }
+
   // Keep a copy of the ignored .env file in git, for setting up a clone
   files.write('.env.example', files.read('.env')!);
 
@@ -73,9 +90,10 @@ export async function createProject(
     host: options.host,
     port: options.port,
     runtime,
-    database: options.database
+    database: options.database,
+    configFile
   };
-  initializeModules(files);
+  initializeModules(files, configFile);
   const result = enableModules(files, context, [], options.modules);
 
   await files.commit();

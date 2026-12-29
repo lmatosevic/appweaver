@@ -69,7 +69,7 @@ the application, so only a section defined outside a module needs `weaver config
 
 Prints the environment, then every flattened key sorted by name, with its source and value (`config/config-report.ts`).
 The source comes from `configSource(key)` of `@appweaver/common`: `override` (`configOverrides`), `env` (the environment
-and the `.env` files), `json` (the `appweaver*.json` files) or `default`. A value is hidden as `********` when its key
+and the `.env` files), `json` (the `appweaver` config files) or `default`. A value is hidden as `********` when its key
 ends with `PASSWORD`, `SECRET`, `TOKEN`, `PRIVATE_KEY`, `CREDENTIALS` or `API_KEY`, or its schema has the `secret: true`
 option (`Type.String({ secret: true })`), as is such a property of the entries of a record (`redactRecordSecrets`).
 `redactUrlPassword` hides the credentials of the other values and of the strings of an array: the password of a URL, its
@@ -364,7 +364,7 @@ steps with its last line, the migration named `init` and without `weaver generat
 
 `add` brings in the required modules too, `remove` refuses to remove a module a remaining one requires. Removing a
 module deletes its files (the whole `templates/`, `locales/` or `database/` directory, the Docker files) and reverts its
-`appweaver.json` values and packages; in `src/` and `database/seeders/` it deletes only the unchanged files of `web`
+config values (of `appweaver.json` or `appweaver.yml`) and packages; in `src/` and `database/seeders/` it deletes only the unchanged files of `web`
 (the `User` resource and its admin seeder), keeping the changed ones with a warning, like a changed base file a module
 replaced (the e2e test of `web`). Removing `data` warns of the files written in `database/migrations/` and
 `database/seeders/` it deletes with `database/` (the `projectDirs` of the module). With `--database` and no `data`

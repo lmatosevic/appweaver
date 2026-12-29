@@ -37,7 +37,7 @@ export type ConfigSectionDefinition = {
 };
 
 /**
- * The raw values of the JSON files and the environment, read once when the config module is loaded, and the defaults
+ * The raw values of the config files and the environment, read once when the config module is loaded, and the defaults
  * of the modules, set when they are discovered.
  */
 type RawConfig = {
@@ -78,7 +78,7 @@ export function setRawConfig(json: RawConfig['json'], env: RawConfig['env']) {
 
 /**
  * Sets the defaults the enabled modules give to config keys of any section (the `configDefaults` of their
- * manifests), replacing the ones set before. They take the place of the defaults of the schemas, under the JSON files
+ * manifests), replacing the ones set before. They take the place of the defaults of the schemas, under the config files
  * and the environment. The sections already parsed are parsed again on their next read.
  *
  * @param {Record<string, unknown>} defaults - The defaults, shaped like the `config` of `appweaver.json`, i.e.
@@ -93,11 +93,11 @@ export function setConfigDefaults(defaults: Record<string, unknown>): void {
 }
 
 /**
- * Reads the raw value of a flattened key, from the environment over the JSON files over the defaults of the modules,
+ * Reads the raw value of a flattened key, from the environment over the config files over the defaults of the modules,
  * without parsing it. Returns `undefined` for a missing or empty value.
  *
  * @param {string} key - The flattened key, i.e. `SERVER_PORT`.
- * @return {unknown} The raw value: a string from the environment, or the value of a JSON file.
+ * @return {unknown} The raw value: a string from the environment, or the value of a config file.
  */
 export function readRawConfig(key: string): unknown {
   if (Object.prototype.hasOwnProperty.call(configOverrides, key)) {
@@ -120,7 +120,7 @@ export function readRawConfig(key: string): unknown {
 export type ConfigSource = 'override' | 'env' | 'json' | 'module' | 'default';
 
 /**
- * Tells where the value of a flattened key comes from: a test override, the environment, the JSON files, the
+ * Tells where the value of a flattened key comes from: a test override, the environment, the config files, the
  * `configDefaults` of a module, or the default of its schema.
  *
  * @param {string} key - The flattened key, i.e. `SERVER_PORT`.
@@ -151,9 +151,9 @@ export function configSource(key: string): ConfigSource {
 }
 
 /**
- * Defines a section of the application config, read from the `appweaver.json` files and the environment variables
+ * Defines a section of the application config, read from the `appweaver.json` (or `appweaver.yml`) files and the environment variables
  * with the same sources, precedence and flattening as the rest of the config. The section `storage.gcs` with the key
- * `BUCKET` reads `config.storage.gcs.bucket` of the JSON files and the `STORAGE_GCS_BUCKET` environment variable.
+ * `BUCKET` reads `config.storage.gcs.bucket` of the config files and the `STORAGE_GCS_BUCKET` environment variable.
  *
  * The section is parsed on the first access of a value, with the defaults of its schema, then kept. A missing or
  * invalid value throws a `ConfigurationError` naming its environment variable and its JSON path.
@@ -419,7 +419,7 @@ function convertUnits(
 }
 
 /**
- * Reads the value of a key from the environment over the JSON files over the defaults of the modules, converting an
+ * Reads the value of a key from the environment over the config files over the defaults of the modules, converting an
  * environment string.
  */
 function readSectionValue(key: string, property: SchemaNode): unknown {
@@ -453,7 +453,7 @@ function readSectionValue(key: string, property: SchemaNode): unknown {
 /**
  * Reads the entries of a record key, each from its own flattened key (`LOG_LEVELS_DATABASE` for the `database` entry
  * of `log.levels`), and the environment string listing them as `name:value` pairs (`LOG_LEVELS=database:trace`). An
- * entry of the environment overrides the same entry of the JSON files, which overrides the one of a module default. The entries of a record of objects are read
+ * entry of the environment overrides the same entry of the config files, which overrides the one of a module default. The entries of a record of objects are read
  * property by property (`AI_ENDPOINTS_OPENROUTER_API_KEY` for the `apiKey` of the `openrouter` entry), a property
  * that is a record itself entry by entry (`MESSAGING_CHANNELS_INBOX_OPTIONS_TLS_REJECT_UNAUTHORIZED` for the
  * `tlsRejectUnauthorized` of the `options` of the `inbox` entry).

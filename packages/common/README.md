@@ -21,7 +21,7 @@
 An application imports the config, the logger, the errors and the contracts of the drivers from it:
 
 - **Configuration**: `defineConfig`, declaring the config sections every package and application reads by their
-  short key names (`appConfig.ENV`), each validated by its TypeBox schema, from `appweaver.json` with its
+  short key names (`appConfig.ENV`), each validated by its TypeBox schema, from `appweaver.json` (or `appweaver.yml`) with its
   `environments` sections, the optional `appweaver.<env>.json` overlay, `.env` files, and environment variables, and
   the `config` accessors (`config.str()`, `config.int()`, ...) reading any flattened key as it is.
 - **Logger**: the `logger` instance and the named loggers of `createLogger`, on [Pino](https://getpino.io).

@@ -40,7 +40,8 @@ The basic file structure of the Appweaver project:
 - `test/unit/` - the unit tests root directory
 - `.env` - override the central configuration (optional)
 - `.env.{env}` - override the central configuration for a specific environment (optional)
-- `appweaver.json` - central library configuration file, with the overrides of each environment under `environments`
+- `appweaver.json` - central library configuration file, with the overrides of each environment under `environments`,
+  or `appweaver.yml` in YAML, never both
 - `appweaver.{env}.json` - environment specific configuration files, overriding the `environments` section (optional)
 - `Dockerfile` - the dockerfile used for building a docker image for deploying the application (`docker` module)
 - `tsconfig.json` - TypeScript 6.0 with `strict`, so `noImplicitAny` is on: type every parameter, and an object built
@@ -92,7 +93,7 @@ task): one JSON document on stdout, the logs and errors on stderr.
   policy receives `null` for an anonymous request only: the application's own calls (jobs, seeders, tests) skip it.
   Deny it with `{ id: { in: [] } }` unless the records are public: `null`, `{}` and `{ userId: user?.id }` restrict
   nothing.
-- The config lives in `appweaver.json` (`config` and `environments.<env>`), overridden by `.env` and the environment;
+- The config lives in `appweaver.json` or `appweaver.yml` (`config` and `environments.<env>`), overridden by `.env` and the environment;
   read it with the section objects (`serverConfig.PORT`), never `process.env`. A new key of a local module is declared
   with `defineConfig`.
 - Throw the error classes of `@appweaver/common` with an `ErrorCode` (or the codes of `defineErrors`), never an HTTP

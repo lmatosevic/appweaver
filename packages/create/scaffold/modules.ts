@@ -10,7 +10,7 @@ import {
 /** A value of a JSON file, at a dotted path such as `config.redis.url`. */
 export type ConfigEntry = [path: string, value: unknown];
 
-/** The values a module sets in a JSON file of the project other than appweaver.json, skipped when it is missing. */
+/** The values a module sets in a JSON file of the project other than its config file, skipped when it is missing. */
 export type JsonFileEntries = {
   file: string;
   enabled: ConfigEntry[];
@@ -25,9 +25,9 @@ export type ModuleDefinition = {
   packages: string[];
   /** The modules it cannot run without. */
   requires: ModuleName[];
-  /** The appweaver.json values set while the module is enabled. */
+  /** The config values set while the module is enabled. */
   enabledConfig: (context: ProjectContext) => ConfigEntry[];
-  /** The appweaver.json values set while the module is disabled. */
+  /** The config values set while the module is disabled. */
   disabledConfig: ConfigEntry[];
   /** The npm packages it installs that depend on the project, i.e. the driver adapter of its database. */
   projectPackages?: (context: ProjectContext) => string[];
@@ -39,7 +39,7 @@ export type ModuleDefinition = {
   projectDirs?: string[];
   /** The file whose presence marks a module without packages as enabled. */
   marker?: string;
-  /** The appweaver.json value whose presence marks a module without packages and files as enabled. */
+  /** The config value whose presence marks a module without packages and files as enabled. */
   configMarker?: string;
   /** What the module adds to the database, so adding it to a project calls for a migration. */
   migrates?: string;

@@ -19,11 +19,14 @@ only. Tests override any key with `configOverrides` of `@appweaver/common`, by i
 read entry by entry (`LOG_LEVELS_DATABASE`), and a record of objects property by property
 (`AI_ENDPOINTS_OPENROUTER_API_KEY`, the longest property name ending the flattened name, `splitRecordEntry`).
 
-A raw value is read from the environment, then the JSON files, then the `configDefaults` of the enabled modules
+A raw value is read from the environment, then the config files, then the `configDefaults` of the enabled modules
 (`setConfigDefaults`, called by `discoverModules` with the defaults merged in the load order), then the default of the
 schema. A section is parsed on its first read and cached, so setting the module defaults bumps a version that makes
 every section parse again on its next read: a key read before the modules are discovered (`app.modules*`, anything
 `prisma.config.ts` reads) never sees them.
+
+The config files are found and parsed by `config/config-file.ts` of `packages/common`, each one JSON or YAML, a file in
+two formats failing the start. `yaml` is loaded only for a YAML file.
 
 A module lists its sections in the `config` of its manifest, which registers them when the module is discovered, so
 `weaver generate` writes the JSON Schema of `appweaver.json` (`appweaver.schema.json`, the `$schema` of the samples and
@@ -857,7 +860,8 @@ project, so both apply the same templates. `@appweaver/cli` depends on `@appweav
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `create.ts`                         | CLI entry point: the project program (options, module selection, agent files, installation) and the `module` program                                     |
 | `scaffold/create-module-package.ts` | `createModulePackage` and `moduleShortName`, a module package from `templates/module-package/`                                                           |
-| `scaffold/modules.ts`               | The module catalog: packages, requirements, `appweaver.json` values when enabled / disabled                                                              |
+| `scaffold/modules.ts`               | The module catalog: packages, requirements, config values when enabled / disabled                                                                        |
+| `scaffold/config-file.ts`           | Finds and reads `appweaver.json` or `appweaver.yml`, and sets the values of the YAML one, keeping its comments                                           |
 | `scaffold/apply-modules.ts`         | `enableModules` / `disableModules`, and the integrations between two modules                                                                             |
 | `scaffold/create-project.ts`        | The base template, the disabled modules' config, then `enableModules`                                                                                    |
 | `scaffold/load-project.ts`          | Reads an existing project and its enabled modules (from its packages or marker files)                                                                    |

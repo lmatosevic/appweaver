@@ -39,7 +39,7 @@ export function configCommand(program: Command): void {
   command
     .command('schema')
     .description(
-      'Generate the JSON Schema of appweaver.json from the config sections of the enabled modules.'
+      'Generate the JSON Schema of the config file from the config sections of the enabled modules.'
     )
     .option(
       '-o, --output-path <path>',
@@ -55,7 +55,7 @@ export function configCommand(program: Command): void {
           await loadLoggerNames()
         );
         console.log(
-          `Schema generated to ${path.relative(process.cwd(), outputPath)}, point the $schema of appweaver.json to it`
+          `Schema generated to ${path.relative(process.cwd(), outputPath)}, point the $schema of appweaver.json (or the yaml-language-server comment of appweaver.yml) to it`
         );
         process.exit(0);
       } catch (error) {

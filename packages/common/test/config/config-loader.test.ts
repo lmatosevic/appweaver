@@ -514,6 +514,59 @@ describe('config-loader', () => {
         `allowed only in ./${CONFIG_NAME}.json`
       );
     });
+
+    test.each([
+      ['yml', 'json'],
+      ['json', 'yaml'],
+      ['yaml', 'yml']
+    ])(
+      'merges a .%s global file with a .%s environment specific one',
+      (globalExtension, envExtension) => {
+        process.env.NODE_ENV = 'test';
+        const globalFile = `${CONFIG_NAME}.${globalExtension}`;
+        const envFile = `${CONFIG_NAME}.test.${envExtension}`;
+        // JSON is valid YAML too
+        fs.writeFileSync(
+          path.join(tempDir, globalFile),
+          JSON.stringify({
+            config: { app: { name: 'Global' }, log: { level: 'info' } },
+            environments: { test: { log: { level: 'debug', pretty: true } } }
+          })
+        );
+        fs.writeFileSync(
+          path.join(tempDir, envFile),
+          JSON.stringify({ config: { log: { level: 'silent' } } })
+        );
+
+        const { config, files } = loadConfigFromFiles(schema);
+
+        expect(files).toEqual([
+          `./${globalFile}`,
+          `./${globalFile}#environments.test`,
+          `./${envFile}`
+        ]);
+        expect(config).toEqual({
+          APP_NAME: 'Global',
+          LOG_LEVEL: 'silent',
+          LOG_PRETTY: true
+        });
+      }
+    );
+
+    test.each([
+      ['the global file', CONFIG_NAME],
+      ['the file of the environment', `${CONFIG_NAME}.test`],
+      ['the file of another environment', `${CONFIG_NAME}.prod`],
+      ['the file of a custom environment', `${CONFIG_NAME}.preview`]
+    ])('rejects %s in two formats', (_, name) => {
+      process.env.NODE_ENV = name.endsWith('preview') ? 'preview' : 'test';
+      fs.writeFileSync(path.join(tempDir, `${name}.json`), '{}');
+      fs.writeFileSync(path.join(tempDir, `${name}.yml`), '');
+
+      expect(() => loadConfigFromFiles(schema)).toThrow(
+        `Only one of the config files ./${name}.json, ./${name}.yml may exist`
+      );
+    });
   });
 
   describe('loadPackageJson', () => {

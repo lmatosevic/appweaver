@@ -95,6 +95,7 @@ Common options:
 | `--host <host>`          | Hostname or IP address the server of the `web` module binds to                                                                         | `0.0.0.0`    |
 | `--port <port>`          | Port number the server of the `web` module listens on                                                                                  | `5000`       |
 | `--bun`                  | Use Bun as the application runtime                                                                                                     | Node         |
+| `--yaml`                 | Write the config as `appweaver.yml` instead of `appweaver.json`                                                                        | JSON         |
 | `--agent <agent>`        | The AI agent to configure the guidelines and skill files for                                                                           | `claude`     |
 | `--no-install`           | Skip the installation of the dependencies                                                                                              | installs     |
 | `-f, --force`            | Create the project in a directory that is not empty, overwriting its files                                                             | refused      |
@@ -140,12 +141,16 @@ configuration, and its `environments` the overrides of each environment, merged 
 An environment can also keep its overrides in a separate `appweaver.<env>.json` file (i.e. `appweaver.prod.json`
 mounted into a container), under its `config` key, which is loaded over the matching `environments` section.
 
+Each file can be YAML instead, `appweaver.yml` or `appweaver.<env>.yml`, with the same keys. A file in both formats fails
+the startup.
+
 Every option can also be set via an environment variable which useful for secrets and CI/CD. The full list of options
 is documented in [`skill/references/configuration.md`](./skill/references/configuration.md) and available
 in [appweaver.example.json](appweaver.example.json) or [.env.example](.env.example).
 
 `weaver config schema` writes the JSON Schema of `appweaver.json` from the config sections of the enabled modules
-(point its `$schema` to `./appweaver.schema.json`), `weaver config print` shows every value with its source and the
+(point its `$schema`, or the `# yaml-language-server: $schema=` comment of `appweaver.yml`, to
+`./appweaver.schema.json`), `weaver config print` shows every value with its source and the
 secrets hidden, and `weaver config check` validates them, i.e. with `NODE_ENV=prod` in CI.
 
 ---

@@ -12,6 +12,7 @@ import {
   removeServerPort,
   setPostgresImage
 } from './compose-util';
+import { defaultConfigFile, isYamlFile, updateYamlValues } from './config-file';
 import { getSecretsEnv, getSqliteGitignore } from './database-config';
 import {
   addDockerfileBlock,
@@ -172,18 +173,18 @@ const integrations: ModuleIntegration[] = [
       }
     }
   },
-  // The database password referenced by the appweaver.json URL, and the ignored SQLite database files
+  // The database password referenced by the URL of the config file, and the ignored SQLite database files
   {
     modules: ['data'],
     enable: (scaffold) => {
-      const { database, name } = scaffold.context;
+      const { database } = scaffold.context;
       for (const file of ['.env', '.env.example']) {
         // Before the secret of the tokens, the Twilio and Stripe accounts, the blockchain keys and the mailbox, so
         // the order does not depend on the module added first
         addText(
           scaffold,
           file,
-          getSecretsEnv(database, name),
+          getSecretsEnv(scaffold.context),
           firstPresent(scaffold, file, [
             webEnv,
             twilioEnv,
@@ -196,9 +197,9 @@ const integrations: ModuleIntegration[] = [
       addText(scaffold, '.gitignore', getSqliteGitignore(database), '# OS');
     },
     disable: (scaffold) => {
-      const { database, name } = scaffold.context;
+      const { database } = scaffold.context;
       for (const file of ['.env', '.env.example']) {
-        removeText(scaffold, file, getSecretsEnv(database, name));
+        removeText(scaffold, file, getSecretsEnv(scaffold.context));
       }
       removeText(scaffold, '.gitignore', getSqliteGitignore(database));
     }
@@ -474,22 +475,25 @@ const integrations: ModuleIntegration[] = [
 ];
 
 /**
- * Sets the appweaver.json values of every disabled module, which a project without any module starts with.
+ * Sets the config values of every disabled module, which a project without any module starts with.
  *
  * @param {ProjectFiles} files - The project files.
+ * @param {string} [configFile='appweaver.json'] - The config file of the project.
  */
-export function initializeModules(files: ProjectFiles): void {
-  const config = files.readJson('appweaver.json') ?? {};
-  for (const module of Object.values(modules)) {
-    for (const [key, value] of module.disabledConfig) {
-      setValue(config, key, value);
-    }
-  }
-  files.writeJson('appweaver.json', config);
+export function initializeModules(
+  files: ProjectFiles,
+  configFile: string = defaultConfigFile
+): void {
+  updateValues(
+    files,
+    configFile,
+    Object.values(modules).flatMap((module) => module.disabledConfig),
+    []
+  );
 }
 
 /**
- * Adds modules to a project: their packages, appweaver.json values and files, and what they add to the other
+ * Adds modules to a project: their packages, config values and files, and what they add to the other
  * enabled modules. The modules are added in the order they are applied, and the files that already exist are
  * skipped. The changes are staged in the project files, until they are committed.
  *
@@ -545,7 +549,7 @@ export function enableModules(
 }
 
 /**
- * Removes modules from a project: their packages, appweaver.json values and files, with what they added to the
+ * Removes modules from a project: their packages, config values and files, with what they added to the
  * other enabled modules, in the reverse order they are applied. The changes are staged in the project files, until
  * they are committed.
  *
@@ -1003,7 +1007,7 @@ function modulePackages(
   return [...module.packages, ...(module.projectPackages?.(context) ?? [])];
 }
 
-/** Sets the appweaver.json values and the values of the other JSON files of a module's new state. */
+/** Sets the config values and the values of the other JSON files of a module's new state. */
 function updateModuleValues(
   files: ProjectFiles,
   context: ProjectContext,
@@ -1011,14 +1015,14 @@ function updateModuleValues(
   enabled: boolean
 ): void {
   const config = module.enabledConfig(context);
-  updateJson(
+  updateValues(
     files,
-    'appweaver.json',
+    context.configFile ?? defaultConfigFile,
     enabled ? config : module.disabledConfig,
     enabled ? module.disabledConfig : config
   );
   for (const entries of module.jsonFiles?.(context) ?? []) {
-    updateJson(
+    updateValues(
       files,
       entries.file,
       enabled ? entries.enabled : entries.disabled,
@@ -1028,15 +1032,20 @@ function updateModuleValues(
 }
 
 /**
- * Sets the values of a JSON file for a module's new state, and deletes the ones of its previous state that were not
+ * Sets the values of a JSON file, or of a YAML config file, for a module's new state, and deletes the ones of its previous state that were not
  * changed in the project.
  */
-function updateJson(
+function updateValues(
   files: ProjectFiles,
   file: string,
   set: ConfigEntry[],
   unset: ConfigEntry[]
 ): void {
+  if (isYamlFile(file)) {
+    files.write(file, updateYamlValues(files.read(file) ?? '', set, unset));
+    return;
+  }
+
   const config = files.readJson(file);
   if (!config) {
     return;
