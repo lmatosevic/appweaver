@@ -958,8 +958,9 @@ in the process (`memory`) or in Redis (`redis`).
 
 The application starts and keeps running while Redis is unreachable. Connections reconnect in the background, each
 outage and recovery is logged once, and commands fail right away instead of waiting for the reconnection, or after
-`MEMORY_REDIS_COMMAND_TIMEOUT` when Redis stops answering. After `MEMORY_REDIS_CIRCUIT_BREAKER_THRESHOLD` such failures
-in a row the circuit breaker skips Redis (`isAvailable()` is `false`) until a probe after the cooldown, or a
+`MEMORY_REDIS_COMMAND_TIMEOUT` when Redis stops answering. The timeout fails only a command Redis did not answer: when
+the event loop was blocked past it, i.e. while the application starts, the reply that arrived meanwhile is read first.
+After `MEMORY_REDIS_CIRCUIT_BREAKER_THRESHOLD` such failures in a row the circuit breaker skips Redis (`isAvailable()` is `false`) until a probe after the cooldown, or a
 reconnection, succeeds. The failures are `MEMORY_UNAVAILABLE` errors (`503`). By default the cache falls back to the
 database (see `CACHE_SKIP_ON_ERROR`), rate limiting is skipped except on the secure routes (see
 `RATE_LIMIT_SECURE_SKIP_ON_ERROR`), and queues throw (see [queue.md](./queue.md#unavailable-backend)). The BullMQ

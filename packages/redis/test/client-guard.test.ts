@@ -66,6 +66,53 @@ describe('client-guard', () => {
       });
     });
 
+    test('takes the reply read right after the timeout of a blocked event loop', async () => {
+      send.mockImplementationOnce((command: Command) => {
+        command.reject(new Error('Command timed out'));
+        command.resolve('OK');
+        return command.promise;
+      });
+      const failure = jest.spyOn(breaker, 'failure');
+      const success = jest.spyOn(breaker, 'success');
+
+      expect(await run()).toBe('OK');
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(failure).not.toHaveBeenCalled();
+      expect(success).toHaveBeenCalledTimes(1);
+    });
+
+    test('keeps the error reply read right after the timeout', async () => {
+      send.mockImplementationOnce((command: Command) => {
+        command.reject(new Error('Command timed out'));
+        command.reject(new ReplyError('WRONGTYPE Not a string'));
+        return command.promise;
+      });
+      const failure = jest.spyOn(breaker, 'failure');
+
+      await expect(run()).rejects.toBeInstanceOf(ReplyError);
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(failure).not.toHaveBeenCalled();
+    });
+
+    test('counts one failure for a command timed out on a connection closing', async () => {
+      send.mockImplementationOnce((command: Command) => {
+        command.reject(new Error('Command timed out'));
+        command.reject(new Error('Connection is closed.'));
+        return command.promise;
+      });
+      const failure = jest.spyOn(breaker, 'failure');
+
+      await expect(run()).rejects.toMatchObject({
+        code: ErrorCode.MemoryUnavailable,
+        message: 'Redis is unavailable: Connection is closed.'
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(failure).toHaveBeenCalledTimes(1);
+    });
+
     test('rejects the commands without sending them once the breaker opens', async () => {
       fake.outcome = { error: new Error('Command timed out') };
       await run().catch(() => undefined);
