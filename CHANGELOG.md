@@ -1,3 +1,11 @@
+## [3.8.1](https://github.com/lmatosevic/appweaver/compare/v3.8.0...v3.8.1) (2026-12-29)
+
+### Bug Fixes
+
+* override mysql2 version to prevent the SQL injection of GHSA-f763-mv98-7rv9 ([33ade41](https://github.com/lmatosevic/appweaver/commit/33ade414e0dcd029b0b5f08225ac555bfe3f9d1c))
+* replace the unmaintained 3rd party dependencies with internal code ([efb1e5e](https://github.com/lmatosevic/appweaver/commit/efb1e5ecd367b8b81b92e3da554845d10bfd3ba8))
+* support the config files in YAML format ([640bb2f](https://github.com/lmatosevic/appweaver/commit/640bb2fb95b6996089ccef22a0b45b60f3d2f943))
+
 ## [3.8.0](https://github.com/lmatosevic/appweaver/compare/v3.7.1...v3.8.0) (2026-12-28)
 
 ### Features
