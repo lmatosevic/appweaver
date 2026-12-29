@@ -318,6 +318,13 @@ authorization code. `auth-pages.ts` renders a page (`auth/<page>.html` or plain 
 `page-security.ts` binds the forms to the browser. A new page is added to `AuthPage`, to the plain HTML, to the
 scaffolded templates of `web+templates` and to the `auth` translations of `@appweaver/core`.
 
+The shared schemas of the server are kept by `sharedSchemaStore` (`server/schema-store.ts`, the
+`schemaController.bucket` of `requestValidation`): Fastify adds a schema to every context existing by then with a copy
+for each, so the contexts created before the `schemas` plugin each compiled a validator of their own for the same
+schemas. The store keeps one copy per server, which `strictValidator` and `referencedSerializer` key their caches by,
+so nothing may change a schema read with `getSchema` or `getSchemas`. A context still keeps the schemas added inside
+it to itself.
+
 ## Driver packages
 
 `packages/{redis,bullmq,cron,nodemailer,twilio,handlebars,sharp,ffmpeg}` each hold one driver, its `module.ts` manifest and,

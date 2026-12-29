@@ -16,6 +16,7 @@ jest.mock('@fastify/ajv-compiler', () => {
 });
 
 import Fastify, { FastifyInstance } from 'fastify';
+import fastifyPlugin from 'fastify-plugin';
 import { Type } from 'typebox';
 import {
   closeSchema,
@@ -468,6 +469,41 @@ describe('request-validation', () => {
       expect(await post('/b', { shared: { name: 'x', other: 1 } })).toBe(400);
       expect(await post('/c', { own: { id: 1 } })).toBe(200);
       expect(await post('/c', { own: { id: 'x' } })).toBe(400);
+    });
+
+    test('builds one compiler for the contexts created before a schema was added', async () => {
+      mockBuildCompiler.mockClear();
+      app = Fastify({ logger: false, ...requestValidation() });
+      const body = Type.Object({ shared: Type.Ref('Shared') });
+      for (const prefix of ['/a', '/b']) {
+        app.register(
+          async (child) => {
+            child.post('/', { schema: { body } }, async () => ({}));
+          },
+          { prefix }
+        );
+      }
+      // Added to the root once its contexts exist, so to each of them too
+      app.register(
+        fastifyPlugin(async (root) => {
+          root.addSchema({
+            $id: 'Shared',
+            type: 'object',
+            properties: { name: { type: 'string' } }
+          });
+        })
+      );
+      app.post('/', { schema: { body } }, async () => ({}));
+      await app.ready();
+
+      const post = async (url: string, payload: unknown) =>
+        (await app!.inject({ method: 'POST', url, payload: payload as any }))
+          .statusCode;
+
+      expect(mockBuildCompiler).toHaveBeenCalledTimes(1);
+      expect(await post('/', { shared: { name: 'x' } })).toBe(200);
+      expect(await post('/a', { shared: { name: 'x' } })).toBe(200);
+      expect(await post('/b', { shared: { name: 'x', other: 1 } })).toBe(400);
     });
   });
 });
