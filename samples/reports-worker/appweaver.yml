@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=./appweaver.schema.json
+
+# The base configuration, applied in every environment
+config:
+  app:
+    name: Reports Worker
+    description: Appweaver sample - Reports worker aggregating a ledger on a schedule, without a server
+  database:
+    url: file:./data/reports-worker.db
+  # The worker has no HTTP server, so its health checks get a listener of their own
+  healthCheck:
+    port: 5006 # checked by docker-compose.yml too
+
+# Merged over the base configuration by NODE_ENV, production running without overrides
+environments:
+  dev:
+    log:
+      level: debug
+      pretty: true
+  test:
+    log:
+      level: silent
+      sync: true
+    # Everything the end-to-end tests write goes to the gitignored temp/ directory
+    database:
+      url: file:./temp/reports-worker-test.db
+      schemaPath: ./temp/database/schema.prisma
+      migrationsDirPath: ./temp/database/migrations
+      clientOutputDirPath: ./temp/database/client
+    storage:
+      path: ./temp/storage
+    # The tests build and archive the reports themselves, never on the schedule
+    scheduler:
+      autoStartJob: false
+    healthCheck:
+      port: 0 # no listener

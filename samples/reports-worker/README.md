@@ -6,7 +6,7 @@ A background worker with a database and no HTTP server: it keeps a ledger of tra
 day after midnight, archives the transactions past their retention (their totals stay in the reports), imports bank
 exports from CSV files, and prints reports from the command line.
 
-Created with `npm create @appweaver reports-worker -- --add scheduler docker --exclude web`, so it has the default
+Created with `npm create @appweaver reports-worker -- --add scheduler docker --exclude web --yaml`, so it has the default
 `@appweaver/data`, and `@appweaver/cron`, but not the default `@appweaver/web`.
 
 ## What it showcases
@@ -15,7 +15,8 @@ Created with `npm create @appweaver reports-worker -- --add scheduler docker --e
 |----------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
 | An application with a database and no server: resources without routes                 | [`resources/`](src/resources/transaction/model.ts)                                     |
 | A worker kept running by its cron jobs, the scheduled report and archive jobs          | [`features/reports/report-jobs.ts`](src/features/reports/report-jobs.ts)               |
-| The health listener of an app without a server (`healthCheck.port`), the Docker check  | [`appweaver.json`](appweaver.json), [`docker-compose.yml`](docker-compose.yml)         |
+| The health listener of an app without a server (`healthCheck.port`), the Docker check  | [`appweaver.yml`](appweaver.yml), [`docker-compose.yml`](docker-compose.yml)           |
+| The config file in YAML instead of JSON, with comments                                 | [`appweaver.yml`](appweaver.yml)                                                       |
 | Idempotent upserts by a unique key (one report per day), rebuilt for late transactions | [`features/reports/daily-report.ts`](src/features/reports/daily-report.ts)             |
 | A JSON column holding the net amount of every category                                 | [`resources/daily-report/model.ts`](src/resources/daily-report/model.ts)               |
 | One-shot tasks with arguments: a CSV import and a report printed as a table            | [`tasks/`](src/tasks/report.ts)                                                        |
