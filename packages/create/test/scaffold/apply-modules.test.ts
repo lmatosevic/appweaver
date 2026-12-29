@@ -1,13 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
 import { parse } from 'yaml';
 import { defaultTranslations } from '../../../core/locale/default-translations';
 import { disableModules, enableModules } from '../../scaffold/apply-modules';
 import { createProject } from '../../scaffold/create-project';
 import { loadProject } from '../../scaffold/load-project';
-import { modules as catalog } from '../../scaffold/modules';
+import { resolveModules } from '../../scaffold/modules';
 import { ProjectFiles } from '../../scaffold/project-files';
 import {
   DatabaseType,
@@ -16,35 +15,9 @@ import {
   Runtime
 } from '../../scaffold/types';
 
-// The edits of docker-compose.yml are pure, and parsing the YAML takes most of the time of the thousands of projects
-// the tests create, so each one runs once per input (compose-util.test.ts tests them)
-jest.mock('../../scaffold/compose-util', () =>
-  Object.fromEntries(
-    Object.entries(jest.requireActual('../../scaffold/compose-util')).map(
-      ([name, edit]) => {
-        const results = new Map<string, unknown>();
-        const memoized = (...args: unknown[]) => {
-          const key = JSON.stringify(args);
-          if (!results.has(key)) {
-            results.set(
-              key,
-              (edit as (...args: unknown[]) => unknown)(...args)
-            );
-          }
-          return results.get(key);
-        };
-        return [name, typeof edit === 'function' ? memoized : edit];
-      }
-    )
-  )
-);
-
-/** The text of the buffers written to the projects. */
-const decoded = new WeakMap<Buffer, string>();
-
 /**
  * The files of a project kept in memory only, like the staged changes of a project without any file on disk, so the
- * hundreds of projects the tests create never touch the disk. A commit leaves the files in place.
+ * projects the tests create never touch the disk. A commit leaves the files in place.
  */
 class MemoryFiles extends ProjectFiles {
   constructor(
@@ -62,22 +35,9 @@ class MemoryFiles extends ProjectFiles {
     return this.contents.get(normalize(file));
   }
 
-  /**
-   * Kept as text, which every read returns, instead of decoding a buffer on every read. The template files are read
-   * as the same buffers, so each one is decoded once.
-   */
+  /** Kept as text, which every read returns. */
   public override write(file: string, content: string | Buffer): void {
-    let text: string | undefined;
-    if (typeof content === 'string') {
-      text = content;
-    } else {
-      text = decoded.get(content);
-      if (text === undefined) {
-        text = content.toString();
-        decoded.set(content, text);
-      }
-    }
-    this.contents.set(normalize(file), text);
+    this.contents.set(normalize(file), content.toString());
   }
 
   public override remove(file: string): void {
@@ -110,9 +70,6 @@ const normalize = (file: string) =>
     .replace(/\\/g, '/')
     .replace(/^\.(\/|$)/, '')
     .replace(/\/$/, '');
-
-// The combinations double with every module, and take about 4 minutes on a runner of the CI
-const COMBINATIONS_TIMEOUT = 600_000;
 
 describe('apply-modules', () => {
   let tempDir: string;
@@ -188,10 +145,7 @@ describe('apply-modules', () => {
       const { files, context, enabled } = load(project);
       const result = enableModules(files, context, enabled, [name]);
       await files.commit();
-      // Asserted only when failing, since thousands of changes run
-      if (result.warnings.length > 0) {
-        expect([name, result.warnings]).toEqual([name, []]);
-      }
+      expect([name, result.warnings]).toEqual([name, []]);
     }
   };
 
@@ -201,34 +155,23 @@ describe('apply-modules', () => {
       const { files, context, enabled } = load(project);
       const result = disableModules(files, context, enabled, [name]);
       await files.commit();
-      if (result.warnings.length > 0) {
-        expect([name, result.warnings]).toEqual([name, []]);
-      }
+      expect([name, result.warnings]).toEqual([name, []]);
     }
   };
-
-  /** The parsed JSON files by their content, since most projects share them. Never mutated by the tests. */
-  const parsedJson = new Map<string, unknown>();
 
   /** Reads every file of a project, parsing the JSON files so their key order does not matter. */
   const snapshot = (project: Project): Record<string, unknown> => {
     const files =
       typeof project === 'string' ? new ProjectFiles(project) : project;
-    const parse = (content: string) => {
-      if (!parsedJson.has(content)) {
-        parsedJson.set(content, JSON.parse(content));
-      }
-      return parsedJson.get(content);
-    };
     return Object.fromEntries(
       files.list('').map((file) => {
         const content = files.read(file)!;
-        return [file, file.endsWith('.json') ? parse(content) : content];
+        return [file, file.endsWith('.json') ? JSON.parse(content) : content];
       })
     );
   };
 
-  /** The snapshot of a created project, shared by the tests comparing every combination of modules. */
+  /** The snapshot of a created project, shared by the tests comparing the combinations of modules. */
   const createdSnapshot = async (
     modules: ModuleName[]
   ): Promise<Record<string, unknown>> => {
@@ -239,98 +182,73 @@ describe('apply-modules', () => {
     return createdSnapshots.get(key)!;
   };
 
-  /** Compares the snapshot of a combination of modules with the expected one, deeply only when they differ, since `toEqual` takes most of the time of comparing hundreds of equal snapshots. */
-  const expectSnapshot = (
-    modules: ModuleName[],
-    actual: Record<string, unknown>,
-    expected: Record<string, unknown>
-  ) => {
-    if (!isDeepStrictEqual(actual, expected)) {
-      expect([modules, actual]).toEqual([modules, expected]);
-    }
-  };
-
   const read = (dir: string, file: string) =>
     fs.readFileSync(path.join(dir, file), 'utf8');
 
-  /**
-   * Every combination of the modules that includes the modules each one requires, since one missing a requirement
-   * leads to the same project as the one with it.
-   */
-  const combinations = (): ModuleName[][] =>
-    Array.from({ length: 2 ** moduleNames.length }, (_, mask) =>
-      moduleNames.filter((_, i) => mask & (1 << i))
-    ).filter((names) =>
-      names.every((name) =>
-        catalog[name].requires.every((required) => names.includes(required))
-      )
-    );
+  /** The modules with the ones they require, in the order they are applied. */
+  const withRequired = (...names: ModuleName[]) =>
+    resolveModules(names).modules;
 
   /**
-   * Applies every combination of modules to a project, one module at a time in the given order: `change` adds or
-   * removes a module to a copy of the project, called when `changed` tells that the combination changes the module.
-   * The combinations sharing their first changes share the copies those changes lead to, so each one goes through
-   * the same changes as when applied alone, without repeating the ones of the others. `visit` gets every combination
-   * with the project it leads to, and the number of combinations visited is returned.
+   * The combinations of modules compared with a created project: a fixed list of the ones that matter, since every
+   * combination doubles with each module. A new module is covered alone and with every other one, a new integration
+   * of two modules by listing them here.
    */
-  const applyCombinations = async (
-    project: MemoryFiles,
-    order: ModuleName[],
-    changed: (included: boolean) => boolean,
-    change: (project: MemoryFiles, name: ModuleName) => Promise<void>,
-    visit: (modules: ModuleName[], project: MemoryFiles) => Promise<void>
-  ): Promise<number> => {
-    let visited = 0;
-    const next = async (
-      current: MemoryFiles,
-      depth: number,
-      remaining: ModuleName[][]
-    ): Promise<void> => {
-      if (depth === order.length) {
-        visited++;
-        return visit(remaining[0], current);
-      }
-      const name = order[depth];
-      for (const included of [false, true]) {
-        const matching = remaining.filter(
-          (modules) => modules.includes(name) === included
-        );
-        if (matching.length === 0) {
-          continue;
-        }
-        let project = current;
-        if (changed(included)) {
-          project = current.clone();
-          await change(project, name);
-        }
-        await next(project, depth + 1, matching);
-      }
-    };
-    await next(project, 0, combinations());
-    return visited;
-  };
+  const combinations = new Map(
+    [
+      // The base project, and the default one
+      [],
+      withRequired('web'),
+      // Each module alone
+      ...moduleNames.map((name) => withRequired(name)),
+      // The two modules of each integration
+      withRequired('data', 'docker'),
+      withRequired('web', 'docker'),
+      withRequired('redis', 'docker'),
+      withRequired('timeseries', 'docker'),
+      withRequired('templates', 'docker'),
+      withRequired('locales', 'docker'),
+      withRequired('templates', 'locales'),
+      withRequired('web', 'templates'),
+      withRequired('web', 'locales'),
+      withRequired('mailer', 'templates'),
+      withRequired('mailer', 'locales'),
+      withRequired('sms', 'templates'),
+      withRequired('sms', 'locales'),
+      withRequired('mcp', 'locales'),
+      // The account emails and messages, their texts in the templates or in the translations
+      withRequired('web', 'mailer', 'sms', 'mcp', 'templates'),
+      withRequired('web', 'mailer', 'sms', 'mcp', 'templates', 'locales'),
+      // The services and files of Docker
+      withRequired(
+        'web',
+        'queue',
+        'timeseries',
+        'templates',
+        'locales',
+        'docker'
+      ),
+      // The accounts and keys of .env
+      withRequired('web', 'sms', 's3', 'payments', 'blockchain', 'messaging'),
+      // Every module
+      [...moduleNames]
+    ].map((modules): [string, ModuleName[]] => [
+      modules.join(', ') || 'no module',
+      modules
+    ])
+  );
 
   describe('enableModules', () => {
-    test(
-      'adds every combination of modules like a created project',
-      async () => {
-        // Added in the reverse order they are applied, to cover every integration
-        const visited = await applyCombinations(
-          await stage([]),
-          [...moduleNames].reverse(),
-          (included) => included,
-          (project, name) => add(project, name),
-          async (modules, added) =>
-            expectSnapshot(
-              modules,
-              snapshot(added),
-              await createdSnapshot(modules)
-            )
-        );
+    test.each([...combinations])(
+      'adds %s like a created project',
+      async (_, modules) => {
+        const added = await stage([]);
 
-        expect(visited).toBe(combinations().length);
-      },
-      COMBINATIONS_TIMEOUT
+        // Added in the reverse order they are applied, to cover every integration
+        await add(added, ...[...modules].reverse());
+
+        expect(snapshot(added)).toEqual(await createdSnapshot(modules));
+      }
     );
 
     test.each([
@@ -516,25 +434,18 @@ describe('apply-modules', () => {
   });
 
   describe('disableModules', () => {
-    test(
-      'removes every combination of modules like a created project',
-      async () => {
-        const visited = await applyCombinations(
-          await stage([...moduleNames]),
-          [...moduleNames].reverse(),
-          (included) => !included,
-          (project, name) => remove(project, name),
-          async (modules, removed) =>
-            expectSnapshot(
-              modules,
-              snapshot(removed),
-              await createdSnapshot(modules)
-            )
+    test.each([...combinations])(
+      'removes the other modules, leaving %s like a created project',
+      async (_, modules) => {
+        const removed = await stage([...moduleNames]);
+
+        await remove(
+          removed,
+          ...moduleNames.filter((name) => !modules.includes(name)).reverse()
         );
 
-        expect(visited).toBe(combinations().length);
-      },
-      COMBINATIONS_TIMEOUT
+        expect(snapshot(removed)).toEqual(await createdSnapshot(modules));
+      }
     );
 
     test('deletes the template, translation and Docker files', async () => {

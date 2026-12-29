@@ -173,8 +173,9 @@ read the part of a package before changing it. The rules below apply to every ch
   Prisma command that may lose data calls `setAiDangerousActionConsent` first. The commands are described in
   [docs/contributing/cli.md](./docs/contributing/cli.md) and, for users, in `skill/references/cli.md`.
 - **Scaffolding** (`packages/create`): a module and every integration between two modules is reversible (removal
-  restores the files, config and packages), which a test checks for every combination. Scaffolded templates use `t`
-  calls only. Versions a generated project installs live in `scaffoldDependencies` of the root `package.json`.
+  restores the files, config and packages), which a test checks for a fixed list of combinations: each module alone,
+  the two modules of each integration, and every module. A new integration is added to that list (`combinations` of
+  `apply-modules.test.ts`). Scaffolded templates use `t` calls only. Versions a generated project installs live in `scaffoldDependencies` of the root `package.json`.
 - **Realtime**: `realtime/stream/` never imports the gateway, the transports, the web part, `@appweaver/web` or
   `@appweaver/data`.
 - **MCP**: a new protocol method goes into `handleMcpMessage`; tests call the server with `createMcpClient`.

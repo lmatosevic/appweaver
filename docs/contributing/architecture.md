@@ -912,9 +912,13 @@ else it adds to another enabled module is an integration of the two (the databas
 server parts of `docker-compose.yml`, the Dockerfile `COPY` blocks of public files, templates, locales and Prisma and
 its `data` directory of SQLite, the database roles of `start.sh`, the `emails`, `sms` and `mcp` texts the mailer, the SMS and the MCP
 modules merge into `locales/en.json`).`@appweaver/create` creates the base project with every module's disabled config,
-then adds the selected modules exactly like `weaver module add`, so a test checks that every combination of modules
-created, added one at a time, or removed from a full project gives the same files. Keep any new module or integration
-reversible: removal deletes its files and restores the config and packages.
+then adds the selected modules exactly like `weaver module add`, so a test checks that a combination of modules
+created, added one at a time, or removed from a full project gives the same files. It checks a fixed list of them, the
+`combinations` of `apply-modules.test.ts`, since every combination doubles with each module: the base and the default
+project, each module alone, the two modules of each integration, the groups sharing a file (the account texts, the
+Docker files, the keys of `.env`) and every module. A new module is covered alone and with every other one, and a new
+integration is added to the list. Keep any new module or integration reversible: removal deletes its files and
+restores the config and packages.
 
 Templates and localization are scaffolded independently. Without `locales`, every `{{t "key"}}` of the scaffolded
 templates is replaced with the English message of the key in `templates/translations/en.json`, using
