@@ -105,10 +105,12 @@ export type ConfigHelper = {
  * config, i.e. `SERVER_PORT` or a key no section declares.
  *
  * @param {Function} read - Reads the value of a flattened key, `undefined` when it is not set.
+ * @param {Function} [readText=read] - Reads the value `str` returns, i.e. a number of a YAML file as it was written.
  * @return {ConfigHelper} The helpers.
  */
 export function createConfigHelper(
-  read: (key: string) => unknown
+  read: (key: string) => unknown,
+  readText: (key: string) => unknown = read
 ): ConfigHelper {
   function extractConfigValue(key: string): any {
     return read(key);
@@ -134,7 +136,12 @@ export function createConfigHelper(
   function str(key: string): string | undefined;
   function str(key: string, defaultValue: string): string;
   function str(key: string, defaultValue?: string): string | undefined {
-    return env(key, defaultValue);
+    const value = readText(key) as string | string[] | undefined;
+    if (value !== undefined) {
+      return Array.isArray(value) ? value.join(',') : value;
+    }
+
+    return defaultValue;
   }
 
   /**

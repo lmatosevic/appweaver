@@ -122,8 +122,11 @@ environments:
   `staging`, `qa` and `prod` in every environment. The global file and the one of an environment may differ in format,
   i.e. `appweaver.yml` with a mounted `appweaver.prod.json`.
 - The first comment gives an editor using the YAML language server the JSON Schema, in place of the `$schema` key.
-- Quote a string that reads as a number: `senderNumber: "+385911234567"`, `version: "1.0"`. The YAML is 1.2, so `no`,
-  `on` and a date stay strings.
+- A string key takes a value as it is written: `sender: +385911234567`, `version: 1.0` and `code: 007` need no
+  quotes, although YAML reads them as numbers. A number, duration or size key takes the number (`ratio: 1.0`,
+  `timeout: 1e3`), and so does a key no section declares, read with `config.env()`, `config.int()` or `config.arr()`:
+  read it with `config.str()` for the written text, or quote it. The YAML is 1.2, so `no`, `on` and a date stay
+  strings.
 - Anchors, aliases and `<<` merge keys work, i.e. for a section two environments share. A merge key replaces a nested
   section as a whole, unlike `environments` over `config`.
 - A Docker image needs the file too: the `Dockerfile` of a project created before the YAML support copies only

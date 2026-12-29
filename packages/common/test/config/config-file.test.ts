@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { findConfigFile, readConfigFile } from '../../config/config-file';
+import {
+  findConfigFile,
+  readConfigFile,
+  WrittenNumber
+} from '../../config/config-file';
 import { ErrorCode } from '../../errors';
 
 describe('config-file', () => {
@@ -121,6 +125,60 @@ environments:
         expect(readConfigFile('./appweaver.yml')).toEqual({});
       }
     );
+
+    describe('numbers of a YAML file', () => {
+      const read = (content: string) => {
+        fs.writeFileSync('appweaver.yml', content);
+        return readConfigFile('./appweaver.yml')!.config;
+      };
+
+      test.each([
+        ['+385911234567', 385911234567],
+        ['007', 7],
+        ['1.0', 1],
+        ['1e5', 100000],
+        ['0x1F', 31],
+        ['0o17', 15],
+        ['.5', 0.5],
+        ['0123456789012345678901234567890123456789', 1.2345678901234568e38]
+      ])('keeps the text of %s beside its value', (text, value) => {
+        const { written } = read(`config:\n  written: ${text}\n`);
+
+        expect(written).toBeInstanceOf(WrittenNumber);
+        expect(written.text).toBe(text);
+        expect(written.valueOf()).toBe(value);
+      });
+
+      test.each([
+        ['5000', 5000],
+        ['-3', -3],
+        ['1.5', 1.5],
+        ['.inf', Infinity],
+        ['"007"', '007'],
+        ["'1.0'", '1.0'],
+        ['1_000', '1_000'],
+        ['true', true]
+      ])('reads %s as it is', (text, value) => {
+        expect(read(`config:\n  plain: ${text}\n`).plain).toBe(value);
+      });
+
+      test('keeps the text in a list and in a merged section, not of a key', () => {
+        const config = read(
+          'base: &base\n  code: 0042\nconfig:\n  <<: *base\n  list: [007, 8]\n  007: seven\n'
+        );
+
+        expect(config.code.text).toBe('0042');
+        expect(config.list[0].text).toBe('007');
+        expect(config.list[1]).toBe(8);
+        expect(Object.keys(config)).toContain('7');
+      });
+
+      test('reads the numbers of a JSON file as they are', () => {
+        fs.writeFileSync('appweaver.json', '{ "config": { "ratio": 1.0 } }');
+
+        expect(readConfigFile('./appweaver.json')!.config.ratio).toBe(1);
+      });
+    });
 
     describe('with LOG_STREAM set', () => {
       let stream: string | undefined;

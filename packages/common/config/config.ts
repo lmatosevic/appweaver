@@ -1,7 +1,7 @@
 import { Type } from 'typebox';
 import { loadConfigFromEnv, loadConfigFromFiles } from './config-loader';
 import { ConfigHelper, createConfigHelper } from './config-helper';
-import { readConfig, setRawConfig } from './define-config';
+import { readConfig, readConfigText, setRawConfig } from './define-config';
 
 /**
  * The environment the process was started with, before the `.env` files were loaded into `process.env`: a child
@@ -27,6 +27,8 @@ const configFiles = envFiles.concat(jsonFiles);
  * The typed accessors of any config key by its flattened name (`config.int('SERVER_PORT')`), including the keys no
  * section declares. The sections of `defineConfig` give the typed values of the declared keys.
  */
-const config: ConfigHelper = Object.freeze(createConfigHelper(readConfig));
+const config: ConfigHelper = Object.freeze(
+  createConfigHelper(readConfig, readConfigText)
+);
 
 export { config, configFiles, shellEnv };

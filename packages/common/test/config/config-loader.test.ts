@@ -553,6 +553,34 @@ describe('config-loader', () => {
       }
     );
 
+    test('keeps the written text of a YAML number for a string key, by its schema or under its raw key', () => {
+      process.env.NODE_ENV = 'test';
+      fs.writeFileSync(
+        path.join(tempDir, `${CONFIG_NAME}.yml`),
+        [
+          'config:',
+          '  app: { name: 007 }',
+          '  sms: { sender: +385911234567, retries: 3 }',
+          'environments:',
+          '  test:',
+          '    server: { headers: [0042, x] }',
+          ''
+        ].join('\n')
+      );
+
+      const { config } = loadConfigFromFiles(schema);
+
+      expect(config).toEqual({
+        APP_NAME: '007',
+        SERVER_HEADERS: ['0042', 'x'],
+        [`_${CONFIG_NAME}_SMS_SENDER`]: expect.objectContaining({
+          text: '+385911234567'
+        }),
+        [`_${CONFIG_NAME}_SMS_RETRIES`]: 3
+      });
+      expect(config[`_${CONFIG_NAME}_SMS_SENDER`].valueOf()).toBe(385911234567);
+    });
+
     test.each([
       ['the global file', CONFIG_NAME],
       ['the file of the environment', `${CONFIG_NAME}.test`],
