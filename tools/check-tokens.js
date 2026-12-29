@@ -1,4 +1,4 @@
-require('dotenv/config');
+require('./load-env');
 
 // Asks each service who the token belongs to, so an expired or mistyped token
 // stops the release before anything is built, versioned or published
