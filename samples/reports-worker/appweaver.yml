@@ -7,6 +7,15 @@ config:
     description: Appweaver sample - Reports worker aggregating a ledger on a schedule, without a server
   database:
     url: file:./data/reports-worker.db
+  # The report files are kept in a bucket instead of the disk of the worker (@appweaver/s3): the one of the S3 server
+  # of docker-compose.yml here, of AWS S3, Cloudflare R2 or any S3 service with their endpoint and keys
+  storage:
+    s3:
+      bucket: reports-worker
+      endpoint: http://${S3_HOST:-localhost}:${S3_PORT:-7070}
+      accessKeyId: ${S3_ACCESS_KEY_ID}
+      secretAccessKey: ${S3_SECRET_ACCESS_KEY}
+      forcePathStyle: true # the bucket as a path of the endpoint, not a subdomain
   # The worker has no HTTP server, so its health checks get a listener of their own
   healthCheck:
     port: 5006 # checked by docker-compose.yml too
@@ -27,7 +36,9 @@ environments:
       schemaPath: ./temp/database/schema.prisma
       migrationsDirPath: ./temp/database/migrations
       clientOutputDirPath: ./temp/database/client
+    # The tests store the report files on the local disk, without a bucket
     storage:
+      provider: local
       path: ./temp/storage
     # The tests build and archive the reports themselves, never on the schedule
     scheduler:

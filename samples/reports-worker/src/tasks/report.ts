@@ -1,13 +1,16 @@
-import { createTask } from '@appweaver/core';
+import { Storage } from '@appweaver/common';
+import { createTask, inject } from '@appweaver/core';
 import db from '@db/client';
 import { buildMissingReports } from '@/features/reports/daily-report';
 import { daysBefore, parseDate, toDate } from '@/features/reports/dates';
 import { formatAmount, formatTable } from '@/features/reports/format';
+import { storeReportFile } from '@/features/reports/report-file';
 import { combine, Summary } from '@/features/reports/summary';
 
 /**
  * Prints the daily reports of a period, building the missing ones, then the totals of the period by category, i.e.
- * `weaver run report 2026-10-01 2026-10-31`.
+ * `weaver run report 2026-10-01 2026-10-31`. With `--store` it also stores every report as a CSV file in the file
+ * storage.
  */
 export default createTask({
   description:
@@ -18,7 +21,13 @@ export default createTask({
     },
     to: { description: 'The last day, as YYYY-MM-DD (default: yesterday).' }
   },
-  run: async ({ args }) => {
+  options: {
+    store: {
+      type: 'boolean',
+      description: 'Store the reports as CSV files in the file storage.'
+    }
+  },
+  run: async ({ args, options }) => {
     const {
       from = toDate(daysBefore(new Date(), 7)),
       to = toDate(daysBefore(new Date(), 1))
@@ -76,6 +85,20 @@ export default createTask({
         ['Total', formatAmount(total.net)]
       ])
     );
+
+    if (options.store) {
+      const files: string[] = [];
+      for (const report of reports) {
+        files.push(await storeReportFile(report));
+      }
+      console.log(`\nStored in the file storage:\n${files.join('\n')}`);
+
+      // A storage serving its files itself signs a link to them, i.e. a bucket
+      const url = await inject(Storage).url(files.at(-1)!);
+      if (url) {
+        console.log(`\nThe last one is downloaded from:\n${url}`);
+      }
+    }
     return 0;
   }
 });
