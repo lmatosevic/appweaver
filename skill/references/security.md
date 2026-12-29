@@ -62,6 +62,13 @@ if `SECURITY_JWT_SECRET` is set.
   storage layer, so uploads can never overwrite the default key location
 - If `SECURITY_JWT_SECRET` is set, HMAC signing is used instead of RSA; the secret takes 32 characters or more
   (`openssl rand -base64 48`), a shorter one being brute-forced offline from any issued token
+- **Several servers**: every instance signs and verifies with the same key, and the default key files are on the
+  local disk of one of them, which a second server or a Kubernetes pod does not share (the storage directory holds
+  nothing else once the files are in a bucket, see [storage](./storage.md#running-on-several-servers)). Give the key
+  as a secret variable instead of files in the storage directory: `SECURITY_JWT_SECRET` from the secret store of the
+  platform (a Kubernetes `Secret` as an environment variable), or, to keep RS256, the same key pair mounted into
+  every instance from a secret, with `SECURITY_JWT_PUBLIC_KEY_PATH` and `SECURITY_JWT_PRIVATE_KEY_PATH` pointing at
+  it. Never commit the keys or bake them into the image
 
 ### Token lifetimes and refresh rotation
 

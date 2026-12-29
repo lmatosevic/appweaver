@@ -87,7 +87,7 @@ Common options:
 
 | Flag                     | Description                                                                                                                            | Default      |
 |--------------------------|----------------------------------------------------------------------------------------------------------------------------------------|--------------|
-| `--add <modules...>`     | Added to the default ones: `redis`, `queue`, `scheduler`, `mailer`, `sms`, `payments`, `blockchain`, `messaging`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker` | `data web`   |
+| `--add <modules...>`     | Added to the default ones: `redis`, `queue`, `scheduler`, `mailer`, `sms`, `s3`, `payments`, `blockchain`, `messaging`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker` | `data web`   |
 | `--all`                  | Add every module                                                                                                                       | false        |
 | `--exclude <modules...>` | Modules to leave out of the default ones or of `--all`                                                                                 | none         |
 | `-o, --output-dir <dir>` | Output directory (use ./ for current working directory)                                                                                | project name |
@@ -341,6 +341,7 @@ One package per library or service, each carrying the library as a dependency an
 | `@appweaver/handlebars`    | The `handlebars` template engine                                         |
 | `@appweaver/sharp`         | The `sharp` image processor of the uploads                               |
 | `@appweaver/ffmpeg`        | The `ffmpeg` audio and video processors of the uploads                   |
+| `@appweaver/s3`            | The `s3` file storage in a bucket of S3, R2, MinIO and the like          |
 
 ### `@appweaver/testing`
 

@@ -1,9 +1,11 @@
 # Storage
 
 The storage module handles file persistence: storing, streaming, and deleting binary content. The default implementation
-(`FilesystemStorage`, provider `local`) writes files to a local directory using a configurable name pattern; a module
-of another driver (i.e. a cloud storage, see [modules](./modules.md)) replaces it once enabled. The module supports
-range-based streaming for efficient large-file delivery (e.g., video, audio).
+(`FilesystemStorage`, provider `local`) writes files to a local directory using a configurable name pattern, which
+suits one machine only. The `s3` driver of `@appweaver/s3` keeps them in a bucket of AWS S3 or of an S3-compatible
+service instead, for an application on several servers or Kubernetes nodes (see [S3 storage](#s3-storage)), and a
+module of another driver (see [modules](./modules.md)) replaces the default the same way once enabled. The module
+supports range-based streaming for efficient large-file delivery (e.g., video, audio).
 
 ## Injecting Storage
 
@@ -50,7 +52,8 @@ const fileId = await storage.store(upload.filename, upload.file, {
 
 Returns a URL the clients download the file from directly, i.e. a signed URL of a cloud storage valid for
 `options.expiresIn` milliseconds, or `null` (the default, and the `local` storage) to stream the file through the
-server. The files route redirects (`302`) to the URL when there is one.
+server. The files route redirects (`302`) to the URL when there is one, as with the `s3` storage unless
+`STORAGE_S3_SIGNED_URLS` is `false`.
 
 ---
 
@@ -171,7 +174,7 @@ time are rejected with a `400` error.
 | `STORAGE_NAME_PATTERN`       | `string`   | `'{name}-{hash}.{extension}'` | Template for deriving the stored file name                                                     |
 | `STORAGE_CACHE_TTL`          | duration   | `86400000`                    | Cache TTL for storage responses, milliseconds or a duration string (24h)                       |
 | `STORAGE_FILES_ROUTE_PREFIX` | `string`   | `/files`                      | URL prefix for file access routes.                                                             |
-| `STORAGE_PROVIDER`           | `string`   | `'auto'`                      | `auto` (`local` unless another storage driver is enabled), `local`, `none`, or a module path   |
+| `STORAGE_PROVIDER`           | `string`   | `'auto'`                      | `auto` (`s3` with `@appweaver/s3`, otherwise `local`), `local`, `s3`, `none`, or a module path |
 | `IMAGE_PROVIDER`             | `string`   | `'auto'`                      | `auto` (`sharp` with `@appweaver/sharp`, otherwise none), `sharp`, `none`, or a module path    |
 | `AUDIO_PROVIDER`             | `string`   | `'auto'`                      | `auto` (`ffmpeg` with `@appweaver/ffmpeg`, otherwise none), `ffmpeg`, `none`, or a module path |
 | `VIDEO_PROVIDER`             | `string`   | `'auto'`                      | `auto` (`ffmpeg` with `@appweaver/ffmpeg`, otherwise none), `ffmpeg`, `none`, or a module path |
@@ -189,6 +192,99 @@ time are rejected with a `400` error.
   }
 }
 ```
+
+---
+
+## S3 storage
+
+The `local` storage keeps the files on the disk of one machine: a second server or pod does not see them, and they are
+lost with the disk. `@appweaver/s3` stores them in a bucket instead, read and written by every instance:
+
+```sh
+npm install @appweaver/s3     # or: weaver module add s3
+```
+
+Its `s3` driver (`S3Storage`) is selected by `STORAGE_PROVIDER=auto` once the package is installed, and speaks the S3
+API through the AWS SDK, so the same driver serves:
+
+| Service                                                 | Config                                                                                                                                                        |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AWS S3                                                  | `bucket`, `region`, and the keys, or none of them on the IAM role of the pod (EKS IRSA, Pod Identity), the instance or the task                               |
+| Cloudflare R2                                           | `endpoint: 'https://<account-id>.r2.cloudflarestorage.com'`, `region: 'auto'`, the keys of an R2 API token                                                    |
+| MinIO                                                   | `endpoint` of the server, `forcePathStyle: true`, its keys, and `signedUrls: false` when the clients cannot reach it                                          |
+| Google Cloud Storage                                    | `endpoint: 'https://storage.googleapis.com'`, `region: 'auto'`, the HMAC keys of a service account (the interoperability API, not the native GCS credentials) |
+| DigitalOcean Spaces, Backblaze B2, Wasabi, Ceph, others | `endpoint` and `region` of the service, its keys                                                                                                              |
+
+Azure Blob Storage has no S3 API, and needs a driver of its own (see [modules](./modules.md#example-a-google-cloud-storage-driver)).
+
+```json
+{
+  "config": {
+    "storage": {
+      "s3": {
+        "bucket": "app-files",
+        "region": "eu-central-1",
+        "accessKeyId": "${S3_ACCESS_KEY_ID}",
+        "secretAccessKey": "${S3_SECRET_ACCESS_KEY}"
+      }
+    }
+  },
+  "environments": {
+    "dev": { "storage": { "provider": "local" } },
+    "test": { "storage": { "provider": "local" } }
+  }
+}
+```
+
+The same as environment variables: `STORAGE_S3_BUCKET`, `STORAGE_S3_REGION`, `STORAGE_S3_ACCESS_KEY_ID`,
+`STORAGE_S3_SECRET_ACCESS_KEY`, with every key in [configuration](./configuration.md#s3-storage-storage_s3_). The
+section is read only while the driver is selected, so the `dev` and `test` environments above keep the `local`
+storage without a bucket.
+
+- **Bucket**: created beforehand, the application never creates it. The driver needs `s3:GetObject`, `s3:PutObject`,
+  `s3:DeleteObject` and `s3:AbortMultipartUpload` on its objects, and `s3:ListBucket` on the bucket (the health check,
+  and telling a missing file from a denied one). It can stay private: the files are read through the application or
+  a signed URL.
+- **Object keys**: a file is stored under the name the `local` storage keeps it by (`STORAGE_NAME_PATTERN`), after
+  `STORAGE_S3_PREFIX` when set, so the `File` records, the file routes and `FileService` work unchanged. The
+  existing files of a `local` storage are moved by copying the directory, without the JWT keys:
+
+  ```sh
+  aws s3 sync ./storage s3://app-files/ --exclude "__keys__/*"
+  ```
+
+- **Uploads**: streamed through the server into the bucket in parts of 5 MB (a multipart upload, about 50 GB at
+  most), so a large file is stored without being held in memory, with its MIME type as the `Content-Type` of the
+  object.
+- **Downloads**: the file routes check the access as before, then redirect (`302`) to a signed URL of the object valid
+  for `STORAGE_URL_TTL` (15 minutes, 7 days at most), so the bytes go from the bucket to the client and not through
+  the servers. The file is then served by the bucket, on its origin: with the stored `Content-Type` and byte ranges,
+  but without the headers of the file routes (the content security policy, `Cache-Control` of `STORAGE_CACHE_TTL`),
+  and a script reading it with `fetch` needs a CORS rule on the bucket. `STORAGE_S3_SIGNED_URLS=false` streams the
+  files through the server as the `local` storage does, with those headers: for a bucket the clients cannot reach, or
+  files a CDN in front of the API caches.
+- **Health**: the `storage` health check asks for the bucket (`HeadBucket`). A bucket that cannot be reached at the
+  start is logged, not fatal: the check is down until it answers.
+- **Processing**: the image, audio and video processing and the background processing read and write through the
+  storage, so they work on any instance. Their temporary files stay on the local disk of the instance
+  (`STORAGE_PROCESSING_TEMP_DIR`).
+- **Tests**: keep `storage.provider: 'local'` in the `test` environment, whose storage directory `weaver test setup`
+  and `weaver test reset` manage.
+
+### Running on several servers
+
+With the files in a bucket, nothing an instance needs is left on its own disk, with one exception to move:
+
+- **JWT keys**: the RSA key files default to `./storage/__keys__/`, on the local disk, and every instance must sign
+  and verify with the same key. On several servers set the signing key as a secret variable instead of files in the
+  storage directory: `SECURITY_JWT_SECRET` (32 characters or more, `openssl rand -base64 48`) from the secret store
+  of the platform, i.e. a Kubernetes `Secret` exposed as an environment variable. To keep RS256, mount the same key
+  pair into every instance from a secret (a `Secret` volume) and point `SECURITY_JWT_PUBLIC_KEY_PATH` and
+  `SECURITY_JWT_PRIVATE_KEY_PATH` at it. Never rely on generated keys there: outside the `dev`, `local` and `test`
+  environments the application fails to start without the keys or the secret (see
+  [security](./security.md#key-management)).
+- **Other shared state**: the cache, the rate limits, the refresh tokens and the queue of several instances need
+  `@appweaver/redis` (and `@appweaver/bullmq`), see [modules](./modules.md).
 
 ---
 

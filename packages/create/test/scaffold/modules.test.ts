@@ -28,7 +28,7 @@ describe('modules', () => {
 
     test('rejects an unknown module', () => {
       expect(() => parseModuleNames(['redis', 'cron'])).toThrow(
-        'Unknown module: cron. Must be one of following: data, web, redis, queue, scheduler, mailer, sms, payments, blockchain, messaging, templates, locales, timeseries, telemetry, realtime, ai, mcp, docker.'
+        'Unknown module: cron. Must be one of following: data, web, redis, queue, scheduler, mailer, sms, s3, payments, blockchain, messaging, templates, locales, timeseries, telemetry, realtime, ai, mcp, docker.'
       );
     });
   });

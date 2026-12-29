@@ -30,6 +30,7 @@ const lockedPackages = [
   'handlebars',
   'sharp',
   'ffmpeg',
+  's3',
   'skill',
   'twilio',
   'opentelemetry',

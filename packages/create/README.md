@@ -20,7 +20,7 @@
 `@appweaver/create` scaffolds a ready-to-run [Appweaver](https://github.com/lmatosevic/appweaver) project for Node or
 Bun in one command: the source layout, the configuration files per environment, a seeded admin user, the test setup,
 the agent skill files for the chosen AI agent, and the modules you pick (database, HTTP server, Redis, queue,
-scheduler, mailer, SMS, payments, blockchain, messaging, templates, locales, time series, telemetry, realtime, AI, MCP, Docker
+scheduler, mailer, SMS, S3 file storage, payments, blockchain, messaging, templates, locales, time series, telemetry, realtime, AI, MCP, Docker
 files). It also creates [module packages](#module-packages), the drivers and features published to npm.
 
 ## Usage
@@ -95,6 +95,7 @@ refused). A module installs its packages, and a module required by an added one 
 | `scheduler`      | `@appweaver/cron`                                                                                                 | scheduler disabled                          |
 | `mailer`         | `@appweaver/nodemailer`, the account email templates with `templates`, their texts with `locales`                 | mailer disabled                             |
 | `sms`            | `@appweaver/twilio`, the `json` SMS sender in dev and test, the Twilio keys of `.env`                             | SMS 2FA and phone verification disabled     |
+| `s3`             | `@appweaver/s3`, the `local` storage in dev and test, the bucket keys of `.env`                                   | files on the local disk of one machine      |
 | `payments`       | `@appweaver/payments`, `@appweaver/stripe`, requires `data`, the Stripe keys of `.env`, `fake` gateway in test    | no online payments                          |
 | `blockchain`     | `@appweaver/blockchain`, `@appweaver/ethereum`, the network and wallet keys of `.env`, `mock` network in test     | no blockchain integration                   |
 | `messaging`      | `@appweaver/messaging`, `@appweaver/imap`, the mailbox keys of `.env`, nothing received in test but what it reads | no received emails or messages              |

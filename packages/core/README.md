@@ -43,6 +43,7 @@ Everything else is a package of its own, added when the application needs it:
 | Redis, a persistent queue, cron    | `@appweaver/redis`, `@appweaver/bullmq`, `@appweaver/cron`                                         |
 | Emails, SMS, templates             | `@appweaver/nodemailer`, `@appweaver/twilio`, `@appweaver/handlebars`                              |
 | Processed uploads                  | `@appweaver/sharp` (images), `@appweaver/ffmpeg` (audio, video)                                    |
+| Files in a bucket, not on one disk | `@appweaver/s3` (AWS S3, Cloudflare R2, MinIO, ...)                                                |
 | Realtime, MCP, AI models           | `@appweaver/realtime`, `@appweaver/mcp`, `@appweaver/ai` with `@appweaver/openai`                  |
 | Payments, blockchain               | `@appweaver/payments` with `@appweaver/stripe`, `@appweaver/blockchain` with `@appweaver/ethereum` |
 | Telemetry                          | `@appweaver/opentelemetry`                                                                         |

@@ -111,8 +111,8 @@ const normalize = (file: string) =>
     .replace(/^\.(\/|$)/, '')
     .replace(/\/$/, '');
 
-// The combinations double with every module, and take about 2 minutes on a runner of the CI
-const COMBINATIONS_TIMEOUT = 300_000;
+// The combinations double with every module, and take about 4 minutes on a runner of the CI
+const COMBINATIONS_TIMEOUT = 600_000;
 
 describe('apply-modules', () => {
   let tempDir: string;
@@ -350,7 +350,8 @@ describe('apply-modules', () => {
           'redis',
           'templates',
           'mailer',
-          'sms'
+          'sms',
+          's3'
         );
         await add(added, 'data', 'scheduler', 'queue', 'web');
         await add(

@@ -27,6 +27,7 @@ import opentelemetry from '@appweaver/opentelemetry/module';
 import payments from '@appweaver/payments/module';
 import realtime from '@appweaver/realtime/module';
 import redis from '@appweaver/redis/module';
+import s3 from '@appweaver/s3/module';
 import sharp from '@appweaver/sharp/module';
 import twilio from '@appweaver/twilio/module';
 import web from '@appweaver/web/module';
@@ -56,7 +57,8 @@ const modules = [
   realtime,
   handlebars,
   sharp,
-  ffmpeg
+  ffmpeg,
+  s3
 ];
 
 type Key = {

@@ -53,6 +53,9 @@
       "path": "./redis/tsconfig.build.json"
     },
     {
+      "path": "./s3/tsconfig.build.json"
+    },
+    {
       "path": "./sharp/tsconfig.build.json"
     },
     {

@@ -114,7 +114,7 @@ testStorageContract('GcsStorage', () => new GcsStorage());
 The suites use the `describe`, `test`, `beforeEach`, `afterEach` and `expect` globals, so they run under Jest, Vitest
 (with `globals: true`) and Bun (from its `bun:test` module, since Bun gives them to the test files alone). The drivers
 of the framework run them too (`InMemory`, `RedisMemory`, `MemoryPubSub`, `RedisPubSub`, `FilesystemStorage`,
-`MemoryQueue`, `CronScheduler`, `JsonMailer`, `SmtpMailer`, `JsonSms`, `TwilioSms`, `MemoryTimeSeries`,
+`S3Storage`, `MemoryQueue`, `CronScheduler`, `JsonMailer`, `SmtpMailer`, `JsonSms`, `TwilioSms`, `MemoryTimeSeries`,
 `DatabaseTimeSeries`, `TimescaleTimeSeries`, `MockAiDriver`, `OpenAiDriver`, `FakePaymentGateway`, `StripeGateway`,
 `MockBlockchainDriver`, `EthereumDriver`, `MemoryMessageChannel`, `ImapChannel`, `TwilioChannel`), and so does the test of a module package created with
 `npm create @appweaver module` (`--contract storage`, `mailer` or `sms`). Run a driver of a remote service against a

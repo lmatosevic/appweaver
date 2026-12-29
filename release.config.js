@@ -15,6 +15,7 @@ const packages = [
   'handlebars',
   'sharp',
   'ffmpeg',
+  's3',
   'skill',
   'twilio',
   'opentelemetry',
