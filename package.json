@@ -179,6 +179,7 @@
     "unrs-resolver": true,
     "@prisma/engines": true,
     "@swc/core": true,
-    "esbuild": false
+    "esbuild": false,
+    "fsevents": false
   }
 }
