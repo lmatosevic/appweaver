@@ -1,5 +1,3 @@
-// fkill is ESM only, and the check loads the schema generation, never run here
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
 const checkSqlDrops = jest.fn<
   Promise<{ code: number; models: object }>,
   any[]

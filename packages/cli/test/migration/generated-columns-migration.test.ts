@@ -6,8 +6,6 @@ import { configOverrides, ResourceModel } from '@appweaver/common';
 const runProcess = jest.fn<Promise<number>, any[]>();
 const runProcessOutput = jest.fn();
 
-// fkill is ESM only, and the tests never kill a process
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('../../utils', () => ({
   ...jest.requireActual('../../utils'),
   runProcess: (...args: any[]) => runProcess(...args),

@@ -25,8 +25,7 @@ jest.mock('@appweaver/common', () => {
   return actual;
 });
 
-// Only the process spawning is stubbed, the path helpers stay real. The utils
-// barrel is mocked directly to keep `fkill` (ESM only) out of the test runtime.
+// Only the process spawning is stubbed, the path helpers stay real
 jest.mock('../../utils', () => {
   const pathUtil = jest.requireActual('../../utils/path-util');
   return {

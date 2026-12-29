@@ -3,8 +3,7 @@ jest.mock('@appweaver/core', () => ({
   createApp: jest.fn(),
   createSeeder: jest.fn()
 }));
-// fkill and prettier are ESM only
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
+// prettier is ESM only
 jest.mock('prettier', () => ({
   __esModule: true,
   default: { format: jest.fn(), resolveConfig: jest.fn() }

@@ -10,8 +10,6 @@ const validateRelations = jest.fn();
 const buildPrismaSchema = jest.fn();
 const withExternalTables = jest.fn();
 
-// fkill is ESM only, and the tests never kill a process
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('../../utils', () => ({
   ...jest.requireActual('../../utils'),
   loadModels: (...args: any[]) => loadModels(...args),

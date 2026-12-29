@@ -1,6 +1,3 @@
-// fkill is ESM only, and the tests never kill a process
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
-
 import {
   assertTestDatabase,
   isTestDatabase

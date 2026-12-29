@@ -3,8 +3,6 @@ import { configOverrides, Runtime } from '@appweaver/common';
 import { startProject } from '../../start/start-project';
 import { isBunProcess, runProcess } from '../../utils';
 
-// fkill is an ESM-only dependency of the process helper, which the tests never call
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('../../utils', () => ({
   ...jest.requireActual('../../utils'),
   isBunProcess: jest.fn(() => false),

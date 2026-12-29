@@ -1,5 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
-import fkill from 'fkill';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { config, appConfig, shellEnv } from '@appweaver/common';
 
 /**
@@ -47,7 +46,7 @@ export function runProcess(
 
       aborted = true;
       try {
-        await fkill(child.pid, { force: true, tree: true });
+        await killProcess(child.pid);
       } catch (e) {
         if (!isProcessGoneError(e, child.pid)) {
           console.error('Failed to kill process:', e);
@@ -107,19 +106,36 @@ export function runProcessOutput(
 }
 
 /**
- * Whether killing failed only because the processes had already exited, which
- * leaves them exactly as the kill intended. A process exiting between the
- * existence check of fkill and the kill fails with the message of `taskkill`
- * on Windows, localized, so a process no longer running counts as gone too.
+ * Kills a process at once. On Windows the command runs as a child of its
+ * shell, so the processes it started are killed with it.
+ */
+async function killProcess(pid: number): Promise<void> {
+  if (process.platform !== 'win32') {
+    process.kill(pid, 'SIGKILL');
+    return;
+  }
+
+  await new Promise<void>((resolve, reject) => {
+    execFile(
+      'taskkill',
+      ['/pid', String(pid), '/t', '/f'],
+      { windowsHide: true },
+      (error, _stdout, stderr) =>
+        error ? reject(new Error(stderr.trim() || error.message)) : resolve()
+    );
+  });
+}
+
+/**
+ * Whether killing failed only because the process had already exited, which
+ * leaves it exactly as the kill intended. A process exiting right before the
+ * kill fails it with the message of `taskkill` on Windows, localized, so a
+ * process no longer running counts as gone too.
  */
 function isProcessGoneError(error: unknown, pid: number): boolean {
   return (
-    error instanceof AggregateError &&
-    error.errors.length > 0 &&
-    (error.errors.every((message) =>
-      /doesn't exist|not found|no running instance/.test(String(message))
-    ) ||
-      !isProcessRunning(pid))
+    /not found|no running instance/.test(String(error)) ||
+    !isProcessRunning(pid)
   );
 }
 

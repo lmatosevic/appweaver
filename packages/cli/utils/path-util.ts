@@ -1,6 +1,5 @@
 import path from 'node:path';
 import fsp from 'node:fs/promises';
-import { rimraf } from 'rimraf';
 
 /**
  * Computes the relative path from the directory of the first path to the other path.
@@ -72,11 +71,14 @@ export async function rimrafPath(
   quiet: boolean = false
 ): Promise<boolean> {
   try {
-    const result = await rimraf(path, { maxRetries: 10, retryDelay: 100 });
-    if (!result && !quiet) {
-      console.error(`Unable to remove path: ${path}`);
-    }
-    return result;
+    // A busy path is tried again, as on Windows while a process still holds it
+    await fsp.rm(path, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100
+    });
+    return true;
   } catch (error) {
     if (!quiet) {
       console.error(`Error removing path: ${path}`, error);

@@ -4,7 +4,7 @@ import { context } from '@appweaver/core/internal';
 import { linkModels, resetContext } from '@appweaver/testing';
 import manifest from '../../module';
 
-// The utils barrel of the CLI loads `fkill` (ESM only), which the schema builder never calls
+// The schema builder runs no process, only the path helpers of the CLI stay real
 jest.mock('../../../cli/utils', () => {
   const pathUtil = jest.requireActual('../../../cli/utils/path-util');
   return {
