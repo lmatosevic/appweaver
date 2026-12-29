@@ -1,3 +1,10 @@
+## [3.8.2](https://github.com/lmatosevic/appweaver/compare/v3.8.1...v3.8.2) (2026-12-29)
+
+### Bug Fixes
+
+* deny the install script of fsevents ([f3f9480](https://github.com/lmatosevic/appweaver/commit/f3f94803c0e984280251a7ca8f59d73611171533))
+* dev server watch mode no longer restarts without a change on macOS ([fe6b297](https://github.com/lmatosevic/appweaver/commit/fe6b2971f02b12aa367ad3e48b79b4eeb2c61065))
+
 ## [3.8.1](https://github.com/lmatosevic/appweaver/compare/v3.8.0...v3.8.1) (2026-12-29)
 
 ### Bug Fixes

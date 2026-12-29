@@ -1,6 +1,6 @@
 {
   "name": "@appweaver/redis",
-  "version": "3.8.1",
+  "version": "3.8.2",
   "description": "Appweaver - the backend framework for AI-first development (@redis)",
   "author": "Luka Matosevic",
   "license": "MIT",
