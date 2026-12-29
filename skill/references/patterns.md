@@ -178,10 +178,10 @@ bun run seed
 
 **Install scripts:** npm 12+ blocks dependency install scripts by default. The scaffolded `package.json` ships an
 `allowScripts` field (Bun: `trustedDependencies`) covering the packages Appweaver needs to build. Without it,
-`npm install` skips the native builds and `weaver generate` fails. It also denies (`false`) `@parcel/watcher`, which
-Jest pulls in with prebuilt binaries, so its fallback native build is never needed. To approve a newly added
-dependency, run `npm install-scripts approve <pkg>`, or `npm deny-scripts <pkg>` to silence the warning for one that
-does not need its script; both write the entry to the root `package.json`. Note that a `package.json`
+`npm install` skips the native builds and `weaver generate` fails. It also denies (`false`) `@parcel/watcher` and
+`fsevents` (macOS only), which come with prebuilt binaries, so their native build is never needed. To approve a newly
+added dependency, run `npm install-scripts approve <pkg>`, or `npm install-scripts deny <pkg>` to silence the warning
+for one that does not need its script; both write the entry to the root `package.json`. Note that a `package.json`
 `allowScripts` field makes npm ignore `.npmrc` `allow-scripts` entirely.
 
 ## Creating and starting the application server

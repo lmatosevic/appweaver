@@ -31,6 +31,7 @@
     "@prisma/engines": true,
     "@swc/core": true,
     "esbuild": false,
+    "fsevents": false,
     "msgpackr-extract": true,
     "prisma": true,
     "unrs-resolver": true
