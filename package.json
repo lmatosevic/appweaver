@@ -171,11 +171,13 @@
       "@types/bun": "1.4.2"
     },
     "overrides": {
-      "effect": "3.22.5"
+      "effect": "3.22.5",
+      "mysql2": "3.26.1"
     }
   },
   "overrides": {
-    "effect": "3.22.5"
+    "effect": "3.22.5",
+    "mysql2": "3.26.1"
   },
   "allowScripts": {
     "@parcel/watcher": false,
