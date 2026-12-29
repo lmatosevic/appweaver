@@ -32,7 +32,11 @@ weaver build [options]
 
 1. Removes the build directory (`APP_BUILD_PATH`, `./dist` by default).
 2. Runs `tsc -p <project>`.
-3. Runs `tsc-alias` to resolve path aliases in emitted JS.
+3. Replaces the path aliases in the emitted JS and declarations with relative paths (`resolvePathAliases` of
+   `utils/path-alias-util.ts`): the `paths` and the `baseUrl` of the project config file and the files it extends
+   (`utils/tsconfig-util.ts`), matched as the compiler matches them. An import whose file is not in the output, a
+   package for example, is left as it is. The compiler emits a project with type errors too, so the aliases are
+   replaced whatever its exit code, which the command exits with.
 
 ---
 

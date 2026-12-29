@@ -1,9 +1,8 @@
 import path from 'node:path';
-import { replaceTscAliasPaths } from 'tsc-alias';
 import { Runtime, appConfig } from '@appweaver/common';
 import { localeConfig } from '@appweaver/core/config';
 import { templateConfig } from '@appweaver/core/config';
-import { isBunProcess, runProcess } from '../utils';
+import { isBunProcess, resolvePathAliases, runProcess } from '../utils';
 import { watchTsc } from './tsc-watcher';
 import { watchPaths } from './watch-paths';
 
@@ -122,7 +121,14 @@ async function watchNodeProject(
     // Resolve the import aliases of each successful compilation, then restart
     onSuccess: () => {
       compiled = true;
-      void restart(() => replaceTscAliasPaths({ configFile: projectFile }));
+      void restart(async () => {
+        try {
+          await resolvePathAliases(projectFile);
+        } catch (e) {
+          console.error((e as Error).message);
+          compiled = false;
+        }
+      });
     },
     // Any compilation error aborts the previously started process
     onErrors: () => {

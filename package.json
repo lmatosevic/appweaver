@@ -22,7 +22,7 @@
   "scripts": {
     "clean:packages": "node tools/clean.js \"packages/**/dist\"",
     "clean:modules": "node tools/clean.js node_modules/@appweaver",
-    "resolve:esm": "tsc-alias -p packages/client/tsconfig.esm.json --resolve-full-paths",
+    "resolve:esm": "node tools/resolve-esm.js",
     "prebuild": "npm run clean:packages",
     "build": "node node_modules/typescript-native/bin/tsc -b -v packages",
     "postbuild": "npm run resolve:esm && npm run clean:modules && node tools/copy-packages.js",
@@ -141,7 +141,6 @@
     "prettier": "3.8.4",
     "react-dom": "19.3.1",
     "semantic-release": "25.0.8",
-    "tsc-alias": "1.8.17",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0",

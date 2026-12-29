@@ -1,14 +1,9 @@
 import path from 'node:path';
-import { replaceTscAliasPaths } from 'tsc-alias';
 import { configOverrides, Runtime } from '@appweaver/common';
 import { startProject } from '../../start/start-project';
 import { type TscWatchHandlers, watchTsc } from '../../start/tsc-watcher';
 import { watchPaths } from '../../start/watch-paths';
-import { isBunProcess, runProcess } from '../../utils';
-
-jest.mock('tsc-alias', () => ({
-  replaceTscAliasPaths: jest.fn(async () => undefined)
-}));
+import { isBunProcess, resolvePathAliases, runProcess } from '../../utils';
 
 jest.mock('../../start/tsc-watcher', () => ({ watchTsc: jest.fn() }));
 
@@ -17,6 +12,7 @@ jest.mock('../../start/watch-paths', () => ({ watchPaths: jest.fn() }));
 jest.mock('../../utils', () => ({
   ...jest.requireActual('../../utils'),
   isBunProcess: jest.fn(() => false),
+  resolvePathAliases: jest.fn(async () => 0),
   runProcess: jest.fn(async () => 0)
 }));
 
@@ -24,8 +20,8 @@ const mockRunProcess = runProcess as jest.MockedFunction<typeof runProcess>;
 const mockIsBunProcess = isBunProcess as jest.MockedFunction<
   typeof isBunProcess
 >;
-const mockResolveAliases = replaceTscAliasPaths as jest.MockedFunction<
-  typeof replaceTscAliasPaths
+const mockResolveAliases = resolvePathAliases as jest.MockedFunction<
+  typeof resolvePathAliases
 >;
 const mockWatchTsc = watchTsc as jest.MockedFunction<typeof watchTsc>;
 const mockWatchPaths = watchPaths as jest.MockedFunction<typeof watchPaths>;
@@ -151,6 +147,7 @@ describe('start-project', () => {
       const order: string[] = [];
       mockResolveAliases.mockImplementationOnce(async () => {
         order.push('aliases');
+        return 1;
       });
 
       compiler.onStarted();
@@ -159,9 +156,7 @@ describe('start-project', () => {
       order.push(`start ${mockRunProcess.mock.calls.length}`);
 
       expect(order).toEqual(['aliases', 'start 1']);
-      expect(mockResolveAliases).toHaveBeenCalledWith({
-        configFile: 'tsconfig.build.json'
-      });
+      expect(mockResolveAliases).toHaveBeenCalledWith('tsconfig.build.json');
       expect(mockRunProcess).toHaveBeenCalledWith('node', [mainFile], {
         signal: expect.any(AbortSignal)
       });
@@ -195,7 +190,7 @@ describe('start-project', () => {
     test('does not start the application of a compilation another one replaced', async () => {
       let resolved: () => void = () => undefined;
       mockResolveAliases.mockImplementationOnce(
-        () => new Promise<void>((resolve) => (resolved = resolve))
+        () => new Promise<number>((resolve) => (resolved = () => resolve(0)))
       );
 
       compiler.onSuccess();
@@ -205,6 +200,29 @@ describe('start-project', () => {
       await settle();
 
       expect(mockRunProcess).not.toHaveBeenCalled();
+    });
+
+    test('does not start an application whose aliases could not be resolved', async () => {
+      const error = jest
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      mockResolveAliases.mockRejectedValueOnce(
+        new Error('compilerOptions.outDir is not set in tsconfig.build.json')
+      );
+
+      compiler.onSuccess();
+      await settle();
+
+      expect(error).toHaveBeenCalledWith(
+        'compilerOptions.outDir is not set in tsconfig.build.json'
+      );
+      expect(mockRunProcess).not.toHaveBeenCalled();
+      error.mockRestore();
+
+      compiler.onStarted();
+      compiler.onSuccess();
+      await settle();
+      expect(mockRunProcess).toHaveBeenCalledTimes(1);
     });
 
     test('restarts the application on a change of a runtime file', async () => {

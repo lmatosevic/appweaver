@@ -11,7 +11,7 @@ The project is a TypeScript monorepo using `tsc -b` for builds.
 - **Building**: Run `npm run build` from the root. This performs:
   - `prebuild`: Removes the `dist` folders of all packages (`clean:packages`).
   - `tsc -b -v packages`: Incremental build of all packages.
-  - `postbuild`: Resolves the path aliases of the client's ESM output (`resolve:esm`), cleans
+  - `postbuild`: Gives the imports of the client's ESM output their file extensions (`resolve:esm`), cleans
     `node_modules/@appweaver` (`clean:modules`), and copies the built packages there via `tools/copy-packages.js` to
     allow packages and samples to reference each other during development.
 - **Rebuilding**: there is no watch script. Rerun `npm run build`, or run `node tools/copy-packages.js` after a manual

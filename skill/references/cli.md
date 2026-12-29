@@ -55,6 +55,10 @@ Build the application.
 | `-p, --project <path>` | TypeScript project config file | `tsconfig.build.json` |
 | `-h, --help`           | Output usage information       |                       |
 
+Compiles the project with `tsc` into the build directory, then replaces the path aliases of the compiled files (the
+`paths` of the project config file, `@/users/model`) with the relative paths Node loads (`./users/model`). `weaver
+start --watch` does the same after every compilation.
+
 ---
 
 ## `weaver config`

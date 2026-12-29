@@ -54,7 +54,6 @@
     "@appweaver/create": "^3.0.0",
     "commander": "15.0.0",
     "prettier": "3.8.4",
-    "tsc-alias": "1.8.17",
     "tsx": "4.23.15",
     "typebox": "1.4.7"
   },
