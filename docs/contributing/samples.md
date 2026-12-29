@@ -50,7 +50,7 @@ weaver start --watch      # or: npm run dev
 ```
 
 - **`weaver start`** runs `node ./dist/src/main.js`.
-- **`weaver start --watch`** uses `tsc-watch` to recompile on file changes, resolves path aliases with `tsc-alias`, and
+- **`weaver start --watch`** runs `tsc --watch` to recompile on file changes, resolves path aliases with `tsc-alias`, and
   restarts the server on each successful build, and on each change of a file in `templates/` or `locales/`.
 
 ### Environment-based configuration

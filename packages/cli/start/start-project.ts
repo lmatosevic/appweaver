@@ -1,10 +1,10 @@
 import path from 'node:path';
-import { TscWatchClient } from 'tsc-watch/client';
 import { replaceTscAliasPaths } from 'tsc-alias';
 import { Runtime, appConfig } from '@appweaver/common';
 import { localeConfig } from '@appweaver/core/config';
 import { templateConfig } from '@appweaver/core/config';
 import { isBunProcess, runProcess } from '../utils';
+import { watchTsc } from './tsc-watcher';
 import { watchPaths } from './watch-paths';
 
 /** Directories read at runtime, which tsc does not watch. */
@@ -75,7 +75,8 @@ async function startBunProject(
 /**
  * Watches the specified Node.js project for changes, recompiles TypeScript files, replaces aliases in import paths,
  * and restarts the main application process upon successful compilation, or when a template or translation file
- * changes while the last compilation succeeded.
+ * changes while the last compilation succeeded. A compiler stopping by itself stops the application and the watching,
+ * and its exit code fails the command.
  *
  * @param {string} mainFilePath - The entry point of the application that will be executed after each successful
  * compilation.
@@ -91,7 +92,6 @@ async function watchNodeProject(
   let compiled = false;
   let restarting: Promise<void> = Promise.resolve();
   let cleanedUp = false;
-  const watch = new TscWatchClient();
 
   // Serialized, so a compilation and a file change never start two processes
   const restart = (beforeStart?: () => Promise<void>) => {
@@ -115,20 +115,27 @@ async function watchNodeProject(
     return restarting;
   };
 
-  watch.on('started', () => {
-    compiled = false;
-  });
-
-  // Resolve the import aliases of each successful compilation, then restart
-  watch.on('success', async () => {
-    compiled = true;
-    await restart(() => replaceTscAliasPaths({ configFile: projectFile }));
-  });
-
-  // Handler for any compilation error to abort previously started process
-  watch.on('compile_errors', () => {
-    compiled = false;
-    abortController?.abort();
+  const compiler = watchTsc(projectFile, {
+    onStarted: () => {
+      compiled = false;
+    },
+    // Resolve the import aliases of each successful compilation, then restart
+    onSuccess: () => {
+      compiled = true;
+      void restart(() => replaceTscAliasPaths({ configFile: projectFile }));
+    },
+    // Any compilation error aborts the previously started process
+    onErrors: () => {
+      compiled = false;
+      abortController?.abort();
+    },
+    // A compiler that stopped by itself compiles no change, i.e. without its config file
+    onExit: (code) => {
+      cleanup();
+      if (code) {
+        process.exitCode = code;
+      }
+    }
   });
 
   // Restart on template and translation changes while the last build succeeded
@@ -146,15 +153,13 @@ async function watchNodeProject(
     cleanedUp = true;
     fileWatcher.abort();
     abortController?.abort();
-    watch.kill();
+    compiler.kill();
   };
 
   // When process is terminated in any way, all processes should be aborted
   process.on('SIGINT', cleanup);
   process.on('SIGTERM', cleanup);
   process.on('exit', cleanup);
-
-  watch.start('-p', projectFile);
 }
 
 /**
