@@ -1,31 +1,7 @@
-// fkill is an ESM only package that cannot be loaded by the CommonJS test
-// runtime, so process killing is stubbed and asserted through the mock.
-jest.mock('fkill', () => ({
-  __esModule: true,
-  default: jest.fn(async (pid: number) => {
-    try {
-      // Windows has no exec, the command runs as a child of the shell, so kill
-      // the tree the way fkill does
-      if (process.platform === 'win32') {
-        const { execSync } =
-          jest.requireActual<typeof import('node:child_process')>(
-            'node:child_process'
-          );
-        execSync(`taskkill /pid ${pid} /t /f`, { stdio: 'ignore' });
-      } else {
-        process.kill(pid);
-      }
-    } catch {
-      // the process already exited
-    }
-  })
-}));
-
 import childProcess, { type SpawnSyncReturns } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import fkill from 'fkill';
 import { appConfig } from '@appweaver/common';
 import { databaseConfig } from '@appweaver/data/config';
 import {
@@ -109,6 +85,8 @@ describe('process-util', () => {
     });
 
     test('kills the running process and resolves with 0 on abort', async () => {
+      const kill = jest.spyOn(process, 'kill');
+      const execFile = jest.spyOn(childProcess, 'execFile');
       const controller = new AbortController();
 
       const promise = runProcess(
@@ -120,10 +98,13 @@ describe('process-util', () => {
       setTimeout(() => controller.abort(), 200);
 
       await expect(promise).resolves.toBe(0);
-      expect(fkill).toHaveBeenCalledWith(expect.any(Number), {
-        force: true,
-        tree: true
-      });
+      // Windows has no exec, the command runs as a child of the shell, so the tree is killed there
+      const windows = process.platform === 'win32';
+      expect(
+        windows
+          ? execFile.mock.calls.map(([file, args]) => [file, ...args!.slice(2)])
+          : kill.mock.calls.map(([, signal]) => signal)
+      ).toEqual(windows ? [['taskkill', '/t', '/f']] : ['SIGKILL']);
     }, 30000);
 
     test('kills the command itself rather than only its shell on abort', async () => {
@@ -171,6 +152,13 @@ describe('process-util', () => {
     }, 30000);
 
     describe('when the abort races the exit of the process', () => {
+      const platform = process.platform;
+      const realKill = process.kill.bind(process);
+
+      afterEach(() => {
+        Object.defineProperty(process, 'platform', { value: platform });
+      });
+
       const running = (controller: AbortController) =>
         runProcess(
           'node',
@@ -181,53 +169,52 @@ describe('process-util', () => {
           }
         );
 
-      const failKill = (reason: string) =>
-        jest
-          .mocked(fkill)
-          .mockRejectedValueOnce(
-            new AggregateError(
-              [`Killing process 1 failed: ${reason}`],
-              'Failed to kill processes'
-            )
-          );
+      /** Fails the kill with the error code, the process running or gone to the check after it. */
+      const failKill = (code: string, gone: boolean) =>
+        jest.spyOn(process, 'kill').mockImplementation((pid, signal) => {
+          if (signal === 'SIGKILL' || (signal === 0 && gone)) {
+            throw Object.assign(new Error(`kill ${code}`), { code });
+          }
+          return realKill(pid, signal);
+        });
+
+      /**
+       * Aborts as on Windows, where `taskkill` kills the process. The platform changes only once the command
+       * runs, since Node reads it to choose the shell.
+       */
+      const abortOnWindows = (
+        controller: AbortController,
+        taskkill: (pid: number) => Promise<string | undefined>
+      ) => {
+        const execFile = jest
+          .spyOn(childProcess, 'execFile')
+          .mockImplementation(((
+            _file: string,
+            args: string[],
+            _options: object,
+            callback: (
+              error: Error | null,
+              stdout: string,
+              stderr: string
+            ) => void
+          ) => {
+            void taskkill(Number(args[1])).then((stderr) =>
+              callback(
+                stderr === undefined ? null : new Error('Command failed'),
+                '',
+                stderr ?? ''
+              )
+            );
+          }) as unknown as typeof childProcess.execFile);
+        setTimeout(() => {
+          Object.defineProperty(process, 'platform', { value: 'win32' });
+          controller.abort();
+        }, 200);
+        return execFile;
+      };
 
       test('stays quiet when the process is already gone', async () => {
-        // As on Windows, where Ctrl+C also stops the child itself
-        failKill("Process doesn't exist");
-        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
-        const controller = new AbortController();
-
-        const promise = running(controller);
-        setTimeout(() => controller.abort(), 200);
-
-        await expect(promise).resolves.toBe(0);
-        expect(error).not.toHaveBeenCalled();
-      }, 30000);
-
-      test('stays quiet when taskkill no longer finds the process', async () => {
-        // The process exited between the existence check of fkill and taskkill
-        failKill('ERROR: The process "1" not found.');
-        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
-        const controller = new AbortController();
-
-        const promise = running(controller);
-        setTimeout(() => controller.abort(), 200);
-
-        await expect(promise).resolves.toBe(0);
-        expect(error).not.toHaveBeenCalled();
-      }, 30000);
-
-      test('stays quiet when a kill failing with any message left the process gone', async () => {
-        // A localized taskkill message, once the process has exited
-        const killTree = jest.mocked(fkill).getMockImplementation()!;
-        jest.mocked(fkill).mockImplementationOnce(async (pid, options) => {
-          await killTree(pid, options);
-          await waitForExit(pid as number);
-          throw new AggregateError(
-            ['Killing process 1 failed: FEHLER: Prozess nicht gefunden.'],
-            'Failed to kill processes'
-          );
-        });
+        failKill('ESRCH', true);
         const error = jest.spyOn(console, 'error').mockImplementation(() => {});
         const controller = new AbortController();
 
@@ -239,7 +226,7 @@ describe('process-util', () => {
       }, 30000);
 
       test('still reports a process it failed to kill', async () => {
-        failKill('Access is denied');
+        failKill('EPERM', false);
         const error = jest.spyOn(console, 'error').mockImplementation(() => {});
         const controller = new AbortController();
 
@@ -249,21 +236,121 @@ describe('process-util', () => {
         await expect(promise).resolves.toBe(0);
         expect(error).toHaveBeenCalledWith(
           'Failed to kill process:',
-          expect.any(AggregateError)
+          expect.objectContaining({ code: 'EPERM' })
+        );
+      }, 30000);
+
+      test('kills the process with the ones it started on Windows', async () => {
+        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const controller = new AbortController();
+        let killed: number | undefined;
+
+        const promise = running(controller);
+        const execFile = abortOnWindows(controller, async (pid) => {
+          killed = pid;
+          realKill(pid);
+          return undefined;
+        });
+
+        await expect(promise).resolves.toBe(0);
+        expect(execFile).toHaveBeenCalledWith(
+          'taskkill',
+          ['/pid', String(killed), '/t', '/f'],
+          { windowsHide: true },
+          expect.any(Function)
+        );
+        expect(await waitForExit(killed!)).toBe(true);
+        expect(error).not.toHaveBeenCalled();
+      }, 30000);
+
+      test('stays quiet when taskkill no longer finds the process', async () => {
+        // Ctrl+C also stops the child itself there
+        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const controller = new AbortController();
+
+        const promise = running(controller);
+        abortOnWindows(
+          controller,
+          async () => 'ERROR: The process "1" not found.\r\n'
+        );
+
+        await expect(promise).resolves.toBe(0);
+        expect(error).not.toHaveBeenCalled();
+      }, 30000);
+
+      test('stays quiet when taskkill finds no running instance of a child', async () => {
+        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const controller = new AbortController();
+
+        const promise = running(controller);
+        abortOnWindows(
+          controller,
+          async () =>
+            'ERROR: The process with PID 2 (child process of PID 1) could not be terminated.\r\n' +
+            'Reason: There is no running instance of the task.\r\n'
+        );
+
+        await expect(promise).resolves.toBe(0);
+        expect(error).not.toHaveBeenCalled();
+      }, 30000);
+
+      test('stays quiet when a kill failing with any message left the process gone', async () => {
+        // A localized taskkill message, once the process has exited
+        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const controller = new AbortController();
+
+        const promise = running(controller);
+        abortOnWindows(controller, async (pid) => {
+          realKill(pid);
+          await waitForExit(pid);
+          return 'FEHLER: Prozess nicht gefunden.';
+        });
+
+        await expect(promise).resolves.toBe(0);
+        expect(error).not.toHaveBeenCalled();
+      }, 30000);
+
+      test('still reports a process taskkill failed to kill', async () => {
+        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const controller = new AbortController();
+
+        const promise = running(controller);
+        abortOnWindows(controller, async () => 'ERROR: Access is denied.\r\n');
+
+        await expect(promise).resolves.toBe(0);
+        expect(error).toHaveBeenCalledWith(
+          'Failed to kill process:',
+          expect.objectContaining({ message: 'ERROR: Access is denied.' })
+        );
+      }, 30000);
+
+      test('reports the failure of running taskkill itself', async () => {
+        const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const controller = new AbortController();
+
+        const promise = running(controller);
+        abortOnWindows(controller, async () => '');
+
+        await expect(promise).resolves.toBe(0);
+        expect(error).toHaveBeenCalledWith(
+          'Failed to kill process:',
+          expect.objectContaining({ message: 'Command failed' })
         );
       }, 30000);
 
       test('kills nothing once the process has exited', async () => {
+        const kill = jest.spyOn(process, 'kill');
+        const execFile = jest.spyOn(childProcess, 'execFile');
         const controller = new AbortController();
 
         await runProcess('node', ['-e', '"process.exit(0)"'], {
           quiet: true,
           signal: controller.signal
         });
-        jest.mocked(fkill).mockClear();
         controller.abort();
 
-        expect(fkill).not.toHaveBeenCalled();
+        expect(kill).not.toHaveBeenCalled();
+        expect(execFile).not.toHaveBeenCalled();
       }, 30000);
     });
   });

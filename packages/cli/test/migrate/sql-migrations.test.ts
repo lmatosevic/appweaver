@@ -1,5 +1,3 @@
-// fkill is ESM only
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
 const apply = jest.fn();
 
 jest.mock('../../utils', () => ({

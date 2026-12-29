@@ -4,9 +4,8 @@ import path from 'node:path';
 import { Type } from 'typebox';
 import { ResourceModel } from '@appweaver/common';
 
-// fkill (pulled in through the utils barrel) and prettier are ESM only
-// packages that cannot be loaded by the CommonJS test runtime.
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
+// prettier is an ESM only package that cannot be loaded by the CommonJS test
+// runtime.
 jest.mock('prettier', () => ({
   __esModule: true,
   default: {

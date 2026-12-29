@@ -1,6 +1,3 @@
-// fkill is ESM only
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { Command } from 'commander';

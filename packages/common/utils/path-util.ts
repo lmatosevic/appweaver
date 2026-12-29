@@ -1,6 +1,6 @@
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { glob } from 'glob';
 
 /**
  * Resolves the application source path based on provided build, target, and fallback paths with an optional override
@@ -100,12 +100,26 @@ export async function findFilesByPattern(
     ? stripOverlappingPath(filePaths, cwd)
     : filePaths;
 
-  const foundFiles = await glob(filePattern, { cwd, absolute: true });
+  const foundFiles: string[] = [];
+  for await (const file of fsp.glob(filePattern, { cwd })) {
+    foundFiles.push(path.resolve(cwd, file));
+  }
+
+  // A path without a pattern leading to the cwd or above it (`./`, `..`), which the glob matches nothing for
+  if (foundFiles.length === 0 && filePattern && !GLOB_MAGIC.test(filePattern)) {
+    const filePath = path.resolve(cwd, filePattern);
+    const fromPath = path.relative(filePath, path.resolve(cwd));
+    const holdsCwd = !fromPath.startsWith('..') && !path.isAbsolute(fromPath);
+    return holdsCwd && fs.existsSync(filePath) ? [filePath] : [];
+  }
 
   // Sort is needed since glob returns files in non-deterministic order
   // depending on the filesystem implementation
   return foundFiles.sort();
 }
+
+// What makes a path a glob pattern: a wildcard, a character class, a brace list or an extended group
+const GLOB_MAGIC = /[*?[{]|[+@!]\(/;
 
 /**
  * Strips overlapping segments between the current working directory (cwd) and a given pattern,

@@ -1,6 +1,3 @@
-// fkill is ESM only, and the tests never kill a process
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
-
 const runProcess = jest.fn<Promise<number>, any[]>();
 const prepareReset = jest.fn<Promise<number>, any[]>();
 const setAiDangerousActionConsent = jest.fn();

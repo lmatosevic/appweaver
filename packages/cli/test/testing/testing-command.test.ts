@@ -11,8 +11,6 @@ const generatePrismaSchema = jest.fn();
 const validateRelations = jest.fn();
 const mockDatabaseConfig: Record<string, unknown> = {};
 
-// fkill is ESM only, and the tests never kill a process
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('../../utils', () => ({
   ...jest.requireActual('../../utils'),
   loadModels: (...args: any[]) => loadModels(...args),

@@ -24,6 +24,9 @@ const { hasLoadDefinition } = require('./load/lib/samples');
 
 const samplesDir = 'samples';
 
+// Removes a file or directory of a sample, run in its directory
+const clean = `node "${path.join(__dirname, 'clean.js')}"`;
+
 const operations = {
   'regenerate-db': {
     params: [],
@@ -31,11 +34,11 @@ const operations = {
       'Recreates the database with a single init migration from the current schema.',
     command: () =>
       [
-        'rimraf database/migrations',
+        `${clean} database/migrations`,
         'weaver migration reset -y',
         // The schema declares the generated columns the dropped database had, which the init migration cannot
         // create: written again without the schema and with an empty database, it leaves them to the SQL migrations
-        'rimraf database/schema.prisma',
+        `${clean} database/schema.prisma`,
         'weaver generate',
         'weaver migration new init',
         // The SQL migrations need the tables of the init migration and the Prisma client of the build

@@ -55,6 +55,10 @@ Build the application.
 | `-p, --project <path>` | TypeScript project config file | `tsconfig.build.json` |
 | `-h, --help`           | Output usage information       |                       |
 
+Compiles the project with `tsc` into the build directory, then replaces the path aliases of the compiled files (the
+`paths` of the project config file, `@/users/model`) with the relative paths Node loads (`./users/model`). `weaver
+start --watch` does the same after every compilation.
+
 ---
 
 ## `weaver config`
@@ -743,7 +747,8 @@ Start the application.
 
 The command exits with the exit code of the application, so a start that fails (an invalid config, a port in use, an
 unreachable database with `database.requiredOnStart`) fails the command too, for a container restarted on failure or
-a script. The watch mode keeps running and restarts the application instead.
+a script. The watch mode keeps running and restarts the application instead; on the Node runtime it stops with the
+exit code of the TypeScript compiler only when the compiler itself stops, i.e. for a `--project` file that does not exist.
 
 In watch mode the server also restarts when a file of the template or translation directories (`TEMPLATE_PATH`,
 `LOCALE_PATH`) changes, the Node runtime only while the last build succeeded.

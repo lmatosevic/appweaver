@@ -1,4 +1,4 @@
-require('dotenv/config');
+require('./tools/load-env');
 
 // In the publish order, every package after the ones it depends on
 const packages = [

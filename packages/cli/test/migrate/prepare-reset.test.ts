@@ -1,5 +1,3 @@
-// fkill is ESM only
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
 const prepareDatabaseReset = jest.fn<Promise<void>, []>();
 jest.mock('@appweaver/data/internal', () => ({
   prepareDatabaseReset: () => prepareDatabaseReset()

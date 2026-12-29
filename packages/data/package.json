@@ -60,7 +60,6 @@
     "module": "./module.js"
   },
   "dependencies": {
-    "csv-stringify": "6.8.0",
     "typebox": "1.4.7"
   },
   "peerDependencies": {
@@ -73,11 +72,10 @@
     "@appweaver/core": "^3.0.0",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
-    "prisma": "7.10.1",
-    "rimraf": "6.1.4"
+    "prisma": "7.10.1"
   },
   "scripts": {
     "generate": "weaver generate --types --prisma-schema --model-pattern ./**/model.ts --types-path ./types/generated.ts --prisma-schema-path ./prisma/schema.prisma --client-dir ./prisma/client --no-registry --no-prune",
-    "regenerate:db": "rimraf dev.db && rimraf prisma/migrations && weaver migration new init"
+    "regenerate:db": "node ../../tools/clean.js dev.db prisma/migrations && weaver migration new init"
   }
 }

@@ -127,6 +127,37 @@ describe('config-loader', () => {
       expect(process.env.TEST_LITERAL).toBe('a$b');
     });
 
+    test('keeps a variable of the environment over the default .env file, never over the specific one', () => {
+      process.env.NODE_ENV = 'dev';
+      process.env.TEST_KEPT = 'environment';
+      process.env.TEST_REPLACED = 'environment';
+      fs.writeFileSync(
+        path.join(tempDir, '.env'),
+        'TEST_KEPT=base\nTEST_NEW=${TEST_KEPT}/new\n'
+      );
+      fs.writeFileSync(
+        path.join(tempDir, '.env.dev'),
+        'TEST_REPLACED="specific"\n'
+      );
+
+      loadConfigFromEnv(schema);
+
+      expect(process.env.TEST_KEPT).toBe('environment');
+      expect(process.env.TEST_NEW).toBe('environment/new');
+      expect(process.env.TEST_REPLACED).toBe('specific');
+    });
+
+    test('rejects a reference of the .env files that never ends', () => {
+      fs.writeFileSync(
+        path.join(tempDir, '.env'),
+        'TEST_SELF=$TEST_SELF:/x\nTEST_OTHER=$TEST_SELF/bin\n'
+      );
+
+      expect(() => loadConfigFromEnv(schema)).toThrow(
+        'Invalid config: TEST_OTHER is a reference of the .env files that never ends'
+      );
+    });
+
     test('reports no files when no .env file exists', () => {
       expect(loadConfigFromEnv(schema).files).toEqual([]);
     });

@@ -16,7 +16,6 @@ jest.mock('../../migrate/sql-migrations', () => ({
   pendingSqlMigrations: (...args: unknown[]) =>
     mockPendingSqlMigrations(...args)
 }));
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
 
 import fs from 'node:fs';
 import os from 'node:os';

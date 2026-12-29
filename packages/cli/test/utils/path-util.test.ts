@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -137,6 +138,39 @@ describe('path-util', () => {
       await expect(rimrafPath(path.join(tempDir, 'missing'))).resolves.toBe(
         true
       );
+    });
+
+    test('tries a busy path again', async () => {
+      const rm = jest.spyOn(fsp, 'rm');
+
+      await rimrafPath(tempDir);
+
+      expect(rm).toHaveBeenCalledWith(tempDir, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100
+      });
+    });
+
+    test('resolves to false and reports a path it failed to remove', async () => {
+      const failure = new Error('EPERM: operation not permitted');
+      jest.spyOn(fsp, 'rm').mockRejectedValue(failure);
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      await expect(rimrafPath(tempDir)).resolves.toBe(false);
+      expect(error).toHaveBeenCalledWith(
+        `Error removing path: ${tempDir}`,
+        failure
+      );
+    });
+
+    test('reports nothing when quiet', async () => {
+      jest.spyOn(fsp, 'rm').mockRejectedValue(new Error('EPERM'));
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      await expect(rimrafPath(tempDir, true)).resolves.toBe(false);
+      expect(error).not.toHaveBeenCalled();
     });
   });
 

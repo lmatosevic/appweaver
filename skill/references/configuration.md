@@ -22,7 +22,9 @@ environment-specific file names, and an unset `NODE_ENV` resolves to `prod`.
 The loaded files are logged at the `debug` level on startup, an inline section as `./appweaver.json#environments.test`.
 
 `.env` values support `${VAR_NAME}` expansion referencing any other environment variable; escape as `\${VAR_NAME}` to
-keep it literal. A variable of the process environment is taken as it is, a `$` in it included.
+keep it literal. A variable of the process environment is taken as it is, a `$` in it included. A variable referring to
+itself expands to nothing, and a reference that never ends (`B=$A/bin` of `A=$A:/x`) fails the start with
+`CONFIGURATION_INVALID`.
 
 ## JSON configuration format
 

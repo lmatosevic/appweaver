@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { TSchema } from 'typebox';
 import { Value } from 'typebox/value';
-import { parse as parseDotenv } from 'dotenv';
 import {
   camelToSnakeCase,
   ConfigSectionDefinition,
@@ -11,6 +10,8 @@ import {
   SchemaNode,
   splitRecordEntry
 } from '@appweaver/common';
+// The parser the framework reads the .env files with
+import { parseEnvFile } from '../../../common/config/env-file';
 import ai from '@appweaver/ai/module';
 import blockchain from '@appweaver/blockchain/module';
 import mcp from '@appweaver/mcp/module';
@@ -231,7 +232,7 @@ describe('config-examples', () => {
   });
 
   describe('.env.example', () => {
-    const env = parseDotenv(fs.readFileSync(envExamplePath, 'utf8'));
+    const env = parseEnvFile(fs.readFileSync(envExamplePath, 'utf8'));
 
     test('lists every key of the framework', () => {
       // A key mapped from another variable is listed by it, i.e. APP_ENV by NODE_ENV

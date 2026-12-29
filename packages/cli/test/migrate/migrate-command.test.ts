@@ -14,8 +14,6 @@ const setupDatabase = jest.fn();
 jest.mock('@appweaver/data/internal', () => ({
   setupDatabase: (...args: any[]) => setupDatabase(...args)
 }));
-// fkill is ESM only, and the tests never kill a process
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
 
 import { Command } from 'commander';
 import {

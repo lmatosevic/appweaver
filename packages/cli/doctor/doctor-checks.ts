@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { glob, globSync } from 'glob';
+import { findFilesByPattern } from '@appweaver/common';
 import type * as SkillPackage from '@appweaver/skill';
 import { findReplacedPackages } from '../upgrade/replaced-packages';
 
@@ -175,10 +175,12 @@ export async function checkGeneratedFiles(
     };
   }
 
-  const models = await glob(paths.modelPattern, {
-    cwd: projectDir,
-    absolute: true
-  });
+  const models = await findFilesByPattern(
+    paths.modelPattern,
+    projectDir,
+    false,
+    false
+  );
   const newestModel = Math.max(0, ...models.map(modifiedAt));
   const stale = generated.filter(
     (file) => modifiedAt(path.resolve(projectDir, file)) < newestModel
@@ -215,11 +217,11 @@ export function checkSkill(
   const name = 'skill';
   if (!skill) {
     // The list of the agent directories is the package's: any directory holding the skill is one
-    const agentDirs = globSync('*/skills/appweaver', {
-      cwd: projectDir,
-      dot: true,
-      posix: true
-    }).map((dir) => dir.split('/')[0]);
+    const agentDirs = (
+      fs.existsSync(projectDir) ? fs.readdirSync(projectDir) : []
+    ).filter((dir) =>
+      fs.existsSync(path.join(projectDir, dir, 'skills', 'appweaver'))
+    );
     return agentDirs.length === 0
       ? { name, status: 'pass', message: 'No agent skill directory' }
       : {

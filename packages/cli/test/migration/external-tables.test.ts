@@ -3,8 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { configOverrides } from '@appweaver/common';
-// fkill is ESM only, and the tests never kill a process
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
 // Jest loads the TypeScript client itself
 jest.mock('../../utils', () => ({
   ...jest.requireActual('../../utils'),

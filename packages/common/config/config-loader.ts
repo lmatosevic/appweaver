@@ -1,7 +1,5 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { config as dotenvConfig } from 'dotenv';
-import { expand as dotenvExpand } from 'dotenv-expand';
 import { TObject, Type } from 'typebox';
 import {
   camelToSnakeCase,
@@ -10,6 +8,7 @@ import {
   SchemaNode
 } from '../utils';
 import { parseEnvArray } from './env-array';
+import { expandEnvVariables, parseEnvFile } from './env-file';
 import { CONFIG_NAME } from '../constants';
 import { ConfigurationError, ErrorCode } from '../errors';
 
@@ -39,10 +38,13 @@ export function loadConfigFromEnv(schema: TObject): ConfigEntry {
   const environment = new Set(Object.keys(process.env));
 
   // Load variables from the default .env file.
-  const base = dotenvConfig({ quiet: true });
-  if (!base.error) {
+  const base = readEnvFile('.env');
+  if (base) {
     files.push('.env');
-    for (const [key, value] of Object.entries(base.parsed ?? {})) {
+    for (const [key, value] of Object.entries(base)) {
+      if (!Object.hasOwn(process.env, key)) {
+        process.env[key] = value;
+      }
       if (!environment.has(key)) {
         fileValues[key] = value;
       }
@@ -51,14 +53,11 @@ export function loadConfigFromEnv(schema: TObject): ConfigEntry {
 
   // Load and override variables from the environment-specific .env.* file.
   const envFilePath = `.env.${resolveEnvironment(process.env.NODE_ENV)}`;
-  const specific = dotenvConfig({
-    path: envFilePath,
-    override: true,
-    quiet: true
-  });
-  if (!specific.error) {
+  const specific = readEnvFile(envFilePath);
+  if (specific) {
     files.push(envFilePath);
-    Object.assign(fileValues, specific.parsed);
+    Object.assign(process.env, specific);
+    Object.assign(fileValues, specific);
   }
 
   expandFileValues(fileValues);
@@ -113,9 +112,18 @@ function expandFileValues(values: Record<string, string>): void {
       Object.hasOwn(values, key) ? value : value.replaceAll('$', '\0')
     ])
   );
-  const { parsed } = dotenvExpand({ parsed: values, processEnv: lookup });
-  for (const [key, value] of Object.entries(parsed ?? {})) {
+  const expanded = expandEnvVariables(values, lookup);
+  for (const [key, value] of Object.entries(expanded)) {
     process.env[key] = value.replaceAll('\0', () => '$');
+  }
+}
+
+/** Reads the variables of a `.env` file of the working directory, none for a file that cannot be read. */
+function readEnvFile(filePath: string): Record<string, string> | null {
+  try {
+    return parseEnvFile(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return null;
   }
 }
 

@@ -1,5 +1,4 @@
-// fkill and prettier are ESM only, and the tests never call them
-jest.mock('fkill', () => ({ __esModule: true, default: jest.fn() }));
+// prettier is ESM only, and the tests never call it
 jest.mock('prettier', () => ({
   __esModule: true,
   default: { format: jest.fn(), resolveConfig: jest.fn() }

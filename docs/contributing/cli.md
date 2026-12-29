@@ -32,7 +32,11 @@ weaver build [options]
 
 1. Removes the build directory (`APP_BUILD_PATH`, `./dist` by default).
 2. Runs `tsc -p <project>`.
-3. Runs `tsc-alias` to resolve path aliases in emitted JS.
+3. Replaces the path aliases in the emitted JS and declarations with relative paths (`resolvePathAliases` of
+   `utils/path-alias-util.ts`): the `paths` and the `baseUrl` of the project config file and the files it extends
+   (`utils/tsconfig-util.ts`), matched as the compiler matches them. An import whose file is not in the output, a
+   package for example, is left as it is. The compiler emits a project with type errors too, so the aliases are
+   replaced whatever its exit code, which the command exits with.
 
 ---
 
@@ -527,8 +531,10 @@ weaver start [options]
 - **Normal mode**: `node <APP_BUILD_PATH>/<APP_MAIN_FILE_PATH>` (`./dist/src/main.js` by default), or `bun` for the Bun
   runtime. The command exits with the exit code of that process (`process.exitCode` in the action), so a failed start
   fails the command.
-- **Watch mode**: `tsc-watch` with alias resolution and server restart on each successful build, and on every change in
-  the template and translation directories (`TEMPLATE_PATH`, `LOCALE_PATH`) while the last build succeeded. The Bun
+- **Watch mode**: `tsc --watch` of the project's TypeScript (`start/tsc-watcher.ts`, which reads the start and the
+  result of every compilation from its output), with alias resolution and server restart on each successful build, and
+  on every change in the template and translation directories (`TEMPLATE_PATH`, `LOCALE_PATH`) while the last build
+  succeeded. A compiler stopping by itself (a config file that does not exist) stops the command with its exit code. The Bun
   runtime runs the TypeScript sources directly and restarts on every change in `APP_SOURCE_PATH`, `TEMPLATE_PATH` and
   `LOCALE_PATH`. A burst of changes restarts the server once, and a directory that does not exist is not watched.
 
