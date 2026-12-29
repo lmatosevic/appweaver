@@ -144,6 +144,47 @@ describe('schema-util', () => {
         'Unable to parse schema object in JSON or YAML format.'
       );
     });
+
+    test('reads the scalars of a YAML schema by the core schema of YAML 1.2', async () => {
+      const schema = await toSchemaObject(
+        [
+          '%YAML 1.1',
+          '---',
+          'openapi: 3.1.0',
+          'info: { title: yes, version: 1.0 }',
+          'x-date: 2020-01-01',
+          'x-octal: 010',
+          'x-base: &base { type: string }',
+          'x-merged: { <<: *base }',
+          'x-same: *base',
+          '200: ok'
+        ].join('\n')
+      );
+
+      expect(schema).toEqual({
+        openapi: '3.1.0',
+        info: { title: 'yes', version: 1 },
+        'x-date': '2020-01-01',
+        'x-octal': 10,
+        'x-base': { type: 'string' },
+        'x-merged': { '<<': { type: 'string' } },
+        'x-same': { type: 'string' },
+        '200': 'ok'
+      });
+    });
+
+    test.each([
+      ['an empty document', ''],
+      ['a document of comments', '# nothing'],
+      ['several documents', 'a: 1\n---\nb: 2'],
+      ['a key given twice', 'a: 1\na: 2'],
+      ['a tag outside the core schema', 'a: !!binary aGVsbG8='],
+      ['an unknown tag', 'a: !custom value']
+    ])('throws for %s', async (_name, content) => {
+      await expect(toSchemaObject(content)).rejects.toThrow(
+        'Unable to parse schema object in JSON or YAML format.'
+      );
+    });
   });
 
   describe('normalizeNullTypes', () => {

@@ -1,5 +1,5 @@
 import fsp from 'node:fs/promises';
-import yaml from 'js-yaml';
+import { parseDocument } from 'yaml';
 import { OpenApiDocument } from '../types';
 
 // A Windows path starting with a drive letter (i.e. `C:\schema.json`) parses
@@ -119,9 +119,19 @@ export async function toSchemaObject(
     // not JSON, try YAML
   }
 
-  try {
-    return yaml.load(schemaContent) as OpenApiDocument;
-  } catch {
+  // The core schema of YAML 1.2 whatever the document declares, with only its own tags
+  const document = parseDocument(schemaContent, {
+    schema: 'core',
+    merge: false,
+    resolveKnownTags: false,
+    logLevel: 'error'
+  });
+  if (
+    document.errors.length > 0 ||
+    document.warnings.length > 0 ||
+    document.contents === null
+  ) {
     throw Error('Unable to parse schema object in JSON or YAML format.');
   }
+  return document.toJS() as OpenApiDocument;
 }
