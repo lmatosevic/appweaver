@@ -1,8 +1,8 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
-import { glob } from 'glob';
 import {
+  findFilesByPattern,
   hasSpatialFields,
   isResourceModel,
   relinkResourceModels,
@@ -132,10 +132,7 @@ export async function loadModels(
   const moduleExports: any[] = [];
 
   // Add project files using a pattern
-  const modelPaths = await glob(modelPattern, { cwd, absolute: true });
-
-  // Sort is needed since glob returns files in non-deterministic order
-  modelPaths.sort();
+  const modelPaths = await findFilesByPattern(modelPattern, cwd, false, false);
 
   // A model left out would drop its table in the next migration, so a file failing to load fails the command
   const failed: string[] = [];

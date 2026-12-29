@@ -53,7 +53,6 @@
   "dependencies": {
     "@appweaver/create": "^3.0.0",
     "commander": "15.0.0",
-    "glob": "14.0.6",
     "prettier": "3.8.4",
     "tsc-alias": "1.8.17",
     "tsc-watch": "7.2.0",

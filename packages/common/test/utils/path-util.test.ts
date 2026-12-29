@@ -143,6 +143,10 @@ describe('path-util', () => {
       fs.writeFileSync(path.join(tempDir, 'src', 'user', 'index.js'), '');
       fs.writeFileSync(path.join(tempDir, 'src', 'post', 'model.js'), '');
       fs.writeFileSync(path.join(tempDir, 'src', 'readme.md'), '');
+      fs.mkdirSync(path.join(tempDir, 'src', '.cache'));
+      fs.writeFileSync(path.join(tempDir, 'src', '.cache', 'model.js'), '');
+      fs.writeFileSync(path.join(tempDir, 'src', 'user', '.model.js'), '');
+      fs.writeFileSync(path.join(tempDir, 'src', 'user', 'model.test.js'), '');
     });
 
     afterAll(() => {
@@ -207,6 +211,104 @@ describe('path-util', () => {
       const cwd = path.join(tempDir, 'src');
       const files = await findFilesByPattern('src/**/model.js', cwd, false);
       expect(files).toEqual([]);
+    });
+
+    test('leaves out the files and directories starting with a dot', async () => {
+      expect(
+        relative(await findFilesByPattern('./src/**/*model.js', tempDir))
+      ).toEqual(['src/post/model.js', 'src/user/model.js']);
+      expect(
+        relative(await findFilesByPattern('./src/*/model.js', tempDir))
+      ).toEqual(['src/post/model.js', 'src/user/model.js']);
+      expect(
+        relative(await findFilesByPattern('./src/.*/model.js', tempDir))
+      ).toEqual(['src/.cache/model.js']);
+    });
+
+    test('matches the lists, the classes and the groups of a pattern', async () => {
+      expect(
+        relative(
+          await findFilesByPattern(
+            './src/{user,post}/{index,model}.js',
+            tempDir
+          )
+        )
+      ).toEqual([
+        'src/post/model.js',
+        'src/user/index.js',
+        'src/user/model.js'
+      ]);
+      expect(
+        relative(await findFilesByPattern('./src/[u]*/inde?.js', tempDir))
+      ).toEqual(['src/user/index.js']);
+      expect(
+        relative(await findFilesByPattern('./src/user/!(*.test).js', tempDir))
+      ).toEqual(['src/user/index.js', 'src/user/model.js']);
+      expect(
+        relative(
+          await findFilesByPattern('./src/user/@(index|model).js', tempDir)
+        )
+      ).toEqual(['src/user/index.js', 'src/user/model.js']);
+    });
+
+    test('finds the directories matching the pattern too', async () => {
+      expect(relative(await findFilesByPattern('./src/*', tempDir))).toEqual([
+        'src/post',
+        'src/readme.md',
+        'src/user'
+      ]);
+    });
+
+    test('finds a path without a pattern when it exists', async () => {
+      expect(
+        relative(await findFilesByPattern('./src/user/model.js', tempDir))
+      ).toEqual(['src/user/model.js']);
+      expect(await findFilesByPattern('./src/user/none.js', tempDir)).toEqual(
+        []
+      );
+    });
+
+    test('finds the cwd and the directories above it by their path', async () => {
+      const cwd = path.join(tempDir, 'src');
+
+      expect(await findFilesByPattern('.', cwd, false)).toEqual([cwd]);
+      expect(await findFilesByPattern('..', cwd, false)).toEqual([tempDir]);
+      expect(await findFilesByPattern('user/../..', cwd, false)).toEqual([
+        tempDir
+      ]);
+    });
+
+    test('finds a pattern leading out of the cwd and an absolute one', async () => {
+      const cwd = path.join(tempDir, 'src', 'user');
+
+      expect(
+        relative(await findFilesByPattern('../*/model.js', cwd, false))
+      ).toEqual(['src/post/model.js', 'src/user/model.js']);
+      expect(
+        relative(
+          await findFilesByPattern(
+            `${tempDir.replace(/\\/g, '/')}/src/*/index.js`,
+            cwd,
+            false
+          )
+        )
+      ).toEqual(['src/user/index.js']);
+    });
+
+    test('finds nothing for an empty pattern or a file followed by a slash', async () => {
+      expect(await findFilesByPattern('', tempDir, false)).toEqual([]);
+      expect(
+        await findFilesByPattern('src/user/model.js/', tempDir, false)
+      ).toEqual([]);
+    });
+
+    test('finds nothing in a cwd that does not exist', async () => {
+      expect(
+        await findFilesByPattern('./*.js', path.join(tempDir, 'missing'))
+      ).toEqual([]);
+      expect(
+        await findFilesByPattern('./x.js', path.join(tempDir, 'missing'))
+      ).toEqual([]);
     });
   });
 });
