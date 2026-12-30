@@ -60,7 +60,8 @@ npm create @appweaver MyApp "My awesome API" -- --database postgresql --add redi
 ```
 
 npm passes the options after `--` to the tool. `npx @appweaver/create MyApp ...` takes them directly, and a global
-install (`npm install -g @appweaver/create`) runs it as `create-appweaver`.
+install (`npm install -g @appweaver/create`) runs it as `create-appweaver`. `bun create @appweaver MyApp ...` creates
+a Bun project instead of a Node one, as does `--runtime bun` with npm.
 
 This creates a `./my-app` directory, installs all dependencies, and runs the initial schema and type generation. The
 project is a web API: the `data` (database) and `web` (HTTP server) modules are added by default to the minimal
@@ -94,7 +95,7 @@ Common options:
 | `--database <type>`      | `sqlite`, `postgresql`, `mysql`, `sqlserver`, with the `data` module                                                                   | `sqlite`     |
 | `--host <host>`          | Hostname or IP address the server of the `web` module binds to                                                                         | `0.0.0.0`    |
 | `--port <port>`          | Port number the server of the `web` module listens on                                                                                  | `5000`       |
-| `--bun`                  | Use Bun as the application runtime                                                                                                     | Node         |
+| `--runtime <name>`       | `node`, `bun`, the runtime of the application: Bun when run with Bun (`bun create @appweaver`, `bunx`), Node otherwise                 | detected     |
 | `--yaml`                 | Write the config as `appweaver.yml` instead of `appweaver.json`                                                                        | JSON         |
 | `--agent <agent>`        | The AI agent to configure the guidelines and skill files for                                                                           | `claude`     |
 | `--no-install`           | Skip the installation of the dependencies                                                                                              | installs     |

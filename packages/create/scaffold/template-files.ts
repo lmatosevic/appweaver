@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Runtime } from './types';
+import { type Runtime, runtimes } from './types';
 
 /** The directory of the base project template and the module templates. */
 export const templatesDir = path.join(__dirname, '..', 'templates');
@@ -13,8 +13,6 @@ export type TemplateFile = {
   /** Whether the variables of the file are replaced, set for the `.tpl` files. */
   render: boolean;
 };
-
-const runtimes: Runtime[] = ['node', 'bun'];
 
 // The templates ship with the package and never change, so each directory is
 // listed and each file read once, however many modules a change applies

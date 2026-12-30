@@ -831,6 +831,13 @@ The `@appweaver/create` package is the scaffolding tool that generates new Appwe
 It exposes the **`create-appweaver`** CLI binary (entry point `create.ts`), run as `npm create @appweaver <name>` or
 `npx @appweaver/create <name>`, and as `npm create @appweaver module <package>` for a module package.
 
+**Runtime**: `--runtime <name>` (`node`, `bun`) selects the runtime of the project, and with it its package manager
+(npm or Bun). Without it, `detectRuntime` of `utils/runtime-util.ts` takes the one the command is run with: `bun` when
+`npm_config_user_agent` starts with `bun/` or the process is Bun itself (`process.versions.bun`), `node` otherwise.
+The user agent is the signal of `bun create` and `bunx`, which start the binary in Node (its shebang) whenever Node
+is installed. A detected Bun runtime is printed, with the `--runtime node` that overrides it. The tests of the CLI
+set the user agent themselves, so they pass under any package manager.
+
 A generated project starts from the base template (`templates/base/`), a minimal application of the core module, and
 adds the optional modules selected: the default ones (`defaultModules` of `scaffold/modules.ts`, `data` and `web`)
 with the `--add <modules...>` ones, or every module with `--all`, minus the `--exclude <modules...>` ones, which leave
