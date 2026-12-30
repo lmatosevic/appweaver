@@ -1435,6 +1435,53 @@
                 }
               }
             },
+            "s3": {
+              "type": "object",
+              "properties": {
+                "bucket": {
+                  "type": "string"
+                },
+                "region": {
+                  "type": "string",
+                  "default": "us-east-1"
+                },
+                "endpoint": {
+                  "type": "string"
+                },
+                "accessKeyId": {
+                  "type": "string"
+                },
+                "secretAccessKey": {
+                  "type": "string",
+                  "secret": true
+                },
+                "forcePathStyle": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "prefix": {
+                  "type": "string"
+                },
+                "signedUrls": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "timeout": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "default": 10000
+                }
+              }
+            },
             "versions": {
               "type": "object",
               "properties": {

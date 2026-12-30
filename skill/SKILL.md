@@ -124,6 +124,7 @@ task): one JSON document on stdout, the logs and errors on stderr.
 | Error codes and responses                                                         | [errors.md](references/errors.md)                                                                               |
 | Dependency injection                                                              | [dependency-injection.md](references/dependency-injection.md)                                                   |
 | Files and storage                                                                 | [storage.md](references/storage.md)                                                                             |
+| Files in an S3 bucket (AWS S3, R2, SeaweedFS), several servers and Kubernetes         | [storage.md](references/storage.md#s3-storage)                                                                  |
 | Events and hooks                                                                  | [events.md](references/events.md)                                                                               |
 | Cache, queue, scheduler                                                           | [cache.md](references/cache.md), [queue.md](references/queue.md), [scheduler.md](references/scheduler.md)       |
 | Emails, text messages, templates and translations                                 | [mailer.md](references/mailer.md), [sms.md](references/sms.md), [templates.md](references/templates.md)         |

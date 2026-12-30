@@ -122,8 +122,11 @@ environments:
   `staging`, `qa` and `prod` in every environment. The global file and the one of an environment may differ in format,
   i.e. `appweaver.yml` with a mounted `appweaver.prod.json`.
 - The first comment gives an editor using the YAML language server the JSON Schema, in place of the `$schema` key.
-- Quote a string that reads as a number: `senderNumber: "+385911234567"`, `version: "1.0"`. The YAML is 1.2, so `no`,
-  `on` and a date stay strings.
+- A string key takes a value as it is written: `sender: +385911234567`, `version: 1.0` and `code: 007` need no
+  quotes, although YAML reads them as numbers. A number, duration or size key takes the number (`ratio: 1.0`,
+  `timeout: 1e3`), and so does a key no section declares, read with `config.env()`, `config.int()` or `config.arr()`:
+  read it with `config.str()` for the written text, or quote it. The YAML is 1.2, so `no`, `on` and a date stay
+  strings.
 - Anchors, aliases and `<<` merge keys work, i.e. for a section two environments share. A merge key replaces a nested
   section as a whole, unlike `environments` over `config`.
 - A Docker image needs the file too: the `Dockerfile` of a project created before the YAML support copies only
@@ -198,6 +201,7 @@ databaseConfig.URL; // string
 | `smtpConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `MAILER_SMTP_*`                  | `@appweaver/nodemailer` |
 | `twilioConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `SMS_TWILIO_*`                   | `@appweaver/twilio`     |
 | `ffmpegConfig`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `FFMPEG_*`                       | `@appweaver/ffmpeg`     |
+| `s3Config`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `STORAGE_S3_*`                   | `@appweaver/s3`         |
 
 A section is parsed on the first access of one of its values, with the defaults of its schema, then kept frozen. A
 missing or invalid value throws a `ConfigurationError` (`CONFIGURATION_INVALID`) naming only the invalid keys of the
@@ -321,7 +325,7 @@ Every `*_PROVIDER` key (`config.<section>.provider`) selects the implementation 
 | `Cache`          | `CACHE_PROVIDER`          | `memory`                          | `memory`, stored in the selected `Memory` (so in Redis with `redis`)                                                          |
 | `Events`         | `EVENTS_PROVIDER`         | `node`                            | `node`                                                                                                                        |
 | `PubSub`         | `PUBSUB_PROVIDER`         | `memory`, `redis`                 | `redis` with `@appweaver/redis`, otherwise `memory`                                                                           |
-| `Storage`        | `STORAGE_PROVIDER`        | `local`                           | `local`, unless a module of another driver is enabled                                                                         |
+| `Storage`        | `STORAGE_PROVIDER`        | `local`, `s3`                     | `s3` with `@appweaver/s3`, otherwise `local`                                                                                  |
 | `SecurityStore`  | `SECURITY_STORE_PROVIDER` | `database`, `memory`              | `database` with the `@appweaver/data` module, otherwise none; `memory` only by its name                                       |
 | `Queue`          | `QUEUE_PROVIDER`          | `memory`, `bullmq`                | `bullmq` with `@appweaver/bullmq` (it requires `@appweaver/redis`), otherwise `memory`                                        |
 | `Mailer`         | `MAILER_PROVIDER`         | `smtp`, `json`                    | `smtp` with `@appweaver/nodemailer`, otherwise none; `json` only by its name                                                  |
@@ -882,7 +886,25 @@ instances restarts them until the database is reachable.
 | `STORAGE_CACHE_TTL`          | duration | `86400000`                    | File storage cache TTL, milliseconds or a duration string.                                                                                                                                                                                                                                |
 | `STORAGE_URL_TTL`            | duration | `900000`                      | How long the URL of a storage serving its files directly (i.e. a signed URL) is valid, milliseconds or a duration string.                                                                                                                                                                 |
 | `STORAGE_FILES_ROUTE_PREFIX` | string   | `'/files'`                    | URL prefix for file access routes.                                                                                                                                                                                                                                                        |
-| `STORAGE_PROVIDER`           | string   | `'auto'`                      | `auto` (`local` unless another storage driver is enabled), `local`, `none`, or a module path.                                                                                                                                                                                             |
+| `STORAGE_PROVIDER`           | string   | `'auto'`                      | `auto` (`s3` with `@appweaver/s3`, otherwise `local`), `local`, `s3`, `none`, or a module path.                                                                                                                                                                                           |
+
+### S3 storage (STORAGE_S3\_\*)
+
+The keys of `@appweaver/s3`, storing the files in a bucket of AWS S3 or of a service with its API (Cloudflare R2,
+SeaweedFS, Google Cloud Storage, ...) instead of the disk of one machine, see [storage.md](./storage.md#s3-storage). They
+are read only while the `s3` storage is selected.
+
+| Property                       | Type     | Default       | Description                                                                                                                                                                                                                                  |
+| ------------------------------ | -------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `STORAGE_S3_BUCKET`            | string?  | -             | Bucket the files are stored in, required by the `s3` storage. The application never creates it.                                                                                                                                              |
+| `STORAGE_S3_REGION`            | string   | `'us-east-1'` | Region of the bucket, `auto` for Cloudflare R2.                                                                                                                                                                                              |
+| `STORAGE_S3_ENDPOINT`          | string?  | -             | URL of an S3-compatible service, i.e. `https://<account>.r2.cloudflarestorage.com`, a SeaweedFS server or `https://storage.googleapis.com`. AWS S3 when unset.                                                                               |
+| `STORAGE_S3_ACCESS_KEY_ID`     | string?  | -             | Access key ID of the account. Unset with its secret, the credentials of the AWS environment are used: the IAM role of the pod or the instance, or `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.                                           |
+| `STORAGE_S3_SECRET_ACCESS_KEY` | string?  | -             | Secret access key of the access key ID, set with it.                                                                                                                                                                                         |
+| `STORAGE_S3_FORCE_PATH_STYLE`  | boolean  | `false`       | Address the bucket as a path of the endpoint (`https://host/bucket`) instead of a subdomain of it, as a self-hosted server needs.                                                                                                            |
+| `STORAGE_S3_PREFIX`            | string?  | -             | Prefix of the object keys, i.e. `my-app/production`, for a bucket shared by several applications or environments.                                                                                                                            |
+| `STORAGE_S3_SIGNED_URLS`       | boolean  | `true`        | Redirect the downloads to a signed URL of the bucket, valid for `STORAGE_URL_TTL` (7 days at most), instead of streaming the files through the server. `false` when the clients cannot reach the endpoint, i.e. a server inside the cluster. |
+| `STORAGE_S3_TIMEOUT`           | duration | `10000`       | How long connecting to the service and the answer to a request may take before they fail, milliseconds or a duration string. The transfer of a file is not limited by it.                                                                    |
 
 ### File versions (STORAGE_VERSIONS\_\*)
 

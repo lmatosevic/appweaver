@@ -7,7 +7,12 @@ import {
   resolveEnvironment,
   SchemaNode
 } from '../utils';
-import { findConfigFile, readConfigFile } from './config-file';
+import {
+  findConfigFile,
+  readConfigFile,
+  takeWritten,
+  WrittenNumber
+} from './config-file';
 import { parseEnvArray } from './env-array';
 import { expandEnvVariables, parseEnvFile } from './env-file';
 import { CONFIG_NAME } from '../constants';
@@ -266,7 +271,7 @@ function parseConfig(
       continue;
     }
 
-    config[name] = value;
+    config[name] = takeWritten(schemaProp, value);
   }
 
   return config;
@@ -305,7 +310,9 @@ function recurseConfig(
   config: Record<string, string | string[]>,
   pathParts: string[] = []
 ): Record<string, string | string[]> {
-  if (isPlainObject(current)) {
+  // A number with its written text is a value, not a section
+  const section = isPlainObject(current) && !(current instanceof WrittenNumber);
+  if (section) {
     for (const [k, v] of Object.entries(current)) {
       recurseConfig(v, config, [
         ...pathParts,
@@ -314,7 +321,7 @@ function recurseConfig(
     }
   } else {
     const key = pathParts.join('_');
-    config[key] = current;
+    config[key] = current as unknown as string | string[];
   }
 
   return config;

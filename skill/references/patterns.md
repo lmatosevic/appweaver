@@ -61,6 +61,7 @@ the default modules, added to it unless excluded, so a project is a web API by d
 | `queue`          | `@appweaver/bullmq` (requires `redis`, added along with it)                                                     | in-memory queue                             |
 | `scheduler`      | `@appweaver/cron`                                                                                               | scheduler disabled                          |
 | `mailer`         | `@appweaver/nodemailer`, the `json` mailer logging the emails in `dev` and `test`                               | mailer disabled (no email routes)           |
+| `s3`             | `@appweaver/s3`, the `local` storage in `dev` and `test`, the bucket keys of `.env`                             | files on the local disk of one machine      |
 | `templates`      | `@appweaver/handlebars`, `templates/`, the account emails with the mailer                                       | no template engine                          |
 | `locales`        | `locales/en.json`, the account email texts with the mailer                                                      | English texts written into the templates    |
 | `timeseries`     | The `series` fields in the database (requires `data`), `timescale` and the TimescaleDB image on PostgreSQL      | time series in the database (`auto`)        |
@@ -161,6 +162,14 @@ mkdir -p storage logs && sudo chown -R 1000:1000 storage logs
 Volumes created by an image version that still ran as `root` need the same change of owner, or recreating. Docker
 Desktop on macOS and Windows maps the ownership of bind mounts itself and needs neither step.
 
+**Several servers or Kubernetes:** the mounted `storage` directory belongs to one machine, so the instances of a
+deployment on several nodes cannot share it. Add the `s3` module (`weaver module add s3`) to keep the files in a
+bucket every instance reads (see [storage](./storage.md#s3-storage)), and give the JWT signing key as a secret variable
+instead of the key files of `storage/__keys__`: `SECURITY_JWT_SECRET` from the secret store of the platform (a
+Kubernetes `Secret`), or the same RSA key pair mounted into every instance (see
+[storage](./storage.md#running-on-several-servers)). The shared cache, rate limits and queue come with the `redis` and
+`queue` modules.
+
 **Example — Bun project with Sqlite:**
 
 ```sh
@@ -233,7 +242,7 @@ not installed or disabled.
 Every part of the framework is a module declared with `defineModule`: `@appweaver/core` (always), `@appweaver/data`
 (Prisma, the resources), `@appweaver/web` (the Fastify server, authentication, requires data) and one driver package
 per library or service (`@appweaver/redis`, `@appweaver/bullmq`, `@appweaver/cron`, `@appweaver/nodemailer`,
-`@appweaver/twilio`, `@appweaver/handlebars`, `@appweaver/sharp`, `@appweaver/ffmpeg`). Every package but core is enabled by being a
+`@appweaver/twilio`, `@appweaver/handlebars`, `@appweaver/sharp`, `@appweaver/ffmpeg`, `@appweaver/s3`). Every package but core is enabled by being a
 dependency of the application's `package.json`, and carries the library it wraps, so install `@appweaver/redis`, not
 `ioredis`. The
 `provider` key of each contract (`auto` by default) picks the driver of an enabled module, `none` turns the contract

@@ -54,6 +54,23 @@ describe('config-helper', () => {
   });
 
   describe('str', () => {
+    test('reads the text of a value, a list joined, when given a reader of it', () => {
+      const texts: Record<string, unknown> = {
+        PHONE: '+385911234567',
+        CODES: ['007', '8']
+      };
+      const config = createConfigHelper(
+        () => 385911234567,
+        (key) => texts[key]
+      );
+
+      expect(config.str('PHONE')).toBe('+385911234567');
+      expect(config.str('CODES')).toBe('007,8');
+      expect(config.str('MISSING', 'none')).toBe('none');
+      expect(config.env('PHONE')).toBe(385911234567);
+      expect(config.int('PHONE')).toBe(385911234567);
+    });
+
     const config = addHelpers({ NAME: 'value' } as Record<string, any>);
 
     test('returns the string value', () => {

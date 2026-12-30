@@ -1,4 +1,5 @@
-import { Application, createApp } from '@appweaver/core';
+import { Storage } from '@appweaver/common';
+import { Application, createApp, inject } from '@appweaver/core';
 import db from '@db/client';
 import { importTransactions } from '@/features/import/import-transactions';
 import {
@@ -31,9 +32,19 @@ describe('Reports', () => {
       }
     });
 
-  /** The context `weaver run report [from] [to]` gives the task. */
-  const context = (from: string, to?: string) =>
-    ({ args: { from, to }, options: {}, argv: [] }) as never;
+  /** The context `weaver run report [from] [to] [--store]` gives the task. */
+  const context = (from: string, to?: string, store = false) =>
+    ({ args: { from, to }, options: { store }, argv: [] }) as never;
+
+  /** The content of a file of the storage. */
+  const stored = async (name: string) => {
+    const content = await inject(Storage).stream(name, 0);
+    const chunks: Buffer[] = [];
+    for await (const chunk of content!.stream) {
+      chunks.push(Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  };
 
   beforeAll(async () => {
     app = await createApp();
@@ -196,6 +207,29 @@ describe('Reports', () => {
         'Salary     3,000.00',
         'Total      2,954.50'
       ]);
+    });
+
+    test('stores the reports of a period as CSV files in the file storage', async () => {
+      await book('R-50', '2003-06-01T09:00:00Z', 'Income', 'Salary', 300_000);
+      await book('R-51', '2003-06-01T10:00:00Z', 'Expense', 'Rent', 90_000);
+      await book('R-52', '2003-06-02T09:00:00Z', 'Expense', 'Groceries', 4_550);
+
+      expect(await report.run(context('2003-06-01', '2003-06-02', true))).toBe(
+        0
+      );
+
+      // The local storage of the tests signs no link
+      expect(output.at(-1)).toBe(
+        '\nStored in the file storage:\n' +
+          'reports/2003/2003-06-01.csv\n' +
+          'reports/2003/2003-06-02.csv'
+      );
+      expect(await stored('reports/2003/2003-06-01.csv')).toBe(
+        'date,category,net\n' +
+          '2003-06-01,Rent,-90000\n' +
+          '2003-06-01,Salary,300000\n' +
+          '2003-06-01,Total,210000\n'
+      );
     });
 
     test('rejects an invalid date', async () => {

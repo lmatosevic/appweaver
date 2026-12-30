@@ -2,12 +2,14 @@ import { Type } from 'typebox';
 import { CONFIG_NAME } from '../../constants';
 import { ConfigurationError } from '../../errors';
 import { Duration, Size } from '../../utils';
+import { WrittenNumber } from '../../config/config-file';
 import {
   configOverrides,
   configSections,
   configSource,
   defineConfig,
   readConfig,
+  readConfigText,
   readRawConfig,
   sectionPrefix,
   setConfigDefaults,
@@ -821,6 +823,131 @@ describe('define-config', () => {
       configOverrides.RAW_EMPTY = 'override';
       expect(readRawConfig('RAW_EMPTY')).toBe('override');
       expect(readRawConfig('RAW_MISSING')).toBeUndefined();
+    });
+  });
+
+  // A YAML file reads `+385911234567` and `007` as numbers, which the loader keeps with their text
+  describe('numbers written unlike their value', () => {
+    const phone = new WrittenNumber(385911234567, '+385911234567');
+    const code = new WrittenNumber(7, '007');
+    const ratio = new WrittenNumber(1, '1.0');
+    const thousand = new WrittenNumber(1000, '1e3');
+
+    test('gives a string key the written text, any other key the number', () => {
+      const section = uniqueSection('written');
+      const prefix = sectionPrefix(section);
+      setRawConfig(
+        raw({
+          [`${prefix}SENDER`]: phone,
+          [`${prefix}CODE`]: code,
+          [`${prefix}NAME`]: 5000,
+          [`${prefix}RATIO`]: ratio,
+          [`${prefix}PORT`]: thousand,
+          [`${prefix}TIMEOUT`]: thousand,
+          [`${prefix}MAX_SIZE`]: thousand,
+          [`${prefix}MIXED`]: code,
+          [`${prefix}NULLABLE`]: code
+        }),
+        {}
+      );
+
+      const values = defineConfig(section, {
+        SENDER: Type.String(),
+        CODE: Type.Optional(Type.String()),
+        NAME: Type.String(),
+        RATIO: Type.Number(),
+        PORT: Type.Integer(),
+        TIMEOUT: Duration(),
+        MAX_SIZE: Size(),
+        MIXED: Type.Union([Type.String(), Type.Number()]),
+        NULLABLE: Type.Union([Type.String(), Type.Null()])
+      });
+
+      expect({ ...values }).toEqual({
+        SENDER: '+385911234567',
+        CODE: '007',
+        NAME: '5000',
+        RATIO: 1,
+        PORT: 1000,
+        TIMEOUT: 1000,
+        MAX_SIZE: 1000,
+        MIXED: 7,
+        NULLABLE: '007'
+      });
+    });
+
+    test('gives the text to the strings of a list, a record and its objects', () => {
+      const section = uniqueSection('written');
+      const prefix = sectionPrefix(section);
+      setRawConfig(
+        raw({
+          [`${prefix}PHONES`]: [phone, 'none', 5],
+          [`${prefix}PORTS`]: [thousand, 80],
+          [`${prefix}CODES_FIRST`]: code,
+          [`${prefix}LIMITS_FIRST`]: thousand,
+          [`${prefix}GATEWAYS_MAIN_SENDER`]: phone,
+          [`${prefix}GATEWAYS_MAIN_RETRIES`]: code,
+          [`${prefix}GATEWAYS_MAIN_HEADERS_TRACE`]: code
+        }),
+        {}
+      );
+
+      const values = defineConfig(section, {
+        PHONES: Type.Array(Type.String()),
+        PORTS: Type.Array(Type.Integer()),
+        CODES: Type.Record(Type.String(), Type.String()),
+        LIMITS: Type.Record(Type.String(), Type.Integer()),
+        GATEWAYS: Type.Record(
+          Type.String(),
+          Type.Object({
+            sender: Type.String(),
+            retries: Type.Integer(),
+            headers: Type.Optional(Type.Record(Type.String(), Type.String()))
+          })
+        )
+      });
+
+      expect({ ...values }).toEqual({
+        PHONES: ['+385911234567', 'none', '5'],
+        PORTS: [1000, 80],
+        CODES: { first: '007' },
+        LIMITS: { first: 1000 },
+        GATEWAYS: {
+          main: {
+            sender: '+385911234567',
+            retries: 7,
+            headers: { trace: '007' }
+          }
+        }
+      });
+    });
+
+    test('reads a key no section declares as the number, or as its text', () => {
+      setRawConfig(
+        raw({
+          WRITTEN_PHONE: phone,
+          WRITTEN_LIST: [code, 8, 'x'],
+          WRITTEN_PORT: 5000
+        }),
+        {}
+      );
+
+      expect(readRawConfig('WRITTEN_PHONE')).toBe(385911234567);
+      expect(readConfig('WRITTEN_PHONE')).toBe(385911234567);
+      expect(readRawConfig('WRITTEN_LIST')).toEqual([7, 8, 'x']);
+      expect(readConfigText('WRITTEN_PHONE')).toBe('+385911234567');
+      expect(readConfigText('WRITTEN_LIST')).toEqual(['007', 8, 'x']);
+      expect(readConfigText('WRITTEN_PORT')).toBe(5000);
+      expect(readConfigText('WRITTEN_MISSING')).toBeUndefined();
+    });
+
+    test('reads a declared key as its section parsed it', () => {
+      const section = uniqueSection('written');
+      const prefix = sectionPrefix(section);
+      setRawConfig(raw({ [`${prefix}PORT`]: thousand }), {});
+      defineConfig(section, { PORT: Type.Integer() });
+
+      expect(readConfigText(`${prefix}PORT`)).toBe(1000);
     });
   });
 });

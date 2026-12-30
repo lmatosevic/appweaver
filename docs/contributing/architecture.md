@@ -207,7 +207,7 @@ app and the modules, web the resource routes and the `web` parts), the `main` pa
 `loadProviders` defines the provider of every contract from its `*.provider` key: `auto` (the default) picks the
 driver of an enabled module, else the fallback of core, `none` disables the contract and the services requiring it, a
 name selects a provider, and a module path still loads a class. The provider names are `memory` and `redis`
-(`Memory`), `memory` (`Cache`), `node` (`Events`), `memory` and `redis` (`PubSub`), `local` (`Storage`), `database` and `memory` (`SecurityStore`),
+(`Memory`), `memory` (`Cache`), `node` (`Events`), `memory` and `redis` (`PubSub`), `local` and `s3` (`Storage`), `database` and `memory` (`SecurityStore`),
 `memory` and `bullmq` (`Queue`), `smtp` and `json` (`Mailer`), `twilio` and `json` (`SmsSender`), `handlebars`
 (`TemplateEngine`), `cron` (`Scheduler`),
 `prisma` (`Database`), `sharp` (`ImageProcessor`), `ffmpeg` (`AudioProcessor`, `VideoProcessor`), and `database`, `timescale` and `memory` (`TimeSeries`). A new driver
@@ -327,7 +327,7 @@ it to itself.
 
 ## Driver packages
 
-`packages/{redis,bullmq,cron,nodemailer,twilio,handlebars,sharp,ffmpeg}` each hold one driver, its `module.ts` manifest and,
+`packages/{redis,bullmq,cron,nodemailer,twilio,handlebars,sharp,ffmpeg,s3}` each hold one driver, its `module.ts` manifest and,
 when it has one, its `config.ts` section. The library a driver wraps is a dependency of its package, so an application
 installs `@appweaver/redis`, never `ioredis`. `@appweaver/twilio` holds two drivers on the Twilio SDK, the SMS sender
 and the messaging channel receiving and sending messages: `twilio-client.ts` creates the SDK client of both with an
@@ -340,7 +340,11 @@ its files to a worker needs no binary. Its two processors share those helpers, t
 of each built by `utils/audio-util.ts` and `utils/video-util.ts`, which force the demuxer of the MIME type so the
 format of an upload is never guessed from its content. The video one stores every upload in one format, so
 `VideoProcessor.output` tells `FileService` the MIME type and the extension before the file is named. Its tests of the transcoding run the binaries, so they are skipped on a
-machine without FFmpeg and required in the CI, which installs it in the test job.
+machine without FFmpeg and required in the CI, which installs it in the test job. `@appweaver/s3` stores the files in
+a bucket through the AWS SDK (`S3Storage`): a file keeps the name the `local` storage gives it as its object key, after
+`storage.s3.prefix`, an upload is a multipart upload of `@aws-sdk/lib-storage`, and `url()` signs a URL the files route
+redirects to. The SDK checksums are sent only when required, which the S3-compatible services need. Its tests run the
+real SDK against `test/fixtures/fake-s3.ts`, an in-memory HTTP server of the S3 calls the driver makes.
 
 | Package                 | Driver                                         | Provider                                      | Config                                                               |
 | ----------------------- | ---------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------- |
@@ -352,6 +356,7 @@ machine without FFmpeg and required in the CI, which installs it in the test job
 | `@appweaver/handlebars` | `HandlebarsTemplateEngine`                     | `handlebars` (`TemplateEngine`)               | —                                                                    |
 | `@appweaver/sharp`      | `SharpImageProcessor`                          | `sharp` (`ImageProcessor`)                    | —                                                                    |
 | `@appweaver/ffmpeg`     | `FfmpegAudioProcessor`, `FfmpegVideoProcessor` | `ffmpeg` (`AudioProcessor`, `VideoProcessor`) | `ffmpegConfig` (`ffmpeg`)                                            |
+| `@appweaver/s3`         | `S3Storage`                                    | `s3` (`Storage`)                              | `s3Config` (`storage.s3`)                                            |
 
 ## `packages/opentelemetry`
 
@@ -747,7 +752,7 @@ The contract suites of `contracts/` test a driver against the behavior every dri
 file. They use the `describe`, `test`, `beforeEach`, `afterEach` and `expect` globals, so they run under Jest, Vitest
 and Bun, and create a fresh driver for every test.
 `InMemory`, `RedisMemory` (on `ioredis-mock`, which runs its Lua scripts), `MemoryPubSub`, `RedisPubSub` (on
-`ioredis-mock`), `FilesystemStorage`, `MemoryQueue`,
+`ioredis-mock`), `FilesystemStorage`, `S3Storage` (on a fake S3 server), `MemoryQueue`,
 `JsonMailer`, `SmtpMailer` (on a mocked transport), `JsonSms`, `TwilioSms` (on a mocked `fetch`), `MockAiDriver`,
 `OpenAiDriver` (on a fake OpenAI-compatible server behind a mocked `fetch`), `FakePaymentGateway`,
 `MockBlockchainDriver`, `EthereumDriver` (on a mocked `fetch`), `MemoryMessageChannel`, `ImapChannel` (on a fake `imapflow`),
@@ -842,14 +847,15 @@ A generated project starts from the base template (`templates/base/`), a minimal
 adds the optional modules selected: the default ones (`defaultModules` of `scaffold/modules.ts`, `data` and `web`)
 with the `--add <modules...>` ones, or every module with `--all`, minus the `--exclude <modules...>` ones, which leave
 out the default modules too, with or without `--all` (`--exclude data web` for the core application alone). The
-modules are `data`, `web` (requires `data`), `redis`, `queue` (requires `redis`), `scheduler`, `mailer`, `sms`,
+modules are `data`, `web` (requires `data`), `redis`, `queue` (requires `redis`), `scheduler`, `mailer`, `sms`, `s3`,
 `payments` (requires `data`), `blockchain`, `templates`, `locales`, `timeseries` (requires `data`), `telemetry`, `realtime` (requires `web`), `ai`, `mcp` (requires
 `web`) and `docker`. The base project depends only on
 `@appweaver/cli`, `common`, `core` and TypeBox, and a module
 adds its packages: `@appweaver/data`, `@appweaver/sharp`, Prisma and the driver adapter of `--database` (`data`, its
 `projectPackages`), `@appweaver/web` (`web`), `@appweaver/redis` (`redis`), `@appweaver/bullmq` (`queue`),
 `@appweaver/cron` (`scheduler`), `@appweaver/nodemailer` (`mailer`), `@appweaver/twilio` (`sms`, with the `json`
-sender in dev and test and the Twilio keys of `.env`), `@appweaver/payments` and `@appweaver/stripe` (`payments`, with the
+sender in dev and test and the Twilio keys of `.env`), `@appweaver/s3` (`s3`, with the `local` storage in dev and test
+and the bucket keys of `.env`), `@appweaver/payments` and `@appweaver/stripe` (`payments`, with the
 Stripe keys of `.env`, the built-in `fake` gateway while they are empty and in test), `@appweaver/blockchain` and
 `@appweaver/ethereum` (`blockchain`, with the empty RPC URL and wallet key of `.env`, the built-in `mock` network while
 they are empty, and the `mock` network and wallet as the defaults of the test environment; its `migrates` applies only
@@ -920,9 +926,13 @@ else it adds to another enabled module is an integration of the two (the databas
 server parts of `docker-compose.yml`, the Dockerfile `COPY` blocks of public files, templates, locales and Prisma and
 its `data` directory of SQLite, the database roles of `start.sh`, the `emails`, `sms` and `mcp` texts the mailer, the SMS and the MCP
 modules merge into `locales/en.json`).`@appweaver/create` creates the base project with every module's disabled config,
-then adds the selected modules exactly like `weaver module add`, so a test checks that every combination of modules
-created, added one at a time, or removed from a full project gives the same files. Keep any new module or integration
-reversible: removal deletes its files and restores the config and packages.
+then adds the selected modules exactly like `weaver module add`, so a test checks that a combination of modules
+created, added one at a time, or removed from a full project gives the same files. It checks a fixed list of them, the
+`combinations` of `apply-modules.test.ts`, since every combination doubles with each module: the base and the default
+project, each module alone, the two modules of each integration, the groups sharing a file (the account texts, the
+Docker files, the keys of `.env`) and every module. A new module is covered alone and with every other one, and a new
+integration is added to the list. Keep any new module or integration reversible: removal deletes its files and
+restores the config and packages.
 
 Templates and localization are scaffolded independently. Without `locales`, every `{{t "key"}}` of the scaffolded
 templates is replaced with the English message of the key in `templates/translations/en.json`, using

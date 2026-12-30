@@ -118,6 +118,10 @@ const translationFile = 'locales/en.json';
 const twilioEnv =
   '\n# Twilio account of the SMS sender, used outside the dev and test environments\nSMS_TWILIO_ACCOUNT_SID=\nSMS_TWILIO_AUTH_TOKEN=\nSMS_SENDER=\n';
 
+/** The bucket of the S3 file storage, set in the environment of a deployment. */
+const s3Env =
+  '\n# Bucket of the S3 file storage, used outside the dev and test environments\nSTORAGE_S3_BUCKET=\nSTORAGE_S3_REGION=\nSTORAGE_S3_ENDPOINT=\nSTORAGE_S3_ACCESS_KEY_ID=\nSTORAGE_S3_SECRET_ACCESS_KEY=\n';
+
 /** The Stripe account of the payments: without it the built-in fake gateway takes them, outside of production. */
 const stripeEnv =
   '\n# Stripe account of the payments, the built-in fake gateway is used while empty, outside of production\nPAYMENTS_GATEWAYS_STRIPE_SECRET_KEY=\nPAYMENTS_GATEWAYS_STRIPE_PUBLIC_KEY=\nPAYMENTS_GATEWAYS_STRIPE_WEBHOOK_SECRET=\n';
@@ -152,14 +156,15 @@ const integrations: ModuleIntegration[] = [
     modules: ['web'],
     enable: (scaffold) => {
       for (const file of ['.env', '.env.example']) {
-        // Before the Twilio and Stripe accounts, the blockchain keys and the mailbox, so the order does not depend on
-        // the module added first
+        // Before the Twilio account, the bucket, the Stripe account, the blockchain keys and the mailbox, so the order
+        // does not depend on the module added first
         addText(
           scaffold,
           file,
           webEnv,
           firstPresent(scaffold, file, [
             twilioEnv,
+            s3Env,
             stripeEnv,
             blockchainEnv,
             messagingEnv
@@ -179,8 +184,8 @@ const integrations: ModuleIntegration[] = [
     enable: (scaffold) => {
       const { database } = scaffold.context;
       for (const file of ['.env', '.env.example']) {
-        // Before the secret of the tokens, the Twilio and Stripe accounts, the blockchain keys and the mailbox, so
-        // the order does not depend on the module added first
+        // Before the secret of the tokens, the Twilio account, the bucket, the Stripe account, the blockchain keys
+        // and the mailbox, so the order does not depend on the module added first
         addText(
           scaffold,
           file,
@@ -188,6 +193,7 @@ const integrations: ModuleIntegration[] = [
           firstPresent(scaffold, file, [
             webEnv,
             twilioEnv,
+            s3Env,
             stripeEnv,
             blockchainEnv,
             messagingEnv
@@ -209,19 +215,45 @@ const integrations: ModuleIntegration[] = [
     modules: ['sms'],
     enable: (scaffold) => {
       for (const file of ['.env', '.env.example']) {
-        // Before the Stripe account, the blockchain keys and the mailbox, so the order does not depend on the module
-        // added first
+        // Before the bucket, the Stripe account, the blockchain keys and the mailbox, so the order does not depend on
+        // the module added first
         addText(
           scaffold,
           file,
           twilioEnv,
-          firstPresent(scaffold, file, [stripeEnv, blockchainEnv, messagingEnv])
+          firstPresent(scaffold, file, [
+            s3Env,
+            stripeEnv,
+            blockchainEnv,
+            messagingEnv
+          ])
         );
       }
     },
     disable: (scaffold) => {
       for (const file of ['.env', '.env.example']) {
         removeText(scaffold, file, twilioEnv);
+      }
+    }
+  },
+  // The bucket of the S3 file storage
+  {
+    modules: ['s3'],
+    enable: (scaffold) => {
+      for (const file of ['.env', '.env.example']) {
+        // Before the Stripe account, the blockchain keys and the mailbox, so the order does not depend on the module
+        // added first
+        addText(
+          scaffold,
+          file,
+          s3Env,
+          firstPresent(scaffold, file, [stripeEnv, blockchainEnv, messagingEnv])
+        );
+      }
+    },
+    disable: (scaffold) => {
+      for (const file of ['.env', '.env.example']) {
+        removeText(scaffold, file, s3Env);
       }
     }
   },

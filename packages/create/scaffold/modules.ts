@@ -225,6 +225,23 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
     ],
     disabledConfig: []
   },
+  s3: {
+    name: 's3',
+    description:
+      'S3 file storage in a bucket of AWS S3, Cloudflare R2, SeaweedFS or another S3-compatible service, for several servers, otherwise the local disk',
+    packages: ['@appweaver/s3'],
+    requires: [],
+    // On the local disk while developing and testing, without a bucket
+    enabledConfig: () => [
+      ['environments.dev.storage.provider', 'local'],
+      ['environments.test.storage.provider', 'local']
+    ],
+    disabledConfig: [],
+    nextSteps: () => [
+      'Set STORAGE_S3_BUCKET, STORAGE_S3_REGION and the keys of the bucket (STORAGE_S3_ACCESS_KEY_ID, STORAGE_S3_SECRET_ACCESS_KEY, with STORAGE_S3_ENDPOINT for a service other than AWS S3) of production to store the files there, on the local disk in the dev and test environments.',
+      'On several servers, set SECURITY_JWT_SECRET from a secret of the platform instead of the key files of the storage directory.'
+    ]
+  },
   payments: {
     name: 'payments',
     description:

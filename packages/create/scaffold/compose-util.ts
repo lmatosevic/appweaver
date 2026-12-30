@@ -1,10 +1,11 @@
-import { Document, Pair, parseDocument, Scalar, YAMLMap, YAMLSeq } from 'yaml';
+import { Document, Pair, Scalar, YAMLMap, YAMLSeq } from 'yaml';
 import {
   getDatabaseDockerService,
   postgresImage,
   timescaleImage
 } from './database-config';
 import type { ProjectContext } from './types';
+import { parseYamlDocument } from './yaml-util';
 
 const sqliteVolume = 'sqlite-data:/usr/app/data';
 
@@ -18,7 +19,7 @@ const sqliteVolume = 'sqlite-data:/usr/app/data';
  * @return {string} The docker-compose.yml content with the Redis service.
  */
 export function addRedisService(content: string, name: string): string {
-  const doc = parseDocument(content);
+  const doc = parseYamlDocument(content);
   const services = getMap(doc, 'services');
   if (!services || services.has('redis')) {
     return content;
@@ -73,7 +74,7 @@ export function addRedisService(content: string, name: string): string {
  * @return {string} The docker-compose.yml content without the Redis service.
  */
 export function removeRedisService(content: string, name: string): string {
-  const doc = parseDocument(content);
+  const doc = parseYamlDocument(content);
   const services = getMap(doc, 'services');
   if (!services) {
     return content;
@@ -98,7 +99,7 @@ export function removeRedisService(content: string, name: string): string {
  * @return {string} The docker-compose.yml content with the image.
  */
 export function setPostgresImage(content: string, timescale: boolean): string {
-  const doc = parseDocument(content);
+  const doc = parseYamlDocument(content);
   const postgres = getMap(doc, 'services')?.get('postgres');
   if (!(postgres instanceof YAMLMap)) {
     return content;
@@ -125,7 +126,7 @@ export function addDatabaseServices(
   timescale: boolean = false
 ): string {
   const { name, database } = context;
-  const doc = parseDocument(content);
+  const doc = parseYamlDocument(content);
   const services = getMap(doc, 'services');
   if (!services || services.has(`${name}.migrations`)) {
     return content;
@@ -207,7 +208,7 @@ export function removeDatabaseServices(
   context: ProjectContext
 ): string {
   const { name, database } = context;
-  const doc = parseDocument(content);
+  const doc = parseYamlDocument(content);
   const services = getMap(doc, 'services');
   if (!services) {
     return content;
@@ -253,13 +254,13 @@ export function addServerPort(
   context: ProjectContext
 ): string {
   const { name, port } = context;
-  const doc = parseDocument(content);
+  const doc = parseYamlDocument(content);
   const app = getMap(doc, 'services')?.get(name);
   if (!(app instanceof YAMLMap) || app.has('ports')) {
     return content;
   }
 
-  const { items } = parseDocument(`healthcheck:
+  const { items } = parseYamlDocument(`healthcheck:
   test: "wget -qO - http://127.0.0.1:${port}/health/ready || exit 1"
   interval: 30s
   timeout: 10s
@@ -287,7 +288,7 @@ export function removeServerPort(
   content: string,
   context: ProjectContext
 ): string {
-  const doc = parseDocument(content);
+  const doc = parseYamlDocument(content);
   const app = getMap(doc, 'services')?.get(context.name);
   if (!(app instanceof YAMLMap)) {
     return content;
@@ -447,7 +448,7 @@ function getMap(doc: Document, key: string): YAMLMap | undefined {
 }
 
 function parsePair(yaml: string): Pair {
-  return (parseDocument(yaml).contents as YAMLMap).items[0];
+  return (parseYamlDocument(yaml).contents as YAMLMap).items[0];
 }
 
 function keyOf(pair: Pair): unknown {

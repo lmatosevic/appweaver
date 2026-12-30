@@ -13,6 +13,7 @@ import {
   SchemaNode,
   snakeToCamelCase
 } from '../utils';
+import { takeWritten } from './config-file';
 import { parseEnvArray } from './env-array';
 import { ConfigEntry, flattenConfig } from './config-loader';
 
@@ -100,6 +101,11 @@ export function setConfigDefaults(defaults: Record<string, unknown>): void {
  * @return {unknown} The raw value: a string from the environment, or the value of a config file.
  */
 export function readRawConfig(key: string): unknown {
+  return takeWritten(undefined, findRawConfig(key));
+}
+
+/** The raw value of a flattened key, a number of a YAML file with the text it was written as. */
+function findRawConfig(key: string): unknown {
   if (Object.prototype.hasOwnProperty.call(configOverrides, key)) {
     return configOverrides[key];
   }
@@ -245,6 +251,22 @@ export function readConfig(key: string): unknown {
 }
 
 /**
+ * Reads the value of a flattened key as `readConfig` does, a key no section declares as the text it holds: a number
+ * of a YAML file is the text it was written as (`+385911234567`, `007`).
+ *
+ * @param {string} key - The flattened key, i.e. `SUPPORT_PHONE`.
+ * @return {unknown} The value of the key, or `undefined` when it is not set.
+ */
+export function readConfigText(key: string): unknown {
+  return keyOwners.has(key)
+    ? readConfig(key)
+    : takeWritten(TEXT, findRawConfig(key));
+}
+
+/** A key read as text, or as a list of texts. */
+const TEXT = { type: 'string', items: { type: 'string' } } as SchemaNode;
+
+/**
  * Returns the prefix of the flattened keys of a section path, i.e. `STORAGE_GCS_` for `storage.gcs`.
  *
  * @param {string} section - The dotted section path.
@@ -270,7 +292,7 @@ function parseSection<V>(
   for (const [key, property] of Object.entries(schema.properties)) {
     const value = readSectionValue(prefix + key, property);
     if (value !== undefined) {
-      input[key] = value;
+      input[key] = takeWritten(property, value);
     }
   }
 

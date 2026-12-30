@@ -42,6 +42,8 @@
       "@appweaver/sharp/*": ["./packages/sharp/*"],
       "@appweaver/ffmpeg": ["./packages/ffmpeg"],
       "@appweaver/ffmpeg/*": ["./packages/ffmpeg/*"],
+      "@appweaver/s3": ["./packages/s3"],
+      "@appweaver/s3/*": ["./packages/s3/*"],
       "@appweaver/skill": ["./packages/skill"],
       "@appweaver/skill/*": ["./packages/skill/*"],
       "@appweaver/tooling": ["./packages/tooling"],

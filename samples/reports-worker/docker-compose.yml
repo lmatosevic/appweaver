@@ -1,15 +1,47 @@
 services:
+  # An S3 server (SeaweedFS) keeping the bucket of the report files in a volume, in place of AWS S3,
+  # Cloudflare R2 or another S3 service
+  s3:
+    image: chrislusf/seaweedfs:4.59
+    container_name: reports-worker-s3
+    restart: unless-stopped
+    # Every component of SeaweedFS in one process, creating the bucket of the reports on its first start
+    command: [ "mini", "-dir=/data", "-bucket=reports-worker" ]
+    # Healthy once the S3 API answers and the filer lists the bucket
+    healthcheck:
+      test: "wget -qO /dev/null http://127.0.0.1:8333/healthz && wget -qO /dev/null http://127.0.0.1:8888/buckets/reports-worker/ || exit 1"
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 5s
+      start_interval: 5s
+    ports:
+      - "127.0.0.1:${S3_PORT:-8333}:8333"
+    environment:
+      # The keys of its admin identity
+      AWS_ACCESS_KEY_ID: "${S3_ACCESS_KEY_ID}"
+      AWS_SECRET_ACCESS_KEY: "${S3_SECRET_ACCESS_KEY}"
+    volumes:
+      - s3-data:/data
+    networks:
+      - reports-worker
+
   reports-worker.migrations:
     image: reports-worker:latest
     container_name: reports-worker-migrations
     restart: no
     build:
       context: .
+    depends_on:
+      s3:
+        condition: service_healthy
     env_file:
       - .env
+    environment:
+      S3_HOST: "s3"
+      S3_PORT: "8333"
     command: [ "migrations" ]
     volumes:
-      - ./storage:/usr/app/storage
       - ./logs:/usr/app/logs
       - sqlite-data:/usr/app/data
     networks:
@@ -26,9 +58,11 @@ services:
         condition: service_completed_successfully
     env_file:
       - .env
+    environment:
+      S3_HOST: "s3"
+      S3_PORT: "8333"
     command: [ "seed" ]
     volumes:
-      - ./storage:/usr/app/storage
       - ./logs:/usr/app/logs
       - sqlite-data:/usr/app/data
     networks:
@@ -49,14 +83,18 @@ services:
       start_period: 5s
       start_interval: 5s
     depends_on:
+      s3:
+        condition: service_healthy
       reports-worker.seed:
         condition: service_completed_successfully
     volumes:
-      - ./storage:/usr/app/storage
       - ./logs:/usr/app/logs
       - sqlite-data:/usr/app/data
     env_file:
       - .env
+    environment:
+      S3_HOST: "s3"
+      S3_PORT: "8333"
     networks:
       - reports-worker
 
@@ -67,3 +105,4 @@ networks:
 
 volumes:
   sqlite-data:
+  s3-data:

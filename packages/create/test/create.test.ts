@@ -1082,6 +1082,21 @@ describe('create', () => {
       );
     });
 
+    test('adds the S3 file storage, on the local disk in dev and test', async () => {
+      await run('MyApp', '--no-install', '--agent', 'none', '--add', 's3');
+
+      const { dependencies } = readJson('my-app', 'package.json');
+      expect(dependencies).toHaveProperty('@appweaver/s3');
+
+      const { config, environments } = readJson('my-app', 'appweaver.json');
+      expect(config.storage?.s3).toBeUndefined();
+      expect(environments.dev.storage.provider).toBe('local');
+      expect(environments.test.storage.provider).toBe('local');
+      expect(read('my-app', '.env')).toContain(
+        'STORAGE_S3_BUCKET=\nSTORAGE_S3_REGION=\nSTORAGE_S3_ENDPOINT=\nSTORAGE_S3_ACCESS_KEY_ID=\nSTORAGE_S3_SECRET_ACCESS_KEY=\n'
+      );
+    });
+
     test('adds the SMTP mailer, logging the emails from a sender in dev and test', async () => {
       await run('MyApp', '--no-install', '--agent', 'none', '--add', 'mailer');
 
