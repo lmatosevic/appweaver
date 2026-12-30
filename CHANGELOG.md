@@ -1,3 +1,9 @@
+## [3.10.0](https://github.com/lmatosevic/appweaver/compare/v3.9.0...v3.10.0) (2026-12-30)
+
+### Features
+
+* scaffold Kubernetes deployment with a Helm chart, and add graceful shutdown in containers ([8f22cc2](https://github.com/lmatosevic/appweaver/commit/8f22cc2025e8f39e3f8641593754cc9af324dcb5))
+
 ## [3.9.0](https://github.com/lmatosevic/appweaver/compare/v3.8.2...v3.9.0) (2026-12-30)
 
 ### Features
