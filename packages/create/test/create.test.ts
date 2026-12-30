@@ -1600,33 +1600,6 @@ describe('create', () => {
       expect(runtimeOf('my-app')).toBe('bun');
       expect(logs.join('\n')).not.toContain(DETECTED);
     });
-
-    test('keeps the bun flag as the bun runtime', async () => {
-      const logs = await run(
-        'MyApp',
-        '--no-install',
-        '--agent',
-        'none',
-        '--bun'
-      );
-
-      expect(runtimeOf('my-app')).toBe('bun');
-      expect(logs.join('\n')).not.toContain(DETECTED);
-    });
-
-    test('prefers the runtime option to the bun flag', async () => {
-      await run(
-        'MyApp',
-        '--no-install',
-        '--agent',
-        'none',
-        '--bun',
-        '--runtime',
-        'node'
-      );
-
-      expect(runtimeOf('my-app')).toBeUndefined();
-    });
   });
 
   describe('agent files', () => {
@@ -1710,7 +1683,7 @@ describe('create', () => {
       }
     );
 
-    test('lists the runtime option in the help, without the bun flag it replaced', () => {
+    test('lists the runtime option in the help', () => {
       const help: string = loadProgram().helpInformation();
 
       expect(help).toContain('--runtime <name>');
@@ -1763,6 +1736,14 @@ describe('create', () => {
       const { stderr, exit } = runInvalid('MyApp', '--runtime', 'deno');
 
       expect(stderr).toContain('Must be one of following: node, bun.');
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(fs.readdirSync(tempDir)).toEqual([]);
+    });
+
+    test('rejects the bun flag the runtime option replaced', () => {
+      const { stderr, exit } = runInvalid('MyApp', '--no-install', '--bun');
+
+      expect(stderr).toContain("unknown option '--bun'");
       expect(exit).toHaveBeenCalledWith(1);
       expect(fs.readdirSync(tempDir)).toEqual([]);
     });

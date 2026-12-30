@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { Command, InvalidOptionArgumentError, Option } from 'commander';
+import { Command, InvalidOptionArgumentError } from 'commander';
 import { syncSkill } from '@appweaver/skill';
 import {
   createModulePackage,
@@ -183,13 +183,6 @@ function createProjectProgram(): Command {
       '--runtime <name>',
       `Runtime of the application (${runtimes.join(', ')}). (default: bun when the command is run with Bun, node otherwise)`,
       parseRuntime
-    )
-    // Replaced by --runtime bun, kept for the commands written before it
-    .addOption(
-      new Option(
-        '--bun',
-        'Use Bun as the application runtime, the same as --runtime bun.'
-      ).hideHelp()
     )
     .option(
       '--yaml',
@@ -420,9 +413,7 @@ async function createApp(
 
 /** Selects the runtime of `--runtime`, or else the one the command is run with, which is then reported. */
 function selectRuntime(command: Command): Runtime {
-  const selected: Runtime | undefined =
-    command.getOptionValue('runtime') ??
-    (command.getOptionValue('bun') ? 'bun' : undefined);
+  const selected: Runtime | undefined = command.getOptionValue('runtime');
   if (selected) {
     return selected;
   }

@@ -42,8 +42,8 @@ bun create @appweaver <name> [description] [options]     # a Bun project, as wit
 `bunx` (detected by the `npm_config_user_agent` Bun sets, and reported in the first line of the output), Node with
 `npm create`, `npx`, pnpm and Yarn. `--runtime` overrides it either way: `bunx @appweaver/create MyApp --runtime node`
 for a Node project, `npx @appweaver/create MyApp --runtime bun` for a Bun one. Pass it in a script or an agent run that
-must create the same project whatever starts it. The former `--bun` flag still works as `--runtime bun`. `bun create`
-rejects the short flags (`-o`, `-f`): write `--output-dir` and `--force` with it, or run `bunx @appweaver/create`.
+must create the same project whatever starts it. `bun create` rejects the short flags (`-o`, `-f`): write
+`--output-dir` and `--force` with it, or run `bunx @appweaver/create`.
 
 **Modules:** the base project depends only on `@appweaver/cli`, `@appweaver/common`, `@appweaver/core` and TypeBox: an
 application with neither a database nor a server (`src/main.ts`, an e2e test of its health checks). `data` and `web` are
