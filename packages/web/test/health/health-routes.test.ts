@@ -4,7 +4,7 @@ import { define, HealthService, SystemMetricsService } from '@appweaver/core';
 import { resetContext } from '@appweaver/testing';
 import { ProblemDetailsSchema } from '../../errors';
 import { health } from '../../health/health-routes';
-import { ReadyResponse } from '../../health/health-schema';
+import { LiveResponse, ReadyResponse } from '../../health/health-schema';
 import { Server } from '../../types/server';
 
 const sample = {
@@ -49,6 +49,7 @@ describe('health-routes', () => {
     define({ instance: server }, 'HttpServer');
     server.addSchema(ProblemDetailsSchema);
     server.addSchema(ReadyResponse);
+    server.addSchema(LiveResponse);
     // Authenticates by a header naming the roles of the user, checked against the config of the route
     server.decorate(
       'authenticate',
@@ -118,6 +119,16 @@ describe('health-routes', () => {
 
       expect(response.statusCode).toBe(503);
       expect(response.json()).toEqual({ ready: false });
+    });
+
+    test('stays live while not ready, without authentication', async () => {
+      await start();
+      ready = false;
+
+      const response = await server.inject({ url: '/health/live' });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ live: true });
     });
 
     test('answers the health check to an authenticated user', async () => {

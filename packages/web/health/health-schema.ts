@@ -42,6 +42,24 @@ export const healthReadySchema = {
   }
 };
 
+export const LiveResponse = Type.Object(
+  {
+    live: Type.Boolean({ example: true })
+  },
+  { $id: 'HealthLiveResponse' }
+);
+
+export const healthLiveSchema = {
+  tags: ['Health'],
+  summary: 'Application live status',
+  description:
+    'Application live status, responding while the process serves requests, whatever the state of its services',
+  response: {
+    200: createSchemaModel(LiveResponse),
+    ...errorResponses()
+  }
+};
+
 /**
  * Builds the route schema of the health check, responding with the result of each named service.
  *

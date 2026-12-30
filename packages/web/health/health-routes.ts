@@ -10,12 +10,13 @@ import { healthCheckConfig } from './health-check-config';
 import {
   createHealthCheckSchema,
   createHealthMetricsSchema,
+  healthLiveSchema,
   healthReadySchema
 } from './health-schema';
 import { Server } from '../types/server';
 
 /**
- * Registers the health check, readiness and, with `healthCheck.metrics.enabled`, system metrics routes.
+ * Registers the health check, liveness, readiness and, with `healthCheck.metrics.enabled`, system metrics routes.
  *
  * @param {Server} server - The server to register the routes on.
  */
@@ -60,10 +61,22 @@ export function health(server: Server): void {
     }
   );
 
+  // The probes of the orchestrator are never limited: a refused one would restart the instance, or take it out of
+  // the load balancer
+  server.get(
+    '/live',
+    {
+      schema: healthLiveSchema,
+      config: { rateLimit: false }
+    },
+    async () => ({ live: true })
+  );
+
   server.get(
     '/ready',
     {
-      schema: healthReadySchema
+      schema: healthReadySchema,
+      config: { rateLimit: false }
     },
     async (_, reply) => {
       const ready = await healthService.checkReadiness();

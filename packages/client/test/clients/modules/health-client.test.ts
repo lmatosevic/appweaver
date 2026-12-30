@@ -53,6 +53,19 @@ describe('health-client', () => {
     });
   });
 
+  describe('live', () => {
+    test('requests the liveness endpoint', async () => {
+      const stub = createStubClient({ data: { live: true } });
+      const health = new HealthClient<any>(stub.client, '/health');
+
+      await expect(health.live()).resolves.toEqual({ live: true });
+      expect(stub.lastCall()).toMatchObject({
+        method: 'get',
+        path: '/health/live'
+      });
+    });
+  });
+
   describe('ready', () => {
     test('requests the readiness endpoint', async () => {
       const stub = createStubClient({ data: { ready: true } });

@@ -12,6 +12,7 @@ import {
   removeServerPort,
   setPostgresImage
 } from './compose-util';
+import { chartState, chartValuesFile, syncChartValues } from './chart-util';
 import { defaultConfigFile, isYamlFile, updateYamlValues } from './config-file';
 import { getSecretsEnv, getSqliteGitignore } from './database-config';
 import {
@@ -139,6 +140,17 @@ const messagingEnv =
 const webEnv =
   '\n# The secret signing the tokens, required in production: 32 characters or more, i.e. openssl rand -base64 48\nSECURITY_JWT_SECRET=\n' +
   '\n# Admin account of the first seeding, an address of your own: its password resets are sent there\nSYSTEM_ADMIN_INITIAL_EMAIL=admin@example.com\n';
+
+/** The modules the values of the Helm chart follow, each with the templates of its `<module>+kubernetes` directory. */
+const chartModules: ModuleName[] = [
+  'data',
+  'web',
+  'redis',
+  'queue',
+  'scheduler',
+  's3',
+  'telemetry'
+];
 
 /** The first of the texts a file holds, the one a text is inserted before. */
 function firstPresent(
@@ -503,7 +515,15 @@ const integrations: ModuleIntegration[] = [
     modules: ['locales', 'docker'],
     enable: (scaffold) => addBlock(scaffold, localesBlock),
     disable: (scaffold) => removeBlock(scaffold, localesBlock)
-  }
+  },
+  // The part of the Helm chart of each module: its templates, and its values
+  ...chartModules.map(
+    (module): ModuleIntegration => ({
+      modules: [module, 'kubernetes'],
+      enable: (scaffold, name) => syncChart(scaffold, name, true),
+      disable: (scaffold, name) => syncChart(scaffold, name, false)
+    })
+  )
 ];
 
 /**
@@ -1006,6 +1026,32 @@ function removeText(
       content.replace(text, () => '')
     );
   }
+}
+
+/**
+ * Brings the values of the Helm chart to the modules enabled once a module is added or removed, the others already
+ * being there. The chart removed with its module is deleted as a whole.
+ */
+function syncChart(
+  scaffold: ModuleScaffold,
+  name: ModuleName,
+  added: boolean
+): void {
+  if (!added && name === 'kubernetes') {
+    return;
+  }
+  const others = new Set(scaffold.enabled);
+  others.delete(name);
+  const [before, after] = added
+    ? [others, scaffold.enabled]
+    : [scaffold.enabled, others];
+  editFile(scaffold, chartValuesFile, (content) =>
+    syncChartValues(
+      content,
+      chartState(before, scaffold.context),
+      chartState(after, scaffold.context)
+    )
+  );
 }
 
 function addBlock(scaffold: ModuleScaffold, block: DockerfileBlock): void {

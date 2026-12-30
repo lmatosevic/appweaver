@@ -335,7 +335,7 @@ unless `DATABASE_AI_DANGEROUS_ACTIONS_ENABLED` is `false`. Call it before any ne
 ### `weaver module` (alias: `mod`)
 
 Add and remove the optional modules of `@appweaver/create` (`data`, `web`, `redis`, `queue`, `scheduler`, `mailer`,
-`sms`, `s3`, `payments`, `blockchain`, `messaging`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker`) in the current project, with the scaffold templates
+`sms`, `s3`, `payments`, `blockchain`, `messaging`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker`, `kubernetes`) in the current project, with the scaffold templates
 of `@appweaver/create/scaffold`, install module packages, and create local modules.
 
 ```
@@ -369,7 +369,8 @@ config values (of `appweaver.json` or `appweaver.yml`) and packages; in `src/` a
 replaced (the e2e test of `web`). Removing `data` warns of the files written in `database/migrations/` and
 `database/seeders/` it deletes with `database/` (the `projectDirs` of the module). With `--database` and no `data`
 added, `add` reports the option as ignored. The enabled modules are read from the project's
-dependencies, and for `locales` and `docker` from the `locales/` directory and the `Dockerfile`.
+dependencies, and for `locales`, `docker` and `kubernetes` from the `locales/` directory, the `Dockerfile` and
+`chart/Chart.yaml`.
 
 `new <name>` creates a local module in `<APP_SOURCE_PATH>/modules/<name>/` (`module/local-module.ts`), enabled by
 `APP_MODULES_PATTERN`: `module.ts` (the manifest, with its `loggers` and commented `providers` and `services`),

@@ -22,7 +22,12 @@ import {
   Storage,
   VideoProcessor
 } from '@appweaver/common';
-import { CacheService, inject, injectModel } from '@appweaver/core';
+import {
+  CacheService,
+  inject,
+  injectModel,
+  queueConfig
+} from '@appweaver/core';
 import { context } from '@appweaver/core/internal';
 import { PrismaDatabase } from '../database/prisma-database';
 import { toDatabaseError } from '../database/database-error';
@@ -328,13 +333,14 @@ export class FileProcessingService implements OnReady {
   /**
    * Checks the audio and the video processors this instance transcodes with, i.e. the binaries of FFmpeg: in the
    * upload of a field processed inline, and in the jobs of the background ones unless another instance runs them
-   * (`storage.processing.worker`). An instance only sending its files to the queue needs no binary.
+   * (`storage.processing.worker`, `queue.workers`). An instance only sending its files to the queue needs no binary.
    *
    * @internal
    */
   private assertProcessorsAvailable(): void {
     // Without a queue the background fields are processed in their upload
-    const runsJobs = fileProcessingConfig.WORKER || !this.queue();
+    const runsJobs =
+      (fileProcessingConfig.WORKER && queueConfig.WORKERS) || !this.queue();
     const fields = [...context.resource.models.values()].flatMap((model) =>
       Object.values(model.config.files ?? {})
     );

@@ -72,6 +72,7 @@ the default modules, added to it unless excluded, so a project is a web API by d
 | `payments`       | `@appweaver/payments`, `@appweaver/stripe` (requires `data`), the Stripe keys of `.env`, `fake` gateway in test | no online payments                          |
 | `blockchain`     | `@appweaver/blockchain`, `@appweaver/ethereum`, the RPC URL and wallet key of `.env`, `mock` network in test    | no blockchain integration                   |
 | `docker`         | `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `start.sh`                                                 | no Docker files                             |
+| `kubernetes`     | The Helm chart of the project in `chart/` (requires `docker`), with the parts of the enabled modules            | no Kubernetes deployment                    |
 
 Options are given after the positional arguments, since `--add` and `--exclude` take every following value up to the
 next option. The name is sanitized into the package name and directory (`MyBlogAPI` → `my-blog-api`), which must be a
@@ -169,6 +170,60 @@ instead of the key files of `storage/__keys__`: `SECURITY_JWT_SECRET` from the s
 Kubernetes `Secret`), or the same RSA key pair mounted into every instance (see
 [storage](./storage.md#running-on-several-servers)). The shared cache, rate limits and queue come with the `redis` and
 `queue` modules.
+
+### Kubernetes
+
+The `kubernetes` module (`weaver module add kubernetes`, or `--add kubernetes` when creating the project) writes a
+Helm chart of the project into `chart/`, deploying the image of the `Dockerfile`. It is the project's own: change its
+templates like any other file. The chart holds what the enabled modules need, and follows them when a module is added
+or removed later, keeping the values the project changed:
+
+| Module                             | In the chart                                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| always                             | `Deployment`, the `ConfigMap` of `env` and the `Secret` of `secrets` (or `existingSecret`), the probes, the volumes       |
+| `web`                              | `server.port`, the `Service`, the `Ingress` (`ingress.enabled`), `SECURITY_JWT_SECRET`                                   |
+| `data`                             | The migrations (`migrations`), `DB_HOST` and `DB_PASSWORD`, the volume of `storage/` unless the files are in a bucket     |
+| `data` on SQLite                   | The volume of `data/`, no database host                                                                                  |
+| `redis`, `telemetry`               | `REDIS_HOST`, `OTEL_HOST`                                                                                                |
+| `s3`                               | The bucket variables, and no volume of `storage/`                                                                        |
+| `web` with `queue` or `scheduler`  | The worker instances (`worker`)                                                                                          |
+
+```sh
+docker build -t registry.example.com/my-app:1.4.0 . && docker push registry.example.com/my-app:1.4.0
+helm upgrade --install my-app ./chart -f values.production.yaml --set image.tag=1.4.0
+```
+
+`values.yaml` holds the defaults, and the values file of a deployment what differs: the image, `env` (the variables
+the `.env` file gives the application in development, i.e. `DB_HOST`), `secrets` (never committed: set them in a file
+kept out of the repository or with `--set`, or name a `Secret` managed outside the chart in `existingSecret`), the
+replicas and the ingress. The chart deploys the application alone: the database, Redis and the bucket are services the
+cluster already reaches, named by their hosts.
+
+- **Probes**: the liveness probe calls `GET /health/live`, which answers as long as the process does, so a database
+  outage never restarts the instances. The startup and readiness probes call `GET /health/ready`. An application
+  without a server answers both on its health listener (`health.port`, the `healthCheck.port` of the config).
+- **Rolling updates**: a stopping instance answers the readiness probe with 503 and keeps serving for
+  `shutdown.delay` (`app.shutdownDelay`), the time the cluster takes to stop sending it requests, then has
+  `shutdown.timeout` (`app.shutdownTimeout`) to finish them. `terminationGracePeriodSeconds` is their sum and a margin.
+- **Migrations**: `weaver migrate` (and `weaver seed` with `migrations.seed`) runs before the instances of a release
+  start. With `migrations.runIn: job` a `pre-install,pre-upgrade` hook job runs them, so a failed migration leaves
+  the previous release running; the job gets its own copy of the `ConfigMap` and the `Secret`, which stays in the
+  cluster after an uninstall, and the migrations must stay compatible with the release still running while they are
+  applied. With `migrations.runIn: initContainer` an init container of the instance runs them, mounting its volumes:
+  the default while `persistence` is enabled, since the SQLite database and the files the seeders store are on
+  volumes no job mounts.
+- **Worker instances**: with `worker.enabled`, a second `Deployment` of the same image runs the queue workers
+  (`worker.queue`), the scheduled jobs (`worker.scheduler`) and the maintenance jobs, and the instances behind the
+  `Service` only send the jobs (`QUEUE_WORKERS=false`, `SCHEDULER_AUTO_START_JOB=false`, `MAINTENANCE_ENABLED=false`),
+  so each scales on its own. It needs the queue of the `queue` module, which the instances share. Keep one worker
+  replica while it runs the scheduled jobs, since every instance of the scheduler runs each of them.
+- **Volumes**: `persistence` mounts a volume per directory of `persistence.paths` (`storage`, and `data` on SQLite). A
+  `ReadWriteOnce` volume belongs to the instances of one node, so the chart replaces the instance instead of rolling
+  it (`Recreate`) and generates the worker turned off, and `replicaCount` stays 1. Several replicas need the `s3` module and a
+  database server, or a `ReadWriteMany` storage class. The claims are kept when the release is uninstalled
+  (`helm.sh/resource-policy: keep`), so the data is deleted only by deleting them.
+- **WebSocket and SSE**: the `realtime` module needs nothing of the chart but the `redis` module, so an event reaches
+  the connections of every instance, and an ingress that keeps the connections open (its read timeout).
 
 **Example — Bun project with Sqlite:**
 

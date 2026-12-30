@@ -163,7 +163,7 @@ describe('generate-client', () => {
 
     test('adds a health client omitting the unused operations', () => {
       expect(client).toContain(
-        `public health = this.healthClient<HealthModuleType, ['ready', 'metrics']>('/health')`
+        `public health = this.healthClient<HealthModuleType, ['live', 'ready', 'metrics']>('/health')`
       );
     });
 

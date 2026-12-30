@@ -403,7 +403,7 @@ query (`useClient().realtime`, `useClient().files.public(name)`).
 
 - **Reading operations** offer `queryOptions(...args)`, `queryKey(...args)` and `pathKey()`: the `find`, `query`,
   `aggregate`, `fileVersions`, `querySeries` and `queryManySeries` of a resource, `auth.me`, `twoFactor.listMethods`,
-  `twoFactor.listDevices`, `health.check`, `health.ready`, `health.metrics`, and the `GET` custom routes
+  `twoFactor.listDevices`, `health.check`, `health.live`, `health.ready`, `health.metrics`, and the `GET` custom routes
   (`customQueries`).
 - **The `query` of a resource** offers `infiniteQueryOptions(...args)` and `infiniteQueryKey(...args)` too.
 - **Every other operation and custom route** offers `mutationOptions(options?)` and `mutationKey()`.
@@ -1017,6 +1017,7 @@ const { url } = await client.payments.portal({
 | Method              | HTTP                  | Description                                                                      |
 | ------------------- | --------------------- | -------------------------------------------------------------------------------- |
 | `check(options?)`   | `GET /health/check`   | Health check status, the body of its 503 when a check is down                    |
+| `live(options?)`    | `GET /health/live`    | Liveness probe, `{ live: true }` while the process answers                       |
 | `ready(options?)`   | `GET /health/ready`   | Readiness probe, `{ ready: false }` on its 503                                   |
 | `metrics(options?)` | `GET /health/metrics` | The system metrics of the instance answering, with `healthCheck.metrics.enabled` |
 

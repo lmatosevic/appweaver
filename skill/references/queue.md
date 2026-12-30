@@ -10,6 +10,12 @@ production application logs as a warning on startup.
 A queue worker needs no server: disable `@appweaver/web` (`APP_MODULES_DISABLED=@appweaver/web`), and its workers keep
 the application running. Set `HEALTH_CHECK_PORT` to answer the health checks of its container.
 
+The instances beside it leave the jobs to it with `QUEUE_WORKERS=false` (`queue.workers`): they send their jobs, and
+no worker they add runs, the ones of your code and of the framework (emails, SMS, file processing, audit, payments,
+AI, ...) alike, so the same code is deployed as the API and as the worker. It needs the `bullmq` queue, which the
+instances share: the `memory` queue keeps its jobs in the process, and fails to start with `CONFIGURATION_INVALID`.
+A worker of such an instance is created, with its `id` and its events, and never takes a job.
+
 ## Injecting Queue
 
 ```ts

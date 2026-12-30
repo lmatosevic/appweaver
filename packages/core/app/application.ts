@@ -1,5 +1,6 @@
 import { appConfig, createLogger } from '@appweaver/common';
-import { context } from '../context';
+import { context, injectCreated } from '../context';
+import { HealthService } from '../health/health-service';
 import { checkModuleConfig } from './discover-modules';
 import { LifecycleManager } from './lifecycle-manager';
 
@@ -13,6 +14,8 @@ export class Application extends LifecycleManager {
   private _started = false;
   /** The process handlers added on start, removed again on stop */
   private _processHandlers: [string, (...args: any[]) => void][] = [];
+  /** Ends the wait of `app.shutdownDelay`, while the application is in it */
+  private _endShutdownDelay?: () => void;
 
   /**
    * Starts the application by calling the onInit lifecycle methods of the services implementing the `OnInit`
@@ -106,8 +109,14 @@ export class Application extends LifecycleManager {
    */
   private addProcessHandlers(): void {
     const shutdown = async () => {
+      // A second signal stops the application at once
+      if (this._endShutdownDelay) {
+        this._endShutdownDelay();
+        return;
+      }
       // Its own handlers are removed by the stop, so a failure of it is handled here
       try {
+        await this.delayShutdown();
         await this.stop();
       } catch (e) {
         logger.error(e, `Error while trying to stop application`);
@@ -137,6 +146,34 @@ export class Application extends LifecycleManager {
     for (const [event, handler] of this._processHandlers) {
       process.on(event, handler);
     }
+  }
+
+  /**
+   * Keeps serving for `app.shutdownDelay` with the readiness already failing, so the load balancer stops sending
+   * requests to the instance before its server closes. Only an application that was ready waits.
+   *
+   * @internal
+   */
+  private async delayShutdown(): Promise<void> {
+    const delay = appConfig.SHUTDOWN_DELAY;
+    const health = injectCreated(HealthService);
+    if (!delay || !health || !(await health.checkReadiness())) {
+      return;
+    }
+
+    health.setReady(false);
+    logger.info(
+      { delayMs: delay },
+      'Stopping application, serving until the load balancer leaves it'
+    );
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, delay);
+      this._endShutdownDelay = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+    this._endShutdownDelay = undefined;
   }
 
   /**

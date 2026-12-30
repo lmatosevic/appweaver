@@ -1,0 +1,79 @@
+{{- if and .Values.migrations.enabled (eq (.Values.migrations.runIn | default "job") "job") }}
+# The migrations run before the release is installed or upgraded, when it has no ConfigMap and Secret yet, so the
+# job gets copies of them. The copies stay in the cluster until the next release replaces them, and after an
+# uninstall: delete them by hand, or keep the secrets in an existing Secret, which is never copied
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-migrations-env
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation
+data:
+  {{- range $name, $value := .Values.env }}
+  {{ $name }}: {{ $value | quote }}
+  {{- end }}
+{{- if not .Values.existingSecret }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Release.Name }}-migrations-env
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation
+type: Opaque
+stringData:
+  {{- range $name, $value := .Values.secrets }}
+  {{ $name }}: {{ $value | quote }}
+  {{- end }}
+{{- end }}
+---
+# A failed job fails the release, which keeps the instances of the previous one running
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrations
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrations
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        {{- include "app.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: migrations
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: migrations
+          image: {{ include "app.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.migrations.seed }}
+          command: ["/bin/sh", "-c", "/usr/app/start.sh migrations && /usr/app/start.sh seed"]
+          {{- else }}
+          args: ["migrations"]
+          {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ .Release.Name }}-migrations-env
+            - secretRef:
+                name: {{ .Values.existingSecret | default (printf "%s-migrations-env" .Release.Name) }}
+{{- end }}

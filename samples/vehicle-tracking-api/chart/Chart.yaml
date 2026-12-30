@@ -1,0 +1,8 @@
+apiVersion: v2
+name: vehicle-tracking-api
+description: Helm chart deploying the vehicle-tracking-api application to Kubernetes
+type: application
+# Version of the chart, raised with every change of its templates
+version: 0.1.0
+# Version of the application the chart deploys
+appVersion: "1.0.0"

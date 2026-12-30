@@ -114,6 +114,7 @@ refused). A module installs its packages, and a module required by an added one 
 | `ai`             | `@appweaver/ai`, `@appweaver/openai`, a local Ollama endpoint, the `mock` model in test                           | no AI models                                |
 | `mcp`            | `@appweaver/mcp`, requires `web`                                                                                  | no MCP server                               |
 | `docker`         | `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `start.sh`                                                   | no Docker files                             |
+| `kubernetes`     | The Helm chart of the project in `chart/`, requires `docker`, with the parts of the enabled modules               | no Kubernetes deployment                    |
 
 The modules of an existing project are managed with the `weaver` CLI, from the same templates, each change
 reversible:

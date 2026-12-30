@@ -31,6 +31,11 @@ export const appConfig = defineConfig(
      * seconds at most) is kept to close the drivers. Keep it within the time the platform waits before it kills the
      * process (10 seconds on Docker, 30 on Kubernetes). Default: `'10s'`. */
     SHUTDOWN_TIMEOUT: Duration({ default: '10s', minimum: 0 }),
+    /** How long the application keeps serving after a termination signal, milliseconds or a duration string, while its
+     * readiness already answers 503: the time the load balancer needs to stop sending it requests, i.e. `'5s'` on
+     * Kubernetes. A second signal ends the wait. It comes before `app.shutdownTimeout`, so the platform waits for both.
+     * Default: `0`. */
+    SHUTDOWN_DELAY: Duration({ default: 0, minimum: 0 }),
     /** JavaScript runtime. Auto-detected as `bun` if Bun is present, otherwise `node`. */
     RUNTIME: Type.Enum(Runtime, {
       default: 'Bun' in globalThis ? Runtime.Bun : Runtime.Node

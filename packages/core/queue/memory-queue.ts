@@ -1,4 +1,5 @@
 import {
+  ConfigurationError,
   ErrorCode,
   HealthCheckResult,
   createLogger,
@@ -61,6 +62,17 @@ type EventName =
 export class MemoryQueue extends CommonQueue {
   /** @internal */
   private readonly _queues: Map<string, MemoryQueueProcessor> = new Map();
+
+  constructor() {
+    super();
+    // The jobs never leave the process, so no other instance would run them
+    if (!queueConfig.WORKERS) {
+      throw new ConfigurationError(
+        ErrorCode.ConfigurationInvalid,
+        'The memory queue cannot leave its jobs to another instance (queue.workers: false), which needs the bullmq queue'
+      );
+    }
+  }
 
   /** Finishes the running jobs and starts no other one, while the services are not destroyed yet. */
   public async onShutdown(): Promise<void> {

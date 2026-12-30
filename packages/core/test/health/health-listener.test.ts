@@ -67,6 +67,7 @@ describe('health-listener', () => {
       await listener.onReady();
       const check = await fetch(`http://localhost:${port}/health/check`);
       const readiness = await fetch(`http://localhost:${port}/health/ready`);
+      const liveness = await fetch(`http://localhost:${port}/health/live`);
       const missing = await fetch(`http://localhost:${port}/other`);
 
       expect(listener.port()).toBe(port);
@@ -77,6 +78,8 @@ describe('health-listener', () => {
       });
       expect(readiness.status).toBe(200);
       expect(await readiness.json()).toEqual({ ready: true });
+      expect(liveness.status).toBe(200);
+      expect(await liveness.json()).toEqual({ live: true });
       expect(missing.status).toBe(404);
     });
 
@@ -101,6 +104,18 @@ describe('health-listener', () => {
 
       expect(readiness.status).toBe(503);
       expect(await readiness.json()).toEqual({ ready: false });
+    });
+
+    test('stays live while a check is down and it is not ready', async () => {
+      const port = await freePort();
+      configOverrides.HEALTH_CHECK_PORT = port;
+      status = HealthCheckStatus.Down;
+      ready = false;
+
+      await listener.onReady();
+      const liveness = await fetch(`http://localhost:${port}/health/live`);
+
+      expect(liveness.status).toBe(200);
     });
   });
 

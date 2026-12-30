@@ -179,6 +179,19 @@ describe('process-util', () => {
         });
 
       /**
+       * Aborts as on Linux and macOS, where `process.kill` kills the process and not the `taskkill` of Windows.
+       * The platform changes only once the command runs, since Node reads it to choose the shell.
+       */
+      const abortOnPosix = (controller: AbortController) => {
+        setTimeout(() => {
+          if (platform === 'win32') {
+            Object.defineProperty(process, 'platform', { value: 'linux' });
+          }
+          controller.abort();
+        }, 200);
+      };
+
+      /**
        * Aborts as on Windows, where `taskkill` kills the process. The platform changes only once the command
        * runs, since Node reads it to choose the shell.
        */
@@ -219,7 +232,7 @@ describe('process-util', () => {
         const controller = new AbortController();
 
         const promise = running(controller);
-        setTimeout(() => controller.abort(), 200);
+        abortOnPosix(controller);
 
         await expect(promise).resolves.toBe(0);
         expect(error).not.toHaveBeenCalled();
@@ -231,7 +244,7 @@ describe('process-util', () => {
         const controller = new AbortController();
 
         const promise = running(controller);
-        setTimeout(() => controller.abort(), 200);
+        abortOnPosix(controller);
 
         await expect(promise).resolves.toBe(0);
         expect(error).toHaveBeenCalledWith(

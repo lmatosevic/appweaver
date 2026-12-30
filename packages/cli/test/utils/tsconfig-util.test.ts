@@ -277,7 +277,10 @@ describe('tsconfig-util', () => {
       expect(layout).toMatchObject({
         rootDir: inProject('app'),
         outDir: inProject('app', 'dist'),
-        paths: { '@/*': [`${inProject('app')}/src/*`] }
+        // With forward slashes on every platform, as the compiler writes it
+        paths: {
+          '@/*': [`${inProject('app').split(path.sep).join('/')}/src/*`]
+        }
       });
     });
 

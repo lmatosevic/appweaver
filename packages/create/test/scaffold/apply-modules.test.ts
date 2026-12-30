@@ -230,6 +230,17 @@ describe('apply-modules', () => {
       ),
       // The accounts and keys of .env
       withRequired('web', 'sms', 's3', 'payments', 'blockchain', 'messaging'),
+      // The part of the Helm chart of each module
+      withRequired('data', 'kubernetes'),
+      withRequired('web', 'kubernetes'),
+      withRequired('redis', 'kubernetes'),
+      withRequired('queue', 'kubernetes'),
+      withRequired('scheduler', 'kubernetes'),
+      withRequired('s3', 'kubernetes'),
+      withRequired('telemetry', 'kubernetes'),
+      // The worker instances and the volumes of the chart
+      withRequired('web', 'queue', 'kubernetes'),
+      withRequired('web', 'scheduler', 's3', 'kubernetes'),
       // Every module
       [...moduleNames]
     ].map((modules): [string, ModuleName[]] => [
@@ -264,6 +275,7 @@ describe('apply-modules', () => {
         await add(
           added,
           'docker',
+          'kubernetes',
           'locales',
           'redis',
           'templates',

@@ -44,6 +44,8 @@ The basic file structure of the Appweaver project:
   or `appweaver.yml` in YAML, never both
 - `appweaver.{env}.json` - environment specific configuration files, overriding the `environments` section (optional)
 - `Dockerfile` - the dockerfile used for building a docker image for deploying the application (`docker` module)
+- `chart/` - the Helm chart deploying that image to Kubernetes, its `values.yaml` holding what a deployment sets
+  (`kubernetes` module, see [patterns](./references/patterns.md#kubernetes))
 - `tsconfig.json` - TypeScript 6.0 with `strict`, so `noImplicitAny` is on: type every parameter, and an object built
   key by key as `Record<string, unknown>`
 
