@@ -1,3 +1,15 @@
+## [3.9.0](https://github.com/lmatosevic/appweaver/compare/v3.8.2...v3.9.0) (2026-12-30)
+
+### Features
+
+* create-appweaver creates a Bun project when run with Bun, --runtime selects the runtime ([909a64f](https://github.com/lmatosevic/appweaver/commit/909a64f47fd2d7d64f76bb0e9b44655139c870c7))
+* S3 file storage with the @appweaver/s3 package ([09bfbde](https://github.com/lmatosevic/appweaver/commit/09bfbde6c6e52e74ff319bab24bea6c861b6cc9b))
+
+### Bug Fixes
+
+* Redis commands no longer time out when the event loop was blocked ([72da1b1](https://github.com/lmatosevic/appweaver/commit/72da1b165e40b0ba106cdd000a8ea83db0baa418))
+* the server compiles one request validator for all its route contexts ([e9345a3](https://github.com/lmatosevic/appweaver/commit/e9345a34e0b6fcd9e609c7bc4241a9de64974c6b))
+
 ## [3.8.2](https://github.com/lmatosevic/appweaver/compare/v3.8.1...v3.8.2) (2026-12-29)
 
 ### Bug Fixes
