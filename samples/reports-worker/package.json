@@ -21,20 +21,20 @@
   },
   "prettier": "@appweaver/tooling/prettier",
   "dependencies": {
-    "@appweaver/cli": "^3.8.2",
-    "@appweaver/common": "^3.8.2",
-    "@appweaver/core": "^3.8.2",
-    "@appweaver/cron": "^3.8.2",
-    "@appweaver/data": "^3.8.2",
-    "@appweaver/s3": "^3.8.2",
-    "@appweaver/sharp": "^3.8.2",
+    "@appweaver/cli": "^3.9.0",
+    "@appweaver/common": "^3.9.0",
+    "@appweaver/core": "^3.9.0",
+    "@appweaver/cron": "^3.9.0",
+    "@appweaver/data": "^3.9.0",
+    "@appweaver/s3": "^3.9.0",
+    "@appweaver/sharp": "^3.9.0",
     "@prisma/adapter-better-sqlite3": "7.10.1",
     "@prisma/client": "7.10.1",
     "prisma": "7.10.1",
     "typebox": "1.4.7"
   },
   "devDependencies": {
-    "@appweaver/tooling": "^3.8.2",
+    "@appweaver/tooling": "^3.9.0",
     "typescript": "6.0.3"
   },
   "allowScripts": {

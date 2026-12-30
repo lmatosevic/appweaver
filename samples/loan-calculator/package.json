@@ -18,13 +18,13 @@
   },
   "prettier": "@appweaver/tooling/prettier",
   "dependencies": {
-    "@appweaver/cli": "^3.8.2",
-    "@appweaver/common": "^3.8.2",
-    "@appweaver/core": "^3.8.2",
+    "@appweaver/cli": "^3.9.0",
+    "@appweaver/common": "^3.9.0",
+    "@appweaver/core": "^3.9.0",
     "typebox": "1.4.7"
   },
   "devDependencies": {
-    "@appweaver/tooling": "^3.8.2",
+    "@appweaver/tooling": "^3.9.0",
     "typescript": "6.0.3"
   },
   "allowScripts": {
