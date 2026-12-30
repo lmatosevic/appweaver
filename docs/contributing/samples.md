@@ -134,9 +134,9 @@ Scaffolded with `@appweaver/create`, each showcases a different part of the fram
   `healthCheck.port`, the calculator starts, calculates and stops, and both do their work in `weaver run` tasks.
   `loan-calculator` has no database, so no migrations, seeders or e2e database setup.
 - `reports-worker` stores its report files with `@appweaver/s3`, in the bucket of the `s3` service of its compose file
-  (`docker compose up -d s3`): SeaweedFS in its one-process `mini` mode, since MinIO no longer publishes its images.
-  It creates the bucket of the sample on its first start (`-bucket`), and is healthy once the bucket exists. Its
-  `test` environment sets `storage.provider: local`, so the unit and end-to-end tests need no S3 server.
+  (`docker compose up -d s3`): SeaweedFS in its one-process `mini` mode. It creates the bucket of the sample on its
+  first start (`-bucket`), and is healthy once the bucket exists. Its `test` environment sets
+  `storage.provider: local`, so the unit and end-to-end tests need no S3 server.
 - The PostgreSQL, MySQL and SQL Server samples start their database with `docker compose up -d postgres redis` (or
   `mysql`, `sqlserver`); their end-to-end tests run against a `-test` database of the same container. The SQL Server
   sample connects as `sa` (`${DB_USER:-sa}`), whose password SQL Server requires to be complex. The PostgreSQL

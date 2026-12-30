@@ -6,7 +6,7 @@ export const s3Config = defineConfig('storage.s3', {
   BUCKET: Type.Optional(Type.String()),
   /** Region of the bucket, `auto` for Cloudflare R2. Default: `'us-east-1'`. */
   REGION: Type.String({ default: 'us-east-1' }),
-  /** URL of an S3-compatible service, i.e. `https://<account>.r2.cloudflarestorage.com`, a MinIO server or
+  /** URL of an S3-compatible service, i.e. `https://<account>.r2.cloudflarestorage.com`, a SeaweedFS server or
    * `https://storage.googleapis.com`, AWS S3 when unset. */
   ENDPOINT: Type.Optional(Type.String()),
   /** Access key ID of the account, the credentials of the AWS environment when unset (the role of the pod or the
@@ -14,7 +14,8 @@ export const s3Config = defineConfig('storage.s3', {
   ACCESS_KEY_ID: Type.Optional(Type.String()),
   /** Secret access key of the access key ID. */
   SECRET_ACCESS_KEY: Type.Optional(Type.String({ secret: true })),
-  /** Address the bucket as a path of the endpoint instead of a subdomain of it, as MinIO needs. Default: `false`. */
+  /** Address the bucket as a path of the endpoint instead of a subdomain of it, as a self-hosted server needs.
+   * Default: `false`. */
   FORCE_PATH_STYLE: Type.Boolean({ default: false }),
   /** Prefix of the object keys, i.e. `my-app/production`, for a bucket shared by several applications or
    * environments. */

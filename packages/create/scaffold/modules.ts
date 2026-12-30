@@ -228,7 +228,7 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
   s3: {
     name: 's3',
     description:
-      'S3 file storage in a bucket of AWS S3, Cloudflare R2, MinIO or another S3-compatible service, for several servers, otherwise the local disk',
+      'S3 file storage in a bucket of AWS S3, Cloudflare R2, SeaweedFS or another S3-compatible service, for several servers, otherwise the local disk',
     packages: ['@appweaver/s3'],
     requires: [],
     // On the local disk while developing and testing, without a bucket

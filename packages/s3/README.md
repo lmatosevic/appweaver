@@ -18,7 +18,7 @@
 ## Description
 
 `@appweaver/s3` is the S3 file storage of [Appweaver](https://github.com/lmatosevic/appweaver): it keeps the uploaded
-files in a bucket of [AWS S3](https://aws.amazon.com/s3/) or of any service with its API (Cloudflare R2, MinIO, Google
+files in a bucket of [AWS S3](https://aws.amazon.com/s3/) or of any service with its API (Cloudflare R2, SeaweedFS, Google
 Cloud Storage, DigitalOcean Spaces, Backblaze B2, Wasabi, Ceph) instead of the disk of one machine, so an application
 running on several servers or Kubernetes nodes reads the same files everywhere. It is a module enabled by installing
 it, which provides the `s3` `Storage` provider. With `auto`, the default of the `storage.provider` config key, it is
@@ -62,7 +62,7 @@ storage stores it by.
 | -------------------- | -------------------------------------------------------------------------------------------- |
 | AWS S3               | `bucket`, `region`                                                                           |
 | Cloudflare R2        | `endpoint: 'https://<account-id>.r2.cloudflarestorage.com'`, `region: 'auto'`                |
-| MinIO                | `endpoint` of the server, `forcePathStyle: true`                                             |
+| SeaweedFS            | `endpoint` of the server, `forcePathStyle: true`                                             |
 | Google Cloud Storage | `endpoint: 'https://storage.googleapis.com'`, `region: 'auto'`, HMAC keys (interoperability) |
 | Other S3 services    | `endpoint` and `region` of the service                                                       |
 
@@ -73,7 +73,7 @@ storage stores it by.
 | `endpoint`        | -             | The URL of an S3-compatible service, AWS S3 when unset                               |
 | `accessKeyId`     | -             | The access key ID, the credentials of the AWS environment when unset with its secret |
 | `secretAccessKey` | -             | The secret access key of the access key ID                                           |
-| `forcePathStyle`  | `false`       | Address the bucket as a path of the endpoint, as MinIO needs                         |
+| `forcePathStyle`  | `false`       | Address the bucket as a path of the endpoint, as a self-hosted server needs |
 | `prefix`          | -             | A prefix of the object keys, for a bucket shared by applications or environments     |
 | `signedUrls`      | `true`        | Redirect the downloads to a signed URL of the bucket instead of streaming the files  |
 | `timeout`         | `10000`       | How long connecting and the answer to a request may take, milliseconds or a duration |

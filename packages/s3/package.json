@@ -20,7 +20,7 @@
     "storage",
     "object-storage",
     "cloudflare-r2",
-    "minio"
+    "seaweedfs"
   ],
   "repository": {
     "type": "git",

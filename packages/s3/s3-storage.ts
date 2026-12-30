@@ -31,7 +31,7 @@ const logger = createLogger('storage');
 const MAX_URL_SECONDS = 604800;
 
 /**
- * Stores the files as the objects of a bucket of AWS S3, or of a service with its API (Cloudflare R2, MinIO, Google
+ * Stores the files as the objects of a bucket of AWS S3, or of a service with its API (Cloudflare R2, SeaweedFS, Google
  * Cloud Storage, ...), under the names the `local` storage keeps them by, so every instance of the application reads
  * the same files.
  */

@@ -341,7 +341,7 @@ One package per library or service, each carrying the library as a dependency an
 | `@appweaver/handlebars`    | The `handlebars` template engine                                         |
 | `@appweaver/sharp`         | The `sharp` image processor of the uploads                               |
 | `@appweaver/ffmpeg`        | The `ffmpeg` audio and video processors of the uploads                   |
-| `@appweaver/s3`            | The `s3` file storage in a bucket of S3, R2, MinIO and the like          |
+| `@appweaver/s3`            | The `s3` file storage in a bucket of S3, R2, SeaweedFS and the like      |
 
 ### `@appweaver/testing`
 
