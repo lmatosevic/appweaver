@@ -50,7 +50,26 @@ export function parseDatabaseType(value: string): DatabaseType {
   return database;
 }
 
-export type Runtime = 'node' | 'bun';
+export const runtimes = ['node', 'bun'] as const;
+
+export type Runtime = (typeof runtimes)[number];
+
+/**
+ * Parses the `--runtime` option of `create-appweaver`, a Commander argument parser.
+ *
+ * @param {string} value - The option value, in any case.
+ * @return {Runtime} The runtime.
+ * @throws {InvalidOptionArgumentError} When the value is not a runtime.
+ */
+export function parseRuntime(value: string): Runtime {
+  const runtime = value.toLowerCase() as Runtime;
+  if (!runtimes.includes(runtime)) {
+    throw new InvalidOptionArgumentError(
+      `Must be one of following: ${runtimes.join(', ')}.`
+    );
+  }
+  return runtime;
+}
 
 /** The properties of a project the module files are generated with. */
 export type ProjectContext = {

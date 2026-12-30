@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { Command, InvalidOptionArgumentError } from 'commander';
+import { Command, InvalidOptionArgumentError, Option } from 'commander';
 import { syncSkill } from '@appweaver/skill';
 import {
   createModulePackage,
@@ -18,9 +18,13 @@ import {
   moduleNextSteps,
   parseDatabaseType,
   parseModuleNames,
+  parseRuntime,
   resolveModules,
+  Runtime,
+  runtimes,
   ScaffoldError
 } from './scaffold';
+import { detectRuntime } from './utils/runtime-util';
 
 const pkg = JSON.parse(
   fs.readFileSync(path.join(__dirname, './package.json'), 'utf8')
@@ -175,7 +179,18 @@ function createProjectProgram(): Command {
       parsePortNumber,
       5000
     )
-    .option('--bun', 'Use Bun as the application runtime.')
+    .option(
+      '--runtime <name>',
+      `Runtime of the application (${runtimes.join(', ')}). (default: bun when the command is run with Bun, node otherwise)`,
+      parseRuntime
+    )
+    // Replaced by --runtime bun, kept for the commands written before it
+    .addOption(
+      new Option(
+        '--bun',
+        'Use Bun as the application runtime, the same as --runtime bun.'
+      ).hideHelp()
+    )
     .option(
       '--yaml',
       'Write the config file as YAML, appweaver.yml instead of appweaver.json.'
@@ -241,7 +256,7 @@ async function createApp(
   selectedModules: ModuleName[]
 ): Promise<void> {
   const { name, packageName: sanitizedName, description, destDir } = project;
-  const runtime = command.getOptionValue('bun') ? 'bun' : 'node';
+  const runtime = selectRuntime(command);
   const packageManager = runtime === 'bun' ? 'bun' : 'npm';
 
   // Check if bun runtime is installed on this machine
@@ -401,6 +416,24 @@ async function createApp(
   console.log(`Done\n`);
 
   console.log(created(true));
+}
+
+/** Selects the runtime of `--runtime`, or else the one the command is run with, which is then reported. */
+function selectRuntime(command: Command): Runtime {
+  const selected: Runtime | undefined =
+    command.getOptionValue('runtime') ??
+    (command.getOptionValue('bun') ? 'bun' : undefined);
+  if (selected) {
+    return selected;
+  }
+
+  const detected = detectRuntime();
+  if (detected === 'bun') {
+    console.log(
+      'Creating a Bun project, as the command is run with Bun. Use --runtime node for a Node project.\n'
+    );
+  }
+  return detected;
 }
 
 /**

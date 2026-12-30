@@ -15,6 +15,7 @@ one-shot command without prompts.
 ```sh
 npx @appweaver/create <name> [description] [options]
 npm create @appweaver <name> [description] -- [options]  # the same, npm passes the options after --
+bun create @appweaver <name> [description] [options]     # a Bun project, as with bunx @appweaver/create
 ```
 
 **Options:**
@@ -28,7 +29,7 @@ npm create @appweaver <name> [description] -- [options]  # the same, npm passes 
 | `--database <type>`      | Database of `data`: `sqlite`, `postgresql`, `mysql`, `sqlserver`              | `sqlite`     |
 | `--host <host>`          | Hostname or IP address the server of `web` binds to                           | `0.0.0.0`    |
 | `--port <port>`          | Port number the server of `web` listens on                                    | `5000`       |
-| `--bun`                  | Use Bun as the application runtime (Node and npm otherwise)                   | Node         |
+| `--runtime <name>`       | Runtime of the application: `node` (with npm) or `bun` (with Bun)             | detected     |
 | `--yaml`                 | Write the config as `appweaver.yml` instead of `appweaver.json`               | JSON         |
 | `--agent <agent>`        | The AI agent to configure the guidelines and skill files for                  | `claude`     |
 | `--no-install`           | Skip the installation of the dependencies                                     | installs     |
@@ -36,6 +37,13 @@ npm create @appweaver <name> [description] -- [options]  # the same, npm passes 
 
 `--force` also deletes the config file of the other format, since a project has only one: `appweaver.json` with `--yaml`,
 `appweaver.yml` or `appweaver.yaml` without it.
+
+**Runtime:** without `--runtime`, the project runs on the runtime the command is run with: Bun with `bun create` and
+`bunx` (detected by the `npm_config_user_agent` Bun sets, and reported in the first line of the output), Node with
+`npm create`, `npx`, pnpm and Yarn. `--runtime` overrides it either way: `bunx @appweaver/create MyApp --runtime node`
+for a Node project, `npx @appweaver/create MyApp --runtime bun` for a Bun one. Pass it in a script or an agent run that
+must create the same project whatever starts it. The former `--bun` flag still works as `--runtime bun`. `bun create`
+rejects the short flags (`-o`, `-f`): write `--output-dir` and `--force` with it, or run `bunx @appweaver/create`.
 
 **Modules:** the base project depends only on `@appweaver/cli`, `@appweaver/common`, `@appweaver/core` and TypeBox: an
 application with neither a database nor a server (`src/main.ts`, an e2e test of its health checks). `data` and `web` are
@@ -156,7 +164,8 @@ Desktop on macOS and Windows maps the ownership of bind mounts itself and needs 
 **Example — Bun project with Sqlite:**
 
 ```sh
-npx @appweaver/create BunApp "Bun application with simple API" --bun --database sqlite
+npx @appweaver/create BunApp "Bun application with simple API" --runtime bun --database sqlite
+bun create @appweaver BunApp "Bun application with simple API" --database sqlite   # the same, run with Bun
 ```
 
 This creates a `./bun-app` directory, installs all dependencies using bun package manager, and runs the initial schema

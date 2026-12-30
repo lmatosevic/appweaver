@@ -90,16 +90,24 @@ describe('scaffoldDependencies', () => {
   });
 });
 
+/** The user agents npm and Bun give the binary they run, the one of Bun also to `bun create` and `bunx`. */
+const NPM_USER_AGENT = 'npm/11.6.2 node/v24.11.0 linux x64 workspaces/false';
+const BUN_USER_AGENT = 'bun/1.3.2 npm/? node/v24.11.0 linux x64';
+
 describe('create', () => {
   let tempDir: string;
   /** The directory the projects are read from, the temporary one of the test unless shared by several. */
   let root: string;
   let originalCwd: string;
   let originalArgv: string[];
+  let originalUserAgent: string | undefined;
 
   beforeEach(() => {
     originalCwd = process.cwd();
     originalArgv = process.argv;
+    // The runtime is detected from it, and the tests may be run by any package manager
+    originalUserAgent = process.env.npm_config_user_agent;
+    process.env.npm_config_user_agent = NPM_USER_AGENT;
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-create-'));
     root = tempDir;
     process.chdir(tempDir);
@@ -109,6 +117,11 @@ describe('create', () => {
   afterEach(() => {
     process.chdir(originalCwd);
     process.argv = originalArgv;
+    if (originalUserAgent === undefined) {
+      delete process.env.npm_config_user_agent;
+    } else {
+      process.env.npm_config_user_agent = originalUserAgent;
+    }
     fs.rmSync(tempDir, { recursive: true, force: true });
     jest.restoreAllMocks();
   });
@@ -127,7 +140,7 @@ describe('create', () => {
       jest.spyOn(console, 'error').mockImplementation((...parts: any[]) => {
         reject(new Error(parts.join(' ')));
       });
-      // A --bun run checks that Bun is installed, which it may not be (CI)
+      // A run for the Bun runtime checks that Bun is installed, which it may not be (CI)
       const spawn = childProcess.spawn;
       jest
         .spyOn(childProcess, 'spawn')
@@ -670,7 +683,8 @@ describe('create', () => {
         '--no-install',
         '--agent',
         'none',
-        '--bun',
+        '--runtime',
+        'bun',
         '--add',
         'data'
       );
@@ -716,7 +730,8 @@ describe('create', () => {
         '--no-install',
         '--agent',
         'none',
-        '--bun',
+        '--runtime',
+        'bun',
         '--add',
         'docker'
       );
@@ -1421,7 +1436,7 @@ describe('create', () => {
     });
 
     test('configures the Bun runtime', async () => {
-      await run('MyApp', '--no-install', '--agent', 'none', '--bun');
+      await run('MyApp', '--no-install', '--agent', 'none', '--runtime', 'bun');
 
       const { config } = readJson('my-app', 'appweaver.json');
       expect(config.app.runtime).toBe('bun');
@@ -1429,7 +1444,7 @@ describe('create', () => {
     });
 
     test('runs the tests, the lint and the format with weaver on Bun', async () => {
-      await run('MyApp', '--no-install', '--agent', 'none', '--bun');
+      await run('MyApp', '--no-install', '--agent', 'none', '--runtime', 'bun');
 
       const { scripts, prettier } = readJson('my-app', 'package.json');
       expect(scripts).toMatchObject({
@@ -1463,7 +1478,7 @@ describe('create', () => {
     });
 
     test('installs the Bun types instead of Jest for the Bun runtime', async () => {
-      await run('MyApp', '--no-install', '--agent', 'none', '--bun');
+      await run('MyApp', '--no-install', '--agent', 'none', '--runtime', 'bun');
 
       const { devDependencies } = readJson('my-app', 'package.json');
       expect(devDependencies).toHaveProperty('@types/bun');
@@ -1491,7 +1506,8 @@ describe('create', () => {
         '--no-install',
         '--agent',
         'none',
-        '--bun',
+        '--runtime',
+        'bun',
         '--add',
         'docker'
       );
@@ -1501,6 +1517,115 @@ describe('create', () => {
       expect(dockerfile).toContain('USER bun');
       expect(exists('my-app', 'Dockerfile.bun')).toBe(false);
       expect(read('my-app', 'start.sh')).toContain('bun');
+    });
+  });
+
+  describe('runtime', () => {
+    const DETECTED = 'Creating a Bun project, as the command is run with Bun';
+
+    const runtimeOf = (dir: string) =>
+      readJson(dir, 'appweaver.json').config.app.runtime;
+
+    test('creates a Node project when run with npm', async () => {
+      const logs = await run('MyApp', '--no-install', '--agent', 'none');
+
+      expect(runtimeOf('my-app')).toBeUndefined();
+      expect(readJson('my-app', 'package.json').devDependencies).toHaveProperty(
+        '@appweaver/tooling'
+      );
+      expect(logs.join('\n')).not.toContain(DETECTED);
+      expect(logs.join('\n')).toContain('Run "npm install"');
+    });
+
+    test('creates a Node project without a user agent', async () => {
+      delete process.env.npm_config_user_agent;
+
+      await run('MyApp', '--no-install', '--agent', 'none');
+
+      expect(runtimeOf('my-app')).toBeUndefined();
+    });
+
+    test.each([
+      'pnpm/10.20.0 npm/? node/v24.11.0 linux x64',
+      'yarn/4.10.3 npm/? node/v24.11.0 linux x64'
+    ])('creates a Node project when run with %s', async (userAgent) => {
+      process.env.npm_config_user_agent = userAgent;
+
+      await run('MyApp', '--no-install', '--agent', 'none');
+
+      expect(runtimeOf('my-app')).toBeUndefined();
+    });
+
+    test('creates a Bun project when run with Bun, reporting it', async () => {
+      process.env.npm_config_user_agent = BUN_USER_AGENT;
+
+      const logs = await run('MyApp', '--no-install', '--agent', 'none');
+
+      expect(runtimeOf('my-app')).toBe('bun');
+      expect(readJson('my-app', 'package.json').devDependencies).toHaveProperty(
+        '@types/bun'
+      );
+      expect(logs[0]).toContain(DETECTED);
+      expect(logs[0]).toContain('--runtime node');
+      expect(logs.join('\n')).toContain('Run "bun install"');
+    });
+
+    test('creates a Node project with Bun for the node runtime', async () => {
+      process.env.npm_config_user_agent = BUN_USER_AGENT;
+
+      const logs = await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--runtime',
+        'node'
+      );
+
+      expect(runtimeOf('my-app')).toBeUndefined();
+      expect(logs.join('\n')).not.toContain(DETECTED);
+      expect(logs.join('\n')).toContain('Run "npm install"');
+    });
+
+    test('creates a Bun project with npm for the bun runtime', async () => {
+      const logs = await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--runtime',
+        'Bun'
+      );
+
+      expect(runtimeOf('my-app')).toBe('bun');
+      expect(logs.join('\n')).not.toContain(DETECTED);
+    });
+
+    test('keeps the bun flag as the bun runtime', async () => {
+      const logs = await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--bun'
+      );
+
+      expect(runtimeOf('my-app')).toBe('bun');
+      expect(logs.join('\n')).not.toContain(DETECTED);
+    });
+
+    test('prefers the runtime option to the bun flag', async () => {
+      await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--bun',
+        '--runtime',
+        'node'
+      );
+
+      expect(runtimeOf('my-app')).toBeUndefined();
     });
   });
 
@@ -1584,6 +1709,14 @@ describe('create', () => {
         expect(cliConventionViolations(loadProgram(...args))).toEqual([]);
       }
     );
+
+    test('lists the runtime option in the help, without the bun flag it replaced', () => {
+      const help: string = loadProgram().helpInformation();
+
+      expect(help).toContain('--runtime <name>');
+      expect(help).toContain('node, bun');
+      expect(help).not.toContain('--bun');
+    });
   });
 
   describe('option validation', () => {
@@ -1624,6 +1757,14 @@ describe('create', () => {
       expect(runInvalid('MyApp', '--port', 'abc').stderr).toContain(
         'Must be an integer between 0 and 65535.'
       );
+    });
+
+    test('rejects an unknown runtime', () => {
+      const { stderr, exit } = runInvalid('MyApp', '--runtime', 'deno');
+
+      expect(stderr).toContain('Must be one of following: node, bun.');
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(fs.readdirSync(tempDir)).toEqual([]);
     });
 
     test('rejects an unknown agent type', () => {

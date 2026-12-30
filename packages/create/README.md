@@ -28,6 +28,7 @@ files). It also creates [module packages](#module-packages), the drivers and fea
 ```sh
 npm create @appweaver <name> [description] -- [options]
 npx @appweaver/create <name> [description] [options]
+bun create @appweaver <name> [description] [options]      # a Bun project
 ```
 
 ```sh
@@ -37,7 +38,13 @@ npx @appweaver/create Reports "Nightly reports" --add scheduler --exclude web   
 npx @appweaver/create Calculator "A calculator" --exclude data web              # the core application alone
 ```
 
-npm passes the options after `--` to the `create-appweaver` binary, `npx` takes them directly.
+npm passes the options after `--` to the `create-appweaver` binary, `npx`, `bunx` and `bun create` take them directly.
+`bun create` rejects the short flags, so write `--output-dir` and `--force` with it, or run `bunx @appweaver/create`.
+
+The project runs on the runtime the command is run with: Bun with `bun create` and `bunx`, which the command reports,
+Node with `npm create`, `npx`, pnpm and Yarn. `--runtime` selects it instead, `bun create @appweaver MyApp --runtime
+node` for a Node project and `npm create @appweaver MyApp -- --runtime bun` for a Bun one. A Bun project installs its
+dependencies with Bun, which must be installed, a Node project with npm.
 
 The command ends with the next steps of the selected modules, i.e. the first migration and the seeders of a project
 with a database:
@@ -68,7 +75,7 @@ npm run dev
 | `--database <type>`      | `sqlite`, `postgresql`, `mysql`, `sqlserver`, the database of `data`              | `sqlite`     |
 | `--host <host>`          | Hostname or IP address the server of `web` binds to                               | `0.0.0.0`    |
 | `--port <port>`          | Port number the server of `web` listens on                                        | `5000`       |
-| `--bun`                  | Use Bun as the application runtime                                                | Node         |
+| `--runtime <name>`       | `node`, `bun`, the runtime of the application                                     | detected     |
 | `--yaml`                 | Write the config as `appweaver.yml` instead of `appweaver.json`                   | JSON         |
 | `--agent <agent>`        | `claude`, `codex`, `junie`, `cursor`, `copilot`, `opencode`, `kiro`, `pi`, `none` | `claude`     |
 | `--no-install`           | Skip the installation of the dependencies                                         | installs     |
