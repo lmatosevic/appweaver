@@ -5,6 +5,7 @@ import AjvCompiler, {
 import { FastifyServerOptions } from 'fastify';
 
 import { serverConfig } from './server-config';
+import { sharedSchemaStore } from './schema-store';
 import { FastifyRouteSchemaDef } from 'fastify/types/schema';
 
 type Schema = Record<string | symbol, any>;
@@ -63,6 +64,8 @@ export function requestValidation(
 
   return {
     schemaController: {
+      // One copy of every shared schema, so the contexts share one compiler
+      bucket: sharedSchemaStore(),
       compilersFactory: { buildValidator: strictValidator(limit) }
     },
     ajv: {

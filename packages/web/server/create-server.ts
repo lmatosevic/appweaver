@@ -93,6 +93,7 @@ export function createServer(): Server {
     ...requestTimeoutOptions(),
     ...requestIdOptions(),
     schemaController: {
+      ...validation.schemaController,
       compilersFactory: {
         ...validation.schemaController?.compilersFactory,
         buildSerializer: referencedSerializer()
