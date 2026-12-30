@@ -77,6 +77,20 @@
               "unit": "duration",
               "default": "10s"
             },
+            "shutdownDelay": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                }
+              ],
+              "unit": "duration",
+              "default": 0
+            },
             "runtime": {
               "enum": [
                 "node",
@@ -1591,6 +1605,10 @@
               "unit": "duration",
               "unitMinimum": 1,
               "default": 30000
+            },
+            "workers": {
+              "type": "boolean",
+              "default": true
             },
             "provider": {
               "type": "string",
