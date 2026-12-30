@@ -1,25 +1,26 @@
 services:
-  # An S3 server (Versity Gateway) keeping the bucket of the report files in a volume, in place of AWS S3,
+  # An S3 server (SeaweedFS) keeping the bucket of the report files in a volume, in place of AWS S3,
   # Cloudflare R2 or another S3 service
   s3:
-    image: versity/versitygw:v1.12.0
+    image: chrislusf/seaweedfs:4.59
     container_name: reports-worker-s3
     restart: unless-stopped
-    # A directory of its data is a bucket, so the one of the reports is created before it starts
-    entrypoint: [ "sh", "-c", "mkdir -p /data/reports-worker && exec versitygw posix /data" ]
+    # Every component of SeaweedFS in one process, creating the bucket of the reports on its first start
+    command: [ "mini", "-dir=/data", "-bucket=reports-worker" ]
+    # Healthy once the S3 API answers and the filer lists the bucket
     healthcheck:
-      test: "wget -qO - http://127.0.0.1:7070/health || exit 1"
+      test: "wget -qO /dev/null http://127.0.0.1:8333/healthz && wget -qO /dev/null http://127.0.0.1:8888/buckets/reports-worker/ || exit 1"
       interval: 30s
       timeout: 10s
       retries: 10
       start_period: 5s
       start_interval: 5s
     ports:
-      - "127.0.0.1:${S3_PORT:-7070}:7070"
+      - "127.0.0.1:${S3_PORT:-8333}:8333"
     environment:
-      ROOT_ACCESS_KEY: "${S3_ACCESS_KEY_ID}"
-      ROOT_SECRET_KEY: "${S3_SECRET_ACCESS_KEY}"
-      VGW_HEALTH: "/health"
+      # The keys of its admin identity
+      AWS_ACCESS_KEY_ID: "${S3_ACCESS_KEY_ID}"
+      AWS_SECRET_ACCESS_KEY: "${S3_SECRET_ACCESS_KEY}"
     volumes:
       - s3-data:/data
     networks:
@@ -38,7 +39,7 @@ services:
       - .env
     environment:
       S3_HOST: "s3"
-      S3_PORT: "7070"
+      S3_PORT: "8333"
     command: [ "migrations" ]
     volumes:
       - ./logs:/usr/app/logs
@@ -59,7 +60,7 @@ services:
       - .env
     environment:
       S3_HOST: "s3"
-      S3_PORT: "7070"
+      S3_PORT: "8333"
     command: [ "seed" ]
     volumes:
       - ./logs:/usr/app/logs
@@ -93,7 +94,7 @@ services:
       - .env
     environment:
       S3_HOST: "s3"
-      S3_PORT: "7070"
+      S3_PORT: "8333"
     networks:
       - reports-worker
 

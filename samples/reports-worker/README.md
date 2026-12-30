@@ -32,7 +32,7 @@ Build the monorepo once from the repository root (`npm install && npm run build`
 
 ```bash
 cp .env.example .env    # NODE_ENV=dev, and the keys of the S3 server
-docker compose up -d s3 # the S3 server holding the bucket of the report files, on http://localhost:7070
+docker compose up -d s3 # the S3 server holding the bucket of the report files, on http://localhost:8333
 npm run migrate         # create the SQLite database in data/
 npm run seed            # the last 45 days of a household ledger, and their reports
 npm run dev             # the worker, its health listener on http://localhost:5006/health/check
@@ -49,9 +49,11 @@ files. Nothing in the code names S3: [`report-file.ts`](src/features/reports/rep
 `inject(Storage).store()`, and the tests run it on the local disk (`storage.provider: local` in the `test`
 environment).
 
-The `s3` service of [`docker-compose.yml`](docker-compose.yml) is a [Versity Gateway](https://github.com/versity/versitygw),
-an S3 server keeping the `reports-worker` bucket in a volume, with the keys of `.env`. To use AWS S3, Cloudflare R2
-or another S3 service instead, set its bucket, endpoint and keys in `.env`, i.e. for R2:
+The `s3` service of [`docker-compose.yml`](docker-compose.yml) is [SeaweedFS](https://github.com/seaweedfs/seaweedfs),
+an S3 server keeping the `reports-worker` bucket in a volume, with the keys of `.env`. It runs `weed mini`, every
+component of SeaweedFS in one process, which suits a sample or one small server: a production cluster runs its
+masters, volume servers and filers apart, with replication. To use AWS S3, Cloudflare R2 or another S3 service
+instead, set its bucket, endpoint and keys in `.env`, i.e. for R2:
 
 ```bash
 STORAGE_S3_BUCKET=my-reports
