@@ -753,6 +753,10 @@ unreachable database with `database.requiredOnStart`) fails the command too, for
 a script. The watch mode keeps running and restarts the application instead; on the Node runtime it stops with the
 exit code of the TypeScript compiler only when the compiler itself stops, i.e. for a `--project` file that does not exist.
 
+A `SIGTERM` of the command is handed to the application, and the command ends with it, so a container whose main
+process is `weaver start` shuts the application down gracefully (see
+[dependency injection](./dependency-injection.md)). The generated `start.sh` runs it with `exec` for that reason.
+
 In watch mode the server also restarts when a file of the template or translation directories (`TEMPLATE_PATH`,
 `LOCALE_PATH`) changes, the Node runtime only while the last build succeeded.
 

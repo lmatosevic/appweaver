@@ -278,6 +278,11 @@ is left behind, so the database still closes and the telemetry is still flushed,
 (`docker stop --time`, `stop_grace_period` of Compose, `terminationGracePeriodSeconds` of Kubernetes, 30 seconds there),
 for jobs that run longer.
 
+A container stops its main process only, so the signal must reach the application: `weaver start` hands its `SIGTERM`
+to the application and ends with it, and the generated `start.sh` replaces its shell with it (`exec`). A start script
+running the application as a child of a shell (`npx weaver start` without `exec`, `npm start`) never passes the signal
+on, and the container is killed once the grace period is over, without any of the shutdown below.
+
 On a termination signal (`SIGTERM`, `SIGINT`) the application first keeps serving for `app.shutdownDelay` (`0` by
 default), its readiness (`GET /health/ready`) answering 503 already. Behind a load balancer that takes an instance out
 only after it started stopping, as a Kubernetes service does, set it to the time that takes (`5s`), or the requests

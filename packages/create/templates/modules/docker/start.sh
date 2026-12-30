@@ -10,7 +10,8 @@ fi
 
 if [ "$role" = "app" ]; then
   echo "Starting application..."
-  npx weaver start
+  # Replaces the shell, so the signal stopping the container reaches the application
+  exec ./node_modules/.bin/weaver start
 
 else
   echo "Could not match the container role \"$role\""

@@ -531,7 +531,10 @@ weaver start [options]
 
 - **Normal mode**: `node <APP_BUILD_PATH>/<APP_MAIN_FILE_PATH>` (`./dist/src/main.js` by default), or `bun` for the Bun
   runtime. The command exits with the exit code of that process (`process.exitCode` in the action), so a failed start
-  fails the command.
+  fails the command. A `SIGTERM` of the command is handed to that process (`forwardTermination` of `runProcess`, the
+  command replacing its shell with `exec`), and the command ends with it: a container stops its main process only,
+  which is the command once `start.sh` has replaced itself with it (`exec`). Not `SIGINT`, which a terminal sends to
+  both, and not on Windows.
 - **Watch mode**: `tsc --watch` of the project's TypeScript (`start/tsc-watcher.ts`, which reads the start and the
   result of every compilation from its output), with alias resolution and server restart on each successful build, and
   on every change in the template and translation directories (`TEMPLATE_PATH`, `LOCALE_PATH`) while the last build

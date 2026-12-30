@@ -1,4 +1,5 @@
 import childProcess, { type SpawnSyncReturns } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -82,6 +83,85 @@ describe('process-util', () => {
           signal: controller.signal
         })
       ).resolves.toBe(0);
+    });
+
+    // A container stops its main process only: Windows has no SIGTERM to hand over
+    const posix = process.platform !== 'win32';
+
+    test('listens for the termination only while the command runs', async () => {
+      const listeners = process.listenerCount('SIGTERM');
+
+      const promise = runProcess(
+        'node',
+        ['-e', '"setTimeout(() => process.exit(3), 300)"'],
+        { quiet: true, forwardTermination: true }
+      );
+
+      expect(process.listenerCount('SIGTERM')).toBe(
+        listeners + (posix ? 1 : 0)
+      );
+      await expect(promise).resolves.toBe(3);
+      expect(process.listenerCount('SIGTERM')).toBe(listeners);
+    }, 30000);
+
+    test('leaves the termination to the process without forwarding it', async () => {
+      const listeners = process.listenerCount('SIGTERM');
+
+      const promise = runProcess('node', ['-e', '"process.exit(0)"'], {
+        quiet: true
+      });
+
+      expect(process.listenerCount('SIGTERM')).toBe(listeners);
+      await expect(promise).resolves.toBe(0);
+    }, 30000);
+
+    (posix ? describe : describe.skip)('on Linux and macOS', () => {
+      test('hands the termination to the command and resolves with its exit code', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'appweaver-term-'));
+        const ready = path.join(dir, 'ready');
+        const listeners = process.listeners('SIGTERM');
+        try {
+          // The command writes the file once it handles the signal, which would end it before that
+          const promise = runProcess(
+            'node',
+            [
+              '-e',
+              "\"process.on('SIGTERM', () => process.exit(5)); require('fs').writeFileSync(process.argv[1], ''); setTimeout(() => process.exit(7), 10000)\"",
+              ready
+            ],
+            { quiet: true, forwardTermination: true }
+          );
+
+          // The listener runProcess added, called as the signal would, without ending the tests
+          const [terminate] = process
+            .listeners('SIGTERM')
+            .filter((listener) => !listeners.includes(listener));
+          const waiting = setInterval(() => {
+            if (fs.existsSync(ready)) {
+              clearInterval(waiting);
+              terminate('SIGTERM');
+            }
+          }, 20);
+
+          await expect(promise).resolves.toBe(5);
+        } finally {
+          fs.rmSync(dir, { recursive: true, force: true });
+        }
+      }, 30000);
+    });
+
+    test('stops listening for the termination when the command cannot start', async () => {
+      const listeners = process.listenerCount('SIGTERM');
+      jest.spyOn(childProcess, 'spawn').mockImplementation((() => {
+        const child = new EventEmitter();
+        setImmediate(() => child.emit('error', new Error('spawn failed')));
+        return child;
+      }) as unknown as typeof childProcess.spawn);
+
+      await expect(
+        runProcess('node', [], { quiet: true, forwardTermination: true })
+      ).rejects.toThrow('spawn failed');
+      expect(process.listenerCount('SIGTERM')).toBe(listeners);
     });
 
     test('kills the running process and resolves with 0 on abort', async () => {

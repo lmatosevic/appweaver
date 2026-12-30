@@ -119,12 +119,14 @@ Every sample with a `Dockerfile` has the Helm chart of the `kubernetes` module i
 add kubernetes`. Its `values.yaml` differs from a scaffolded one in what runs the sample on the Kubernetes of Docker
 Desktop the way `docker-compose.yml` does: the `dev` environment, the sample-only secrets of `.env.example`, and
 `host.docker.internal` as the host of the database, Redis and S3 services of the compose file, which publish their
-ports on the host. The image is the one the compose file builds, which the cluster of Docker Desktop reads from the
-local image store:
+ports on the host. The image is the one the compose file builds. The cluster of Docker Desktop reads it from the
+local image store only with the containerd image store or the kubeadm cluster: the node of its kind cluster has a
+store of its own, which the image is loaded into (`ImagePullBackOff` otherwise):
 
 ```bash
 docker compose up -d postgres redis        # the services of the sample, none for the SQLite ones
 docker build -t webshop-api:latest .
+docker save webshop-api:latest | docker exec -i desktop-control-plane ctr -n k8s.io images import -   # kind only
 helm upgrade --install webshop-api ./chart
 kubectl port-forward service/webshop-api 5002:80
 helm uninstall webshop-api                 # the volumes stay, as the data of a deployment would

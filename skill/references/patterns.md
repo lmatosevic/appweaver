@@ -144,7 +144,9 @@ generated `docker-compose.yml` mounts as the `sqlite-data` volume shared by the 
 containers.
 
 The generated `Dockerfile` builds the application and its production dependencies in a build stage, so the final image
-carries no build tools. The image runs as the unprivileged `node` user (`bun` for Bun) and defaults to `NODE_ENV=prod`.
+carries no build tools. Its `start.sh` replaces itself with the application (`exec ./node_modules/.bin/weaver start`),
+so the `SIGTERM` of `docker stop` or of Kubernetes reaches it and it shuts down gracefully: keep the `exec`, and never
+start the application through `npx` or `npm`, which do not pass the signal on. The image runs as the unprivileged `node` user (`bun` for Bun) and defaults to `NODE_ENV=prod`.
 It declares no health check, which belongs to the orchestrator: point the Docker Compose `healthcheck` or the Kubernetes
 probes at `GET /health/ready`, which answers `{ "ready": true }` once every service has started (503 with
 `{ "ready": false }` before, and again from the start of the shutdown) and needs no authentication. The
