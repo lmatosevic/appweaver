@@ -1,0 +1,77 @@
+# Values of the Helm chart of reports-worker. Keep the ones of a deployment in a file of its own:
+# helm upgrade --install reports-worker ./chart -f values.production.yaml
+#
+# The values of the sample run it on the Kubernetes of Docker Desktop like docker-compose.yml does: in the dev
+# environment, with the sample-only secrets of .env.example, against the services of the compose file published on
+# the host (docs/contributing/samples.md)
+
+# Image of the application, built from the Dockerfile and pushed to a registry the cluster pulls from
+image:
+  repository: reports-worker
+  tag: latest
+  pullPolicy: IfNotPresent
+
+# Secrets of the registries the image is pulled from
+imagePullSecrets: []
+
+# Instances of the application
+replicaCount: 1
+
+# Environment variables of every instance, kept in a ConfigMap: the ones the .env file gives the application in
+# development, as far as the deployment needs them
+env:
+  NODE_ENV: dev
+  # Host of the S3 server
+  S3_HOST: host.docker.internal
+
+# Secret environment variables of every instance, kept in a Secret of the release. Never commit their values: pass
+# them with --set or in a values file kept out of the repository, or name a Secret managed outside the chart below
+secrets:
+  # Keys of the S3 server of docker-compose.yml
+  S3_ACCESS_KEY_ID: reports
+  S3_SECRET_ACCESS_KEY: reports-secret
+
+# Name of a Secret managed outside the chart holding them instead: the secrets above are then ignored
+existingSecret: ""
+
+# How an instance stops, in seconds: one serving requests keeps serving for the delay, while the cluster stops sending
+# it requests (app.shutdownDelay), then every instance has the timeout to finish what it runs (app.shutdownTimeout)
+shutdown:
+  delay: 5
+  timeout: 10
+
+# Port of the health listener the probes reach in an instance without a server (healthCheck.port)
+health:
+  port: 9000
+
+# Migrations of the database, applied before the instances of a release start: by a job before the release is
+# installed or upgraded, or by an init container of the instance while the volumes are enabled, which only the
+# instance mounts (the SQLite database, the files the seeders store)
+migrations:
+  enabled: true
+  runIn: initContainer
+  # Seed the database once it is migrated
+  seed: true
+
+# Volumes of the directories the application writes on its disk, one per path. A volume is mounted by the instances
+# of one node, so keep one replica while they are enabled, unless the storage class offers ReadWriteMany
+persistence:
+  enabled: true
+  size: 1Gi
+  storageClassName: ""
+  accessMode: ReadWriteOnce
+  paths:
+    - data
+
+# User of the instances, the unprivileged one of the image
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+
+# CPU and memory of an instance
+resources: {}
+
+# Annotations of the instances
+podAnnotations: {}

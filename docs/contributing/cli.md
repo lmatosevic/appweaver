@@ -335,7 +335,7 @@ unless `DATABASE_AI_DANGEROUS_ACTIONS_ENABLED` is `false`. Call it before any ne
 ### `weaver module` (alias: `mod`)
 
 Add and remove the optional modules of `@appweaver/create` (`data`, `web`, `redis`, `queue`, `scheduler`, `mailer`,
-`sms`, `s3`, `payments`, `blockchain`, `messaging`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker`) in the current project, with the scaffold templates
+`sms`, `s3`, `payments`, `blockchain`, `messaging`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker`, `kubernetes`) in the current project, with the scaffold templates
 of `@appweaver/create/scaffold`, install module packages, and create local modules.
 
 ```
@@ -369,7 +369,8 @@ config values (of `appweaver.json` or `appweaver.yml`) and packages; in `src/` a
 replaced (the e2e test of `web`). Removing `data` warns of the files written in `database/migrations/` and
 `database/seeders/` it deletes with `database/` (the `projectDirs` of the module). With `--database` and no `data`
 added, `add` reports the option as ignored. The enabled modules are read from the project's
-dependencies, and for `locales` and `docker` from the `locales/` directory and the `Dockerfile`.
+dependencies, and for `locales`, `docker` and `kubernetes` from the `locales/` directory, the `Dockerfile` and
+`chart/Chart.yaml`.
 
 `new <name>` creates a local module in `<APP_SOURCE_PATH>/modules/<name>/` (`module/local-module.ts`), enabled by
 `APP_MODULES_PATTERN`: `module.ts` (the manifest, with its `loggers` and commented `providers` and `services`),
@@ -530,7 +531,10 @@ weaver start [options]
 
 - **Normal mode**: `node <APP_BUILD_PATH>/<APP_MAIN_FILE_PATH>` (`./dist/src/main.js` by default), or `bun` for the Bun
   runtime. The command exits with the exit code of that process (`process.exitCode` in the action), so a failed start
-  fails the command.
+  fails the command. A `SIGTERM` of the command is handed to that process (`forwardTermination` of `runProcess`, the
+  command replacing its shell with `exec`), and the command ends with it: a container stops its main process only,
+  which is the command once `start.sh` has replaced itself with it (`exec`). Not `SIGINT`, which a terminal sends to
+  both, and not on Windows.
 - **Watch mode**: `tsc --watch` of the project's TypeScript (`start/tsc-watcher.ts`, which reads the start and the
   result of every compilation from its output), with alias resolution and server restart on each successful build, and
   on every change in the template and translation directories (`TEMPLATE_PATH`, `LOCALE_PATH`) while the last build

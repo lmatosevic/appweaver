@@ -125,8 +125,9 @@ function readCompilerOptions(
   }
 
   const own = (config.compilerOptions ?? {}) as CompilerOptions;
+  // With forward slashes on Windows too, as the compiler writes it: the targets of the aliases are split at them
   const fromProject = (value: string) =>
-    value.replaceAll('${configDir}', projectDir);
+    value.replaceAll('${configDir}', projectDir.split(path.sep).join('/'));
 
   for (const [name, value] of Object.entries(own)) {
     if (PATH_OPTIONS.includes(name) && typeof value === 'string') {

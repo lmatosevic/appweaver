@@ -88,7 +88,7 @@ Common options:
 
 | Flag                     | Description                                                                                                                            | Default      |
 |--------------------------|----------------------------------------------------------------------------------------------------------------------------------------|--------------|
-| `--add <modules...>`     | Added to the default ones: `redis`, `queue`, `scheduler`, `mailer`, `sms`, `s3`, `payments`, `blockchain`, `messaging`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker` | `data web`   |
+| `--add <modules...>`     | Added to the default ones: `redis`, `queue`, `scheduler`, `mailer`, `sms`, `s3`, `payments`, `blockchain`, `messaging`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker`, `kubernetes` | `data web`   |
 | `--all`                  | Add every module                                                                                                                       | false        |
 | `--exclude <modules...>` | Modules to leave out of the default ones or of `--all`                                                                                 | none         |
 | `-o, --output-dir <dir>` | Output directory (use ./ for current working directory)                                                                                | project name |

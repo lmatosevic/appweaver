@@ -19,7 +19,8 @@ export const moduleNames = [
   'realtime',
   'ai',
   'mcp',
-  'docker'
+  'docker',
+  'kubernetes'
 ] as const;
 
 /** An optional module of a project, listed in the order the modules are applied. */

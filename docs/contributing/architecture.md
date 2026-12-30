@@ -849,7 +849,7 @@ with the `--add <modules...>` ones, or every module with `--all`, minus the `--e
 out the default modules too, with or without `--all` (`--exclude data web` for the core application alone). The
 modules are `data`, `web` (requires `data`), `redis`, `queue` (requires `redis`), `scheduler`, `mailer`, `sms`, `s3`,
 `payments` (requires `data`), `blockchain`, `templates`, `locales`, `timeseries` (requires `data`), `telemetry`, `realtime` (requires `web`), `ai`, `mcp` (requires
-`web`) and `docker`. The base project depends only on
+`web`), `docker` and `kubernetes` (requires `docker`). The base project depends only on
 `@appweaver/cli`, `common`, `core` and TypeBox, and a module
 adds its packages: `@appweaver/data`, `@appweaver/sharp`, Prisma and the driver adapter of `--database` (`data`, its
 `projectPackages`), `@appweaver/web` (`web`), `@appweaver/redis` (`redis`), `@appweaver/bullmq` (`queue`),
@@ -887,6 +887,7 @@ project, so both apply the same templates. `@appweaver/cli` depends on `@appweav
 | `scaffold/load-project.ts`          | Reads an existing project and its enabled modules (from its packages or marker files)                                                                    |
 | `scaffold/project-files.ts`         | `ProjectFiles`, staging the writes and deletions until `commit` (dry runs print them)                                                                    |
 | `scaffold/compose-util.ts`          | Adds and removes the Redis service of `docker-compose.yml` with the `yaml` document API                                                                  |
+| `scaffold/chart-util.ts`            | `chartState`, what a set of modules puts into `chart/values.yaml`, and `syncChartValues`, moving the file from one state to another                      |
 | `templates/base/`                   | The minimal core application every module is added to                                                                                                    |
 | `templates/modules/<name>/`         | The files of a module, deleted when it is removed                                                                                                        |
 | `templates/modules/<a>+<b>/`        | The files of two modules enabled together (`mailer+templates`, `sms+templates` and `web+templates` hold the account templates and the hosted auth pages) |
@@ -925,7 +926,17 @@ the module alone in `apply-modules.ts` (the database password of `.env`, the SQL
 else it adds to another enabled module is an integration of the two (the database, Redis and
 server parts of `docker-compose.yml`, the Dockerfile `COPY` blocks of public files, templates, locales and Prisma and
 its `data` directory of SQLite, the database roles of `start.sh`, the `emails`, `sms` and `mcp` texts the mailer, the SMS and the MCP
-modules merge into `locales/en.json`).`@appweaver/create` creates the base project with every module's disabled config,
+modules merge into `locales/en.json`). The Helm chart of the `kubernetes` module follows the same rule with one
+integration per module it reads (`chartModules`): the templates of `<module>+kubernetes/` (the service, the ingress
+and the worker of `web`, the migrations job of `data`), and `chart/values.yaml`, which no integration edits by itself.
+`chartState` returns the sections, the variables and the values of a set of enabled modules, and `syncChartValues`
+moves the file from the state before a module was added or removed to the state after it, inserting each entry at
+its place in a fixed order and setting a value only while the project has not changed it, so the file is the same in
+whatever order the modules arrive and returns to the template once they are gone. What depends on several modules
+is a matter of the state alone: the worker instances (`web` with `queue` or `scheduler`), the volumes (`data` without
+`s3`, or SQLite), and with the volumes the init container applying the migrations instead of the hook job. The templates of Helm
+keep their `{{ .Values.x }}` expressions, which the `{{UPPER_CASE}}` variables of the scaffold never match, and
+`_helpers.tpl` is stored as `_helpers.tpl.tpl`, the scaffold removing one extension. `@appweaver/create` creates the base project with every module's disabled config,
 then adds the selected modules exactly like `weaver module add`, so a test checks that a combination of modules
 created, added one at a time, or removed from a full project gives the same files. It checks a fixed list of them, the
 `combinations` of `apply-modules.test.ts`, since every combination doubles with each module: the base and the default

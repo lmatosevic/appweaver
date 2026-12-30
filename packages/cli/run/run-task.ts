@@ -130,6 +130,8 @@ async function createTaskApp() {
   configOverrides.SERVER_LISTEN = false;
   // The application the task runs in may already listen on the health port
   configOverrides.HEALTH_CHECK_PORT = 0;
+  // Nor does a load balancer send it requests, so a stopped task ends at once
+  configOverrides.APP_SHUTDOWN_DELAY = 0;
   return createApp({ autoStart: false });
 }
 

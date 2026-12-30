@@ -1,6 +1,7 @@
-import { createLogger, LIFECYCLE } from '@appweaver/common';
+import { configOverrides, createLogger, LIFECYCLE } from '@appweaver/common';
 import { define } from '../../context/dependency-injection';
 import { Application } from '../../app/application';
+import { HealthService } from '../../health/health-service';
 import { resetContext } from '../fixtures/context-fixture';
 
 describe('application', () => {
@@ -174,6 +175,69 @@ describe('application', () => {
 
         expect(calls).toEqual(['server.close', 'service.onDestroy']);
         expect(exit).toHaveBeenCalledWith(1);
+      });
+
+      describe('with app.shutdownDelay', () => {
+        let ready: boolean;
+
+        beforeEach(() => {
+          ready = false;
+          define(
+            {
+              setReady: (value: boolean) => {
+                ready = value;
+              },
+              checkReadiness: async () => ready
+            },
+            HealthService
+          );
+          jest
+            .spyOn(process, 'exit')
+            .mockImplementation(() => undefined as never);
+        });
+
+        afterEach(() => {
+          delete configOverrides.APP_SHUTDOWN_DELAY;
+        });
+
+        test('keeps serving for the delay, its readiness failing already', async () => {
+          configOverrides.APP_SHUTDOWN_DELAY = 60;
+          const handler = await startHandler();
+
+          const stopped = handler();
+          await new Promise((resolve) => setTimeout(resolve, 20));
+
+          expect(ready).toBe(false);
+          expect(calls).toEqual([]);
+
+          await stopped;
+
+          expect(calls).toEqual(['server.close', 'service.onDestroy']);
+          expect(process.exit).toHaveBeenCalledWith(0);
+        });
+
+        test('stops at once on a second signal', async () => {
+          configOverrides.APP_SHUTDOWN_DELAY = 60_000;
+          const handler = await startHandler();
+
+          const stopped = handler();
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          await handler();
+          await stopped;
+
+          expect(calls).toEqual(['server.close', 'service.onDestroy']);
+          expect(process.exit).toHaveBeenCalledTimes(1);
+        });
+
+        test('stops at once when the application never got ready', async () => {
+          configOverrides.APP_SHUTDOWN_DELAY = 60_000;
+          const handler = await startHandler();
+          ready = false;
+
+          await handler();
+
+          expect(calls).toEqual(['server.close', 'service.onDestroy']);
+        });
       });
     });
 

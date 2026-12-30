@@ -356,7 +356,9 @@ The same values as environment variables: `STORAGE_PROVIDER=gcs`, `STORAGE_GCS_B
 ## Health and system metrics
 
 Every driver and service implementing `IHealthCheck` (the static `[HEALTH_CHECK] = true` and `checkHealth()`) is a
-check of `GET /health/check`, up or down. The **system metrics** are the numbers beside it, off by default
+check of `GET /health/check`, up or down. An orchestrator probes `GET /health/live` (the process answers, whatever
+its checks say) and `GET /health/ready` (every service started, and the instance is not stopping) instead, both
+without authentication. The **system metrics** are the numbers beside it, off by default
 (`healthCheck.metrics.enabled`, see [configuration](./configuration.md#system-metrics-health_check_metrics_)):
 
 - `GET /health/metrics` answers with the latest sample of the instance answering;

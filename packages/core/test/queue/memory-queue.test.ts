@@ -1,4 +1,5 @@
 import {
+  configOverrides,
   createLogger,
   currentTraceId,
   SpanStatusCode,
@@ -413,6 +414,17 @@ describe('memory-queue', () => {
       const processor = queue.get('emails');
 
       await expect(processor.removeWorker('missing')).resolves.toBe(false);
+    });
+
+    test('fails to start when its jobs are left to another instance', () => {
+      configOverrides.QUEUE_WORKERS = false;
+      try {
+        expect(() => new MemoryQueue()).toThrow(
+          expect.objectContaining({ code: 'CONFIGURATION_INVALID' })
+        );
+      } finally {
+        delete configOverrides.QUEUE_WORKERS;
+      }
     });
 
     test('keeps jobs waiting without an active worker', async () => {

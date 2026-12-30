@@ -323,6 +323,7 @@ export const REALTIME_MODULE_TYPE = 'RealtimeModuleType';
  * The operation names are matching the real API paths (without a prefix and in camelCase format) from the OpenAPI. */
 export const HEALTH_OPERATIONS = {
   check: 'get',
+  live: 'get',
   ready: 'get',
   metrics: 'get'
 } as const;
@@ -330,6 +331,7 @@ export const HEALTH_OPERATIONS = {
 /** Expected type keys for the health module used for `HealthClient` response typing. */
 export const HEALTH_TYPES = [
   'checkResponse',
+  'liveResponse',
   'readyResponse',
   'metricsResponse'
 ] as const;
@@ -347,6 +349,7 @@ export const QUERY_OPERATIONS = [
   'listMethods',
   'listDevices',
   'check',
+  'live',
   'ready',
   'metrics'
 ] as const;

@@ -391,6 +391,19 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
     enabledConfig: () => [],
     disabledConfig: [],
     marker: 'Dockerfile'
+  },
+  kubernetes: {
+    name: 'kubernetes',
+    description:
+      'Helm chart in chart/ deploying the Docker image to Kubernetes, with the service, the migrations, the worker instances and the volumes of the enabled modules',
+    packages: [],
+    requires: ['docker'],
+    enabledConfig: () => [],
+    disabledConfig: [],
+    marker: 'chart/Chart.yaml',
+    nextSteps: ({ name }) => [
+      `Build the image and push it to a registry of the cluster, set image.repository, the hosts and the secrets of chart/values.yaml in a values file of the deployment, then run "helm upgrade --install ${name} ./chart -f <values-file>".`
+    ]
   }
 };
 

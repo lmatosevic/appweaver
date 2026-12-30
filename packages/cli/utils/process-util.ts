@@ -11,23 +11,34 @@ import { config, appConfig, shellEnv } from '@appweaver/common';
  * @param {AbortSignal} [params.signal] - Optional AbortSignal to terminate the running process.
  * @param {string} [params.cwd] - The directory to run the command in, by default the working directory. A command
  * changing the files of a project, i.e. installing packages, is always given the directory of its project.
+ * @param {boolean} [params.forwardTermination=false] - If true, a SIGTERM of this process is handed to the command,
+ * whose exit ends this process too: a container stops its main process only, which would otherwise end at once and
+ * leave the command killed without its graceful shutdown. Not on Windows, which has no such signal.
  * @return {Promise<number>} A promise that resolves with the exit code of the process.
  */
 export function runProcess(
   cmd: string,
   args: string[] = [],
-  params: { quiet?: boolean; signal?: AbortSignal; cwd?: string } = {}
+  params: {
+    quiet?: boolean;
+    signal?: AbortSignal;
+    cwd?: string;
+    forwardTermination?: boolean;
+  } = {}
 ): Promise<number> {
   const { quiet = false, signal, cwd } = params;
+  const forwardTermination =
+    !!params.forwardTermination && process.platform !== 'win32';
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       return resolve(0);
     }
 
     const command = args.length > 0 ? `${cmd} ${args.join(' ')}` : cmd;
-    // exec replaces the shell with the command, so the abort kills the command itself
-    const abortable = signal && process.platform !== 'win32';
-    const child = spawn(abortable ? `exec ${command}` : command, {
+    // exec replaces the shell with the command, so the abort kills, and the forwarded signal reaches, the command itself
+    const replacesShell =
+      forwardTermination || (signal && process.platform !== 'win32');
+    const child = spawn(replacesShell ? `exec ${command}` : command, {
       stdio: quiet ? 'ignore' : 'inherit',
       shell: true,
       cwd,
@@ -57,10 +68,20 @@ export function runProcess(
 
     signal?.addEventListener('abort', abortHandler, { once: true });
 
-    child.on('error', reject);
+    // Only SIGTERM: the SIGINT of a terminal reaches the command by itself, and a second one would end its shutdown
+    const terminate = () => child.kill('SIGTERM');
+    if (forwardTermination) {
+      process.on('SIGTERM', terminate);
+    }
+
+    child.on('error', (e) => {
+      process.off('SIGTERM', terminate);
+      reject(e);
+    });
 
     child.on('close', (code) => {
       exited = true;
+      process.off('SIGTERM', terminate);
       signal?.removeEventListener('abort', abortHandler);
       if (!aborted) {
         resolve(code ?? 99);

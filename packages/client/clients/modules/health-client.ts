@@ -44,6 +44,19 @@ export class HealthClient<Health extends HealthType>
   }
 
   /**
+   * Checks whether the server process answers requests, whatever the state of its services, as the liveness probe of
+   * an orchestrator does.
+   *
+   * @param {RequestOptions} options - Additional request options.
+   * @return The liveness response of the server.
+   */
+  public async live(
+    options: RequestOptions = {}
+  ): Promise<Health['liveResponse']> {
+    return this.sendRequest('get', `${this.basePath}/live`, options);
+  }
+
+  /**
    * Checks whether the server is ready to accept traffic (e.g., database connected, migrations applied).
    *
    * @param {RequestOptions} options - Additional request options.

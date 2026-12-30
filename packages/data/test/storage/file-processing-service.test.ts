@@ -311,6 +311,18 @@ describe('file-processing-service', () => {
         expect(video.assertAvailable).not.toHaveBeenCalled();
       });
 
+      test('are not checked by an instance running no worker of any queue', () => {
+        configOverrides.QUEUE_WORKERS = false;
+
+        start({
+          voice: { audio: { processing: 'background' } },
+          intro: { video: {} }
+        });
+
+        expect(audio.assertAvailable).not.toHaveBeenCalled();
+        expect(video.assertAvailable).not.toHaveBeenCalled();
+      });
+
       test('are checked by an instance transcoding a field in its upload', () => {
         configOverrides.STORAGE_PROCESSING_WORKER = false;
 

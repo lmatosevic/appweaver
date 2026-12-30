@@ -1,0 +1,142 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    app.kubernetes.io/component: app
+spec:
+  replicas: {{ .Values.replicaCount }}
+  {{- if .Values.persistence.enabled }}
+  # The instance holding the volumes stops before the next one starts
+  strategy:
+    type: Recreate
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "app.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: app
+  template:
+    metadata:
+      labels:
+        {{- include "app.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: app
+      annotations:
+        # Restarts the instances when their environment changes
+        checksum/env: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/secrets: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      # The delay and the timeout of the stop, then killed
+      terminationGracePeriodSeconds: {{ add .Values.shutdown.delay .Values.shutdown.timeout 5 }}
+      {{- if include "app.migrateOnStart" . }}
+      initContainers:
+        - name: migrations
+          image: {{ include "app.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- if .Values.migrations.seed }}
+          command: ["/bin/sh", "-c", "/usr/app/start.sh migrations && /usr/app/start.sh seed"]
+          {{- else }}
+          args: ["migrations"]
+          {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ .Release.Name }}-env
+            - secretRef:
+                name: {{ include "app.secretName" . }}
+          {{- if .Values.persistence.enabled }}
+          volumeMounts:
+            {{- range .Values.persistence.paths }}
+            - name: {{ . }}
+              mountPath: /usr/app/{{ . }}
+            {{- end }}
+          {{- end }}
+      {{- end }}
+      containers:
+        - name: app
+          image: {{ include "app.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: {{ .Release.Name }}-env
+            - secretRef:
+                name: {{ include "app.secretName" . }}
+          env:
+            - name: APP_SHUTDOWN_TIMEOUT
+              value: {{ printf "%vs" .Values.shutdown.timeout | quote }}
+            {{- if .Values.server }}
+            - name: SERVER_PORT
+              value: {{ .Values.server.port | quote }}
+            - name: APP_SHUTDOWN_DELAY
+              value: {{ printf "%vs" .Values.shutdown.delay | quote }}
+            {{- else }}
+            - name: HEALTH_CHECK_PORT
+              value: {{ .Values.health.port | quote }}
+            {{- end }}
+            {{- if include "app.worker" . }}
+            # The worker instances run the background work
+            {{- if .Values.worker.queue }}
+            - name: QUEUE_WORKERS
+              value: "false"
+            {{- end }}
+            {{- if .Values.worker.scheduler }}
+            - name: SCHEDULER_AUTO_START_JOB
+              value: "false"
+            {{- end }}
+            - name: MAINTENANCE_ENABLED
+              value: "false"
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ include "app.port" . }}
+              protocol: TCP
+          # Waits for the application to start, up to two minutes
+          startupProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          # Restarts an instance that no longer answers
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # Sends no request to an instance that is stopping
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if .Values.persistence.enabled }}
+          volumeMounts:
+            {{- range .Values.persistence.paths }}
+            - name: {{ . }}
+              mountPath: /usr/app/{{ . }}
+            {{- end }}
+          {{- end }}
+      {{- if .Values.persistence.enabled }}
+      volumes:
+        {{- range .Values.persistence.paths }}
+        - name: {{ . }}
+          persistentVolumeClaim:
+            claimName: {{ $.Release.Name }}-{{ . }}
+        {{- end }}
+      {{- end }}

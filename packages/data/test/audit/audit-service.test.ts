@@ -670,6 +670,17 @@ describe('audit-service', () => {
       expect(written('AuditLog')).toHaveLength(0);
     });
 
+    test('leaves the last entries to another instance when this one runs no worker', async () => {
+      configOverrides.QUEUE_WORKERS = false;
+      service.onReady();
+      service.record({ category: 'custom', action: 'sent' });
+
+      await service.onShutdown();
+
+      expect(jobs).toHaveLength(1);
+      expect(written('AuditLog')).toHaveLength(0);
+    });
+
     test('adds no worker with audit.writeWorker off', () => {
       configOverrides.AUDIT_WRITE_WORKER = false;
       service.onReady();

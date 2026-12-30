@@ -134,11 +134,12 @@ weaver module add @acme/appweaver-gcs  # install a module package (no install sc
 weaver module new audit-log            # create the local module src/modules/audit-log/
 ```
 
-A module is enabled when the project depends on its packages (`locales` and `docker` when `locales/` and `Dockerfile`
-exist, `timeseries` when `appweaver.json` sets `timeseries.provider`). `add` writes the module's packages into `package.json`, its values into `appweaver.json` (or `appweaver.yml`), its files (skipping
+A module is enabled when the project depends on its packages (`locales`, `docker` and `kubernetes` when `locales/`, `Dockerfile` and
+`chart/Chart.yaml` exist, `timeseries` when `appweaver.json` sets `timeseries.provider`). `add` writes the module's packages into `package.json`, its values into `appweaver.json` (or `appweaver.yml`), its files (skipping
 the existing ones that differ), and what it adds to the enabled modules: the database, migrations and seed services and
 the Redis service of `docker-compose.yml`, the server port and health check, the Dockerfile `COPY` of the public,
-template, translation and Prisma files, the email templates and texts of the mailer. `data` is added on the database of
+template, translation and Prisma files, the email templates and texts of the mailer, the sections of
+`chart/values.yaml` and the templates of the Helm chart. `data` is added on the database of
 `--database` (`sqlite` by default), with its password in `.env` and `.env.example`. Adding `locales` restores
 the `t` calls of the scaffolded templates that still hold the English texts.
 

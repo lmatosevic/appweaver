@@ -113,6 +113,33 @@ start.sh migrations   # Apply database migrations
 start.sh seed         # Seed the database
 ```
 
+### Kubernetes
+
+Every sample with a `Dockerfile` has the Helm chart of the `kubernetes` module in `chart/`, written by `weaver module
+add kubernetes`. Its `values.yaml` differs from a scaffolded one in what runs the sample on the Kubernetes of Docker
+Desktop the way `docker-compose.yml` does: the `dev` environment, the sample-only secrets of `.env.example`, and
+`host.docker.internal` as the host of the database, Redis and S3 services of the compose file, which publish their
+ports on the host. The image is the one the compose file builds. The cluster of Docker Desktop reads it from the
+local image store only with the containerd image store or the kubeadm cluster: the node of its kind cluster has a
+store of its own, which the image is loaded into (`ImagePullBackOff` otherwise):
+
+```bash
+docker compose up -d postgres redis        # the services of the sample, none for the SQLite ones
+docker build -t webshop-api:latest .
+docker save webshop-api:latest | docker exec -i desktop-control-plane ctr -n k8s.io images import -   # kind only
+helm upgrade --install webshop-api ./chart
+kubectl port-forward service/webshop-api 5002:80
+helm uninstall webshop-api                 # the volumes stay, as the data of a deployment would
+kubectl delete pvc -l app.kubernetes.io/instance=webshop-api
+```
+
+The samples keep their files (and the SQLite ones their database) on volumes, so each runs one instance whose init
+container applies the migrations and the seeders, and the worker instances are generated turned off. A change of the
+chart templates in `packages/create/templates/modules/*kubernetes/` is copied into the samples with `weaver module
+add kubernetes --force`, which replaces their `values.yaml` too: restore the values of the sample from the diff.
+`helpdesk-api` is not detected as a `data` project (it has no `@appweaver/sharp`), so its `migrations-job.yaml` and
+the database values are copied by hand.
+
 ## Other samples
 
 Scaffolded with `@appweaver/create`, each showcases a different part of the framework and documents it in its own

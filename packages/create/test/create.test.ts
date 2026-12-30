@@ -407,7 +407,10 @@ describe('create', () => {
         .map(String)
         .filter((file) => /\.(tpl|node|bun)$/.test(file));
 
-      expect(remaining).toEqual([]);
+      // The helpers of the Helm chart keep the extension Helm gives them
+      expect(remaining).toEqual([
+        path.join('chart', 'templates', '_helpers.tpl')
+      ]);
     });
 
     test('keeps the files of the selected runtime', () => {
@@ -1219,7 +1222,7 @@ describe('create', () => {
         'none',
         '--all',
         '--exclude',
-        'docker,scheduler'
+        'docker,kubernetes,scheduler'
       );
 
       expect(exists('my-app', 'Dockerfile')).toBe(false);
@@ -1431,6 +1434,68 @@ describe('create', () => {
       );
       expect(compose).not.toContain('REDIS_URL');
       expect(read('my-app', '.env')).not.toContain('REDIS');
+    });
+
+    test('adds the Helm chart of the project with the Docker files it deploys', async () => {
+      const logs = await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--database',
+        'postgresql',
+        '--port',
+        '8080',
+        '--add',
+        'kubernetes'
+      );
+
+      expect(logs).toContain('Adding module docker, required by kubernetes.');
+      expect(exists('my-app', 'Dockerfile')).toBe(true);
+      expect(read('my-app', 'chart', 'Chart.yaml')).toContain('name: my-app\n');
+      // The templates of Helm are copied as they are
+      expect(read('my-app', 'chart', 'templates', 'deployment.yaml')).toContain(
+        'name: {{ .Release.Name }}'
+      );
+      expect(exists('my-app', 'chart', 'templates', 'service.yaml')).toBe(true);
+      expect(
+        exists('my-app', 'chart', 'templates', 'migrations-job.yaml')
+      ).toBe(true);
+
+      const values = read('my-app', 'chart', 'values.yaml');
+      expect(values).toContain('  repository: my-app\n');
+      expect(values).toContain('server:\n  port: 8080\n');
+      expect(values).toContain('  runIn: initContainer\n');
+      expect(values).toContain('persistence:\n  enabled: true\n');
+      expect(values).toContain('  DB_HOST: ""\n');
+      expect(values).not.toContain('worker:');
+    });
+
+    test('adds a chart without a service to a project without a server', async () => {
+      await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--add',
+        'kubernetes',
+        '--exclude',
+        'data',
+        'web'
+      );
+
+      expect(exists('my-app', 'chart', 'templates', 'deployment.yaml')).toBe(
+        true
+      );
+      expect(exists('my-app', 'chart', 'templates', 'service.yaml')).toBe(
+        false
+      );
+      expect(
+        exists('my-app', 'chart', 'templates', 'migrations-job.yaml')
+      ).toBe(false);
+      expect(read('my-app', 'chart', 'values.yaml')).not.toMatch(
+        /^(server|migrations):/m
+      );
     });
 
     test('generates docker-compose.yml without Redis', async () => {

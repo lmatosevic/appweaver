@@ -41,7 +41,9 @@ describe('start-project', () => {
     test('runs the built main file with Node', async () => {
       const code = await startProject('tsconfig.build.json', false);
 
-      expect(mockRunProcess).toHaveBeenCalledWith('node', [mainFile]);
+      expect(mockRunProcess).toHaveBeenCalledWith('node', [mainFile], {
+        forwardTermination: true
+      });
       expect(code).toBe(0);
     });
 
@@ -58,7 +60,9 @@ describe('start-project', () => {
 
       const code = await startProject('tsconfig.build.json', false);
 
-      expect(mockRunProcess).toHaveBeenCalledWith('bun', [mainFile]);
+      expect(mockRunProcess).toHaveBeenCalledWith('bun', [mainFile], {
+        forwardTermination: true
+      });
       expect(code).toBe(3);
     });
 
@@ -67,7 +71,9 @@ describe('start-project', () => {
 
       await startProject('tsconfig.build.json', false);
 
-      expect(mockRunProcess).toHaveBeenCalledWith('node', [mainFile]);
+      expect(mockRunProcess).toHaveBeenCalledWith('node', [mainFile], {
+        forwardTermination: true
+      });
     });
   });
 

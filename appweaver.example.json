@@ -7,6 +7,7 @@
       "hostname": "http://localhost:5000",
       "typeBase": "urn:appweaver",
       "shutdownTimeout": "10s",
+      "shutdownDelay": 0,
       "runtime": "node",
       "buildPath": "./dist",
       "sourcePath": "./src",
@@ -469,6 +470,7 @@
       "retryBackoff": 3000,
       "retryBackoffType": "fixed",
       "waitTimeout": 30000,
+      "workers": true,
       "provider": "auto"
     },
     "timeseries": {

@@ -16,8 +16,9 @@ const logger = createLogger('health');
 
 /**
  * Answers the health checks of an application without the HTTP server of `@appweaver/web`, i.e. a worker in a
- * container, on `healthCheck.port` with a small `node:http` listener running the checks of the health route. It also
- * answers `/health/metrics` with the system metrics, once `healthCheck.metrics.enabled`.
+ * container, on `healthCheck.port` with a small `node:http` listener running the checks of the health route, with
+ * `/health/live` and `/health/ready` for the probes. It also answers `/health/metrics` with the system metrics, once
+ * `healthCheck.metrics.enabled`.
  */
 export class HealthListener implements OnReady, OnShutdown {
   static [LIFECYCLE] = true;
@@ -48,6 +49,10 @@ export class HealthListener implements OnReady, OnShutdown {
           timestamp: new Date(),
           checks
         };
+      } else if (request.method === 'GET' && path === '/health/live') {
+        // Answers whatever the state of the services: restarting the instance repairs none of them
+        status = 200;
+        body = { live: true };
       } else if (request.method === 'GET' && path === '/health/ready') {
         const ready = await healthService.checkReadiness();
         status = ready ? 200 : 503;

@@ -478,7 +478,8 @@ weaver module|mod <command> [options]
 
 Add and remove the optional modules of `@appweaver/create` in an existing project, from the templates of the
 installed `@appweaver/cli`, install module packages, and create local modules. A module is enabled when the project
-depends on its packages, `locales` and `docker` when `locales/` and `Dockerfile` exist.
+depends on its packages, `locales`, `docker` and `kubernetes` when `locales/`, `Dockerfile` and `chart/Chart.yaml`
+exist.
 
 | Module      | Packages                | Requires | Files                                                                                                                              |
 | ----------- | ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -489,6 +490,7 @@ depends on its packages, `locales` and `docker` when `locales/` and `Dockerfile`
 | `templates` | `@appweaver/handlebars` | —        | `templates/`, the Dockerfile `COPY` of the templates                                                                               |
 | `locales`   | —                       | —        | `locales/en.json` (empty without the mailer), the Dockerfile `COPY` of the translation files                                       |
 | `docker`    | —                       | —        | `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `start.sh`, `database/mariadb-init.sh` (MySQL)                                |
+| `kubernetes` | —                      | `docker` | The Helm chart of `chart/`: its templates, and the sections of `values.yaml` of every enabled module                               |
 
 ### `weaver module list`
 
@@ -750,6 +752,10 @@ The command exits with the exit code of the application, so a start that fails (
 unreachable database with `database.requiredOnStart`) fails the command too, for a container restarted on failure or
 a script. The watch mode keeps running and restarts the application instead; on the Node runtime it stops with the
 exit code of the TypeScript compiler only when the compiler itself stops, i.e. for a `--project` file that does not exist.
+
+A `SIGTERM` of the command is handed to the application, and the command ends with it, so a container whose main
+process is `weaver start` shuts the application down gracefully (see
+[dependency injection](./dependency-injection.md)). The generated `start.sh` runs it with `exec` for that reason.
 
 In watch mode the server also restarts when a file of the template or translation directories (`TEMPLATE_PATH`,
 `LOCALE_PATH`) changes, the Node runtime only while the last build succeeded.

@@ -60,7 +60,13 @@ jest.mock('bullmq', () => {
 
 import { EventEmitter } from 'node:events';
 import { Queue, Worker } from 'bullmq';
-import { currentTraceId, ErrorCode, Memory, withSpan } from '@appweaver/common';
+import {
+  configOverrides,
+  currentTraceId,
+  ErrorCode,
+  Memory,
+  withSpan
+} from '@appweaver/common';
 import { define } from '@appweaver/core';
 import {
   recordTelemetry,
@@ -418,6 +424,26 @@ describe('bull-queue', () => {
       queue.get('emails').addWorker(async () => true);
 
       expect(workers()[0].opts.skipVersionCheck).toBeUndefined();
+    });
+
+    test('runs a worker as soon as it is added', () => {
+      queue.get('emails').addWorker(async () => true);
+
+      expect(workers()[0].opts.autorun).toBeUndefined();
+    });
+
+    test('never runs a worker of an instance leaving the jobs to another one', () => {
+      configOverrides.QUEUE_WORKERS = false;
+      try {
+        queue.get('emails').addWorker(async () => true, { concurrency: 2 });
+      } finally {
+        delete configOverrides.QUEUE_WORKERS;
+      }
+
+      expect(workers()[0].opts).toMatchObject({
+        autorun: false,
+        concurrency: 2
+      });
     });
 
     test('notifies only the listeners of the emitted event', async () => {

@@ -253,6 +253,8 @@ class BullQueueProcessor<Data = any, Response = any> extends QueueProcessor<
     const worker = new Worker<Data, Response>(this.name, traced, {
       ...options.providerOptions,
       ...(options.concurrency ? { concurrency: options.concurrency } : {}),
+      // Never run in an instance leaving the jobs to the other ones
+      ...(queueConfig.WORKERS ? {} : { autorun: false }),
       connection: this._connection,
       name: `${this.name}_${uuidv4()}`
     });

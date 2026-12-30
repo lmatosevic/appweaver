@@ -29,6 +29,7 @@ import {
   inject,
   injectModel,
   isDefined,
+  queueConfig,
   RequestScope,
   runInRootContext
 } from '@appweaver/core';
@@ -159,7 +160,7 @@ export class AuditService implements OnReady, OnShutdown, OnDestroy {
    * another application has the worker: the one of this application takes no other job once it stops.
    */
   public async onShutdown(): Promise<void> {
-    if (auditConfig.WRITE_WORKER) {
+    if (auditConfig.WRITE_WORKER && queueConfig.WORKERS) {
       this._queue = undefined;
     }
     await this.flush();

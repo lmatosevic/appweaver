@@ -50,7 +50,7 @@ async function startNodeProject(
     await watchNodeProject(mainFilePath, projectFile);
     return 0;
   }
-  return runProcess('node', [mainFilePath]);
+  return runProcess('node', [mainFilePath], { forwardTermination: true });
 }
 
 /**
@@ -68,7 +68,7 @@ async function startBunProject(
     await watchBunProcess();
     return 0;
   }
-  return runProcess('bun', [mainFilePath]);
+  return runProcess('bun', [mainFilePath], { forwardTermination: true });
 }
 
 /**

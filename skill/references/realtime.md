@@ -458,7 +458,8 @@ Ending a call aborts its `signal` and fails its `input`, so the generation of an
 ## Rolling updates
 
 A deployment replacing the instances one by one keeps the streams of the clients running. On `SIGTERM` (`app.stop()`)
-the readiness answers `503`, then the realtime part of the instance drains before the server closes:
+the readiness answers `503`, the instance keeps serving for `app.shutdownDelay` while the load balancer takes it out,
+then the realtime part of the instance drains before the server closes:
 
 1. it refuses the new connections (a WebSocket closed with `1012`, an event stream answered `503`) and the new calls
    with a stream or an input (`503 REALTIME_SHUTTING_DOWN`);
@@ -481,7 +482,7 @@ the readiness answers `503`, then the realtime part of the instance drains befor
 
 For generations longer than 7 seconds raise `app.shutdownTimeout` (`45s` gives them the 30 seconds of
 `realtime.shutdownGracePeriod`), and the termination grace period of the platform (`terminationGracePeriodSeconds` of
-Kubernetes) to it. A crash or a kill loses the calls of the instance:
+Kubernetes) to it, with `app.shutdownDelay` on top. A crash or a kill loses the calls of the instance:
 the clients get `REALTIME_STREAM_NOT_FOUND` when resuming, and call again. The tickets and the relay between the
 instances need the `redis` providers of `Memory` and `PubSub`.
 
