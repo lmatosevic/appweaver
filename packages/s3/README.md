@@ -63,8 +63,13 @@ storage stores it by.
 | AWS S3               | `bucket`, `region`                                                                           |
 | Cloudflare R2        | `endpoint: 'https://<account-id>.r2.cloudflarestorage.com'`, `region: 'auto'`                |
 | SeaweedFS            | `endpoint` of the server, `forcePathStyle: true`                                             |
+| Versity Gateway      | `endpoint` of the server, `forcePathStyle: true`                                             |
 | Google Cloud Storage | `endpoint: 'https://storage.googleapis.com'`, `region: 'auto'`, HMAC keys (interoperability) |
 | Other S3 services    | `endpoint` and `region` of the service                                                       |
+
+Of the servers hosted beside the application, [SeaweedFS](https://github.com/seaweedfs/seaweedfs) replicates the files
+over several servers, and [Versity Gateway](https://github.com/versity/versitygw) is the simpler one for a single
+server: it serves a directory of the disk as S3, keeping every object a normal file.
 
 | Key               | Default       | Description                                                                          |
 | ----------------- | ------------- | ------------------------------------------------------------------------------------ |
@@ -73,7 +78,7 @@ storage stores it by.
 | `endpoint`        | -             | The URL of an S3-compatible service, AWS S3 when unset                               |
 | `accessKeyId`     | -             | The access key ID, the credentials of the AWS environment when unset with its secret |
 | `secretAccessKey` | -             | The secret access key of the access key ID                                           |
-| `forcePathStyle`  | `false`       | Address the bucket as a path of the endpoint, as a self-hosted server needs |
+| `forcePathStyle`  | `false`       | Address the bucket as a path of the endpoint, as a self-hosted server needs          |
 | `prefix`          | -             | A prefix of the object keys, for a bucket shared by applications or environments     |
 | `signedUrls`      | `true`        | Redirect the downloads to a signed URL of the bucket instead of streaming the files  |
 | `timeout`         | `10000`       | How long connecting and the answer to a request may take, milliseconds or a duration |

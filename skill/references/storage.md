@@ -211,11 +211,17 @@ API through the AWS SDK, so the same driver serves:
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | AWS S3                                                  | `bucket`, `region`, and the keys, or none of them on the IAM role of the pod (EKS IRSA, Pod Identity), the instance or the task                               |
 | Cloudflare R2                                           | `endpoint: 'https://<account-id>.r2.cloudflarestorage.com'`, `region: 'auto'`, the keys of an R2 API token                                                    |
-| SeaweedFS, another self-hosted server                   | `endpoint` of the server, `forcePathStyle: true`, its keys, and `signedUrls: false` when the clients cannot reach it                                          |
+| SeaweedFS, Versity Gateway, another self-hosted server  | `endpoint` of the server, `forcePathStyle: true`, its keys, and `signedUrls: false` when the clients cannot reach it                                          |
 | Google Cloud Storage                                    | `endpoint: 'https://storage.googleapis.com'`, `region: 'auto'`, the HMAC keys of a service account (the interoperability API, not the native GCS credentials) |
 | DigitalOcean Spaces, Backblaze B2, Wasabi, Ceph, others | `endpoint` and `region` of the service, its keys                                                                                                              |
 
 Azure Blob Storage has no S3 API, and needs a driver of its own (see [modules](./modules.md#example-a-google-cloud-storage-driver)).
+
+Of the servers an application hosts itself, [SeaweedFS](https://github.com/seaweedfs/seaweedfs) is a distributed
+store, replicating the files over several servers. [Versity Gateway](https://github.com/versity/versitygw) is the
+simpler one for an application on one server: it serves a directory of the disk as S3, each of its directories a
+bucket and each object a normal file, so the files are still read, backed up and restored as files
+(`versitygw posix /data`, a bucket created with `mkdir /data/<bucket>`). Both take `forcePathStyle: true`.
 
 ```json
 {

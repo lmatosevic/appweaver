@@ -52,8 +52,10 @@ environment).
 The `s3` service of [`docker-compose.yml`](docker-compose.yml) is [SeaweedFS](https://github.com/seaweedfs/seaweedfs),
 an S3 server keeping the `reports-worker` bucket in a volume, with the keys of `.env`. It runs `weed mini`, every
 component of SeaweedFS in one process, which suits a sample or one small server: a production cluster runs its
-masters, volume servers and filers apart, with replication. To use AWS S3, Cloudflare R2 or another S3 service
-instead, set its bucket, endpoint and keys in `.env`, i.e. for R2:
+masters, volume servers and filers apart, with replication. On a single server a
+[Versity Gateway](https://github.com/versity/versitygw) is the simpler choice, serving a directory of the disk as S3
+and keeping every object a normal file. To use AWS S3, Cloudflare R2 or another S3 service instead, set its bucket,
+endpoint and keys in `.env`, i.e. for R2:
 
 ```bash
 STORAGE_S3_BUCKET=my-reports
