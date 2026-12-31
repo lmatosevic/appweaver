@@ -1,3 +1,10 @@
+## [3.11.0](https://github.com/lmatosevic/appweaver/compare/v3.10.0...v3.11.0) (2026-12-31)
+
+### Features
+
+* keep the refresh token sessions in the database without Redis ([5507bc6](https://github.com/lmatosevic/appweaver/commit/5507bc61399dbd7f8c49b6bb7293bf128266d61b))
+* list and end the sessions of a user, and keep the tokens in HttpOnly cookies ([1e72eb4](https://github.com/lmatosevic/appweaver/commit/1e72eb4a7a78164bf0e7a1a66ac6a2eb8627fe7d))
+
 ## [3.10.0](https://github.com/lmatosevic/appweaver/compare/v3.9.0...v3.10.0) (2026-12-30)
 
 ### Features
