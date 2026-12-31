@@ -827,6 +827,8 @@ export type WatchlistEntryResourceService = IResourceService<
 export type AuthSession = {
   id: number;
   sid: string;
+  userId: string;
+  label?: string | null;
   state: any;
   version: number;
   expiresAt: Date;
@@ -837,6 +839,8 @@ export type AuthSession = {
 export type AuthSessionSingle = {
   id: number;
   sid: string;
+  userId: string;
+  label?: string | null;
   state: any;
   version: number;
   expiresAt: Date;
@@ -847,6 +851,8 @@ export type AuthSessionSingle = {
 export type AuthSessionMultiple = {
   id: number;
   sid: string;
+  userId: string;
+  label?: string | null;
   state: any;
   version: number;
   expiresAt: Date;
@@ -856,6 +862,8 @@ export type AuthSessionMultiple = {
 
 export type AuthSessionCreate = {
   sid: string;
+  userId: string;
+  label?: string | null;
   state: any;
   version?: number;
   expiresAt: Date;
@@ -863,6 +871,8 @@ export type AuthSessionCreate = {
 
 export type AuthSessionUpdate = {
   sid?: string;
+  userId?: string;
+  label?: string | null;
   state?: any;
   version?: number;
   expiresAt?: Date;
@@ -870,6 +880,8 @@ export type AuthSessionUpdate = {
 
 export type AuthSessionReplace = {
   sid: string;
+  userId: string;
+  label?: string | null;
   state: any;
   version?: number;
   expiresAt: Date;
@@ -877,6 +889,8 @@ export type AuthSessionReplace = {
 
 export type AuthSessionRelationCreate = {
   sid: string;
+  userId: string;
+  label?: string | null;
   state: any;
   version?: number;
   expiresAt: Date;
@@ -885,6 +899,8 @@ export type AuthSessionRelationCreate = {
 export type AuthSessionRelationUpdate = {
   id: number;
   sid?: string;
+  userId?: string;
+  label?: string | null;
   state?: any;
   version?: number;
   expiresAt?: Date;

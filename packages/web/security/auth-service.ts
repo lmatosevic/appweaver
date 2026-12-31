@@ -236,6 +236,11 @@ export class AuthService {
     // a token revoked by a logout, cannot read the previous state
     await this.evictCachedUsers(authUser);
 
+    // The tokens issued before the logout are refused, so their sessions are no longer listed
+    if (data.logoutAt) {
+      await inject(SessionStore, false)?.endAll(String(id));
+    }
+
     return authUser;
   }
 
@@ -295,6 +300,7 @@ export class AuthService {
    * @param {AuthUser} authUser - The authenticated user object containing user details.
    * @param {string} currentPassword - The current password of the authenticated user.
    * @param {string} newPassword - The new password to be set for the authenticated user.
+   * @param {string} [label] - The label of the device, i.e. its user agent, of the session the new tokens start.
    * @return {Promise<AuthTokens>} A promise that resolves to the new authentication tokens after the password is
    * successfully changed, signing out the other sessions and forgetting the trusted devices, of the `auth` scope and the source of the current session, since the user passed 2FA to
    * call it.
@@ -303,7 +309,8 @@ export class AuthService {
   public async changePassword(
     authUser: AuthUser,
     currentPassword: string,
-    newPassword: string
+    newPassword: string,
+    label?: string
   ): Promise<AuthTokens> {
     if (!passwordConfig.ENABLED) {
       throw new AuthError(
@@ -340,7 +347,9 @@ export class AuthService {
     return this.generateAuthTokens(
       authUser,
       AuthScope.Auth,
-      currentAuthSource() ?? AuthSource.Password
+      currentAuthSource() ?? AuthSource.Password,
+      undefined,
+      label
     );
   }
 
@@ -555,7 +564,9 @@ export class AuthService {
     const tokens = await this.generateAuthTokens(
       authUser,
       AuthScope.Auth,
-      authSource
+      authSource,
+      undefined,
+      device.label
     );
     return rememberDevice && this._trustedDevices.enabled()
       ? {
@@ -671,6 +682,8 @@ export class AuthService {
    * @param {AuthSource} [source=AuthSource.Password] - The authentication source used to generate access tokens.
    * @param {string} [audience] - The URL of the only route the tokens are for, i.e. the MCP endpoint, kept by the
    * tokens they are refreshed into. Any route without one.
+   * @param {string} [label] - The label of the device the session is started on, i.e. its user agent, shown in the
+   * list of the sessions of the user.
    * @return {Promise<AuthTokens>} A promise that resolves to an object containing the generated authentication tokens:
    *                                - `accessToken` (string): The access token for API access.
    *                                - `refreshToken` (string): The refresh token for acquiring new access tokens.
@@ -683,7 +696,8 @@ export class AuthService {
     authUser: AuthUser,
     scope: AuthScope = AuthScope.Auth,
     source: AuthSource = AuthSource.Password,
-    audience?: string
+    audience?: string,
+    label?: string
   ): Promise<AuthTokens> {
     const { tokens, session } = this.signTokens(authUser, scope, source, {
       aud: audience
@@ -694,7 +708,8 @@ export class AuthService {
       await store.start<RefreshSession>(
         session.sid,
         { branches: [{ jti: session.jti, issuedAt: Date.now() }] },
-        jwtConfig.REFRESH_EXPIRES_IN
+        jwtConfig.REFRESH_EXPIRES_IN,
+        { userId: String(authUser.id), label: label?.slice(0, 200) }
       );
     }
 
@@ -804,18 +819,26 @@ export class AuthService {
         const tokens = await this.generateAuthTokens(
           authUser,
           AuthScope.Auth,
-          authSource
+          authSource,
+          undefined,
+          device.label
         );
         return { ...tokens, ...used };
       }
     }
-    return this.generateAuthTokens(authUser, scope, authSource);
+    return this.generateAuthTokens(
+      authUser,
+      scope,
+      authSource,
+      undefined,
+      device.label
+    );
   }
 
   /**
-   * Signs the tokens of a user. The refresh token of the `auth` scope carries an ID and a session, a new one unless
-   * given, and whether the user had to pass 2FA, which the tokens of the `twoFactor` and `enroll` scopes do not need,
-   * since they are never refreshed into the `auth` scope.
+   * Signs the tokens of a user. The tokens of the `auth` scope carry their session, a new one unless given, and its
+   * refresh token an ID and whether the user had to pass 2FA, which the tokens of the `twoFactor` and `enroll` scopes
+   * do not need, since they are never refreshed into the `auth` scope.
    *
    * @internal
    */
@@ -860,8 +883,12 @@ export class AuthService {
       refresh.tfa === true ||
       this.signInScope(authUser) === AuthScope.TwoFactor;
 
-    // The signer sets the `iat` claim, in seconds like the expiration
-    const accessToken = server.jwt.sign(jwtPayload, { expiresIn });
+    // The signer sets the `iat` claim, in seconds like the expiration. The access token names its session, so a
+    // request knows which one of the list it is
+    const accessToken = server.jwt.sign(
+      session ? { ...jwtPayload, sid: session.sid } : jwtPayload,
+      { expiresIn }
+    );
     const refreshToken = server.jwt.sign(
       session
         ? {

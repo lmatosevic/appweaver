@@ -253,6 +253,8 @@ export type PositionScalarFieldEnum = (typeof PositionScalarFieldEnum)[keyof typ
 export const AuthSessionScalarFieldEnum = {
   id: 'id',
   sid: 'sid',
+  userId: 'userId',
+  label: 'label',
   state: 'state',
   version: 'version',
   expiresAt: 'expiresAt',

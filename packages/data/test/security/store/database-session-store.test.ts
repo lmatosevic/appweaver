@@ -31,10 +31,20 @@ describe('database-session-store', () => {
     test('stores the state of the session under its ID, with the expiration of the ttl', async () => {
       const before = Date.now();
 
-      await store.start('sid-1', { count: 1 }, 60_000);
+      await store.start('sid-1', { count: 1 }, 60_000, {
+        userId: '7',
+        label: 'F'.repeat(300)
+      });
 
       const stored = db.lastQuery('create').args.data;
-      expect(stored).toMatchObject({ sid: 'sid-1', state: { count: 1 } });
+      expect(stored).toMatchObject({
+        sid: 'sid-1',
+        state: { count: 1 },
+        userId: '7',
+        label: 'F'.repeat(200)
+      });
+      // By the clock of the application, like the logout of the user
+      expect(stored.createdAt.getTime()).toBeGreaterThanOrEqual(before);
       expect(stored.expiresAt.getTime()).toBeGreaterThanOrEqual(
         before + 60_000
       );
@@ -44,9 +54,10 @@ describe('database-session-store', () => {
     });
 
     test('stores the session alone, the expired ones left to the maintenance job', async () => {
-      await store.start('sid-1', {}, 1000);
+      await store.start('sid-1', {}, 1000, { userId: '7' });
 
       expect(db.queries.map((query) => query.method)).toEqual(['create']);
+      expect(db.lastQuery('create').args.data.label).toBeNull();
     });
   });
 
@@ -148,6 +159,79 @@ describe('database-session-store', () => {
       ).rejects.toThrow('Refused');
 
       expect(db.queries.map((query) => query.method)).toEqual(['findUnique']);
+    });
+  });
+
+  describe('list', () => {
+    test('lists the sessions of a user that did not expire, the last used first', async () => {
+      const createdAt = new Date('2026-12-01T00:00:00.000Z');
+      const updatedAt = new Date('2026-12-02T00:00:00.000Z');
+      db.setResult('AuthSession', 'findMany', [
+        {
+          sid: 'sid-1',
+          label: 'Firefox',
+          createdAt,
+          updatedAt,
+          expiresAt: session.expiresAt
+        }
+      ]);
+      const before = Date.now();
+
+      await expect(store.list('7')).resolves.toEqual([
+        {
+          id: 'sid-1',
+          userId: '7',
+          label: 'Firefox',
+          createdAt,
+          usedAt: updatedAt,
+          expiresAt: session.expiresAt
+        }
+      ]);
+
+      const { where, orderBy } = db.lastQuery('findMany').args;
+      expect(where.userId).toBe('7');
+      expect(where.expiresAt.gt.getTime()).toBeGreaterThanOrEqual(before);
+      expect(orderBy).toEqual([{ updatedAt: 'desc' }, { id: 'desc' }]);
+    });
+  });
+
+  describe('end', () => {
+    test('ends a session of the user alone', async () => {
+      db.setResult('AuthSession', 'deleteMany', { count: 1 });
+
+      await expect(store.end('sid-1', '7')).resolves.toBe(true);
+
+      expect(db.lastQuery('deleteMany').args.where).toEqual({
+        sid: 'sid-1',
+        userId: '7'
+      });
+    });
+
+    test('tells a session the user does not have', async () => {
+      db.setResult('AuthSession', 'deleteMany', { count: 0 });
+
+      await expect(store.end('sid-1', '8')).resolves.toBe(false);
+    });
+  });
+
+  describe('endAll', () => {
+    test('ends every session of the user', async () => {
+      db.setResult('AuthSession', 'deleteMany', { count: 3 });
+
+      await expect(store.endAll('7')).resolves.toBe(3);
+
+      expect(db.lastQuery('deleteMany').args.where).toEqual({ userId: '7' });
+    });
+
+    test('keeps the session excepted', async () => {
+      db.setResult('AuthSession', 'deleteMany', { count: 2 });
+
+      await expect(store.endAll('7', 'sid-1')).resolves.toBe(2);
+
+      expect(db.lastQuery('deleteMany').args.where).toEqual({
+        userId: '7',
+        sid: { not: 'sid-1' }
+      });
     });
   });
 

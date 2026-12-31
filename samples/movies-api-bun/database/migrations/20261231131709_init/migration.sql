@@ -127,6 +127,8 @@ CREATE TABLE "WatchlistEntry" (
 CREATE TABLE "AuthSession" (
     "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     "sid" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "label" TEXT,
     "state" JSONB NOT NULL,
     "version" INTEGER NOT NULL DEFAULT 0,
     "expiresAt" DATETIME NOT NULL,
@@ -341,6 +343,9 @@ CREATE UNIQUE INDEX "AuthSession_sid_key" ON "AuthSession"("sid");
 
 -- CreateIndex
 CREATE INDEX "AuthSession_expiresAt_idx" ON "AuthSession"("expiresAt");
+
+-- CreateIndex
+CREATE INDEX "AuthSession_userId_idx" ON "AuthSession"("userId");
 
 -- CreateIndex
 CREATE INDEX "ConnectedAccount_userId_idx" ON "ConnectedAccount"("userId");

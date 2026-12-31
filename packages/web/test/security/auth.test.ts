@@ -85,6 +85,10 @@ jest.mock('../../security/account', () => ({
   accountRoutes: async () => undefined
 }));
 
+jest.mock('../../security/session', () => ({
+  sessionRoutes: async () => undefined
+}));
+
 jest.mock('../../security/two-factor', () => ({
   twoFactorRoutes: async () => undefined
 }));

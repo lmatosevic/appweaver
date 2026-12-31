@@ -1404,9 +1404,47 @@ describe('auth-service', () => {
         jti: expect.any(String),
         sid: expect.any(String)
       });
-      await expect(memory.get(`refresh:${payload.sid}`)).resolves.toEqual({
-        branches: [{ jti: payload.jti, issuedAt: expect.any(Number) }]
-      });
+      await expect(memory.get(`refresh:${payload.sid}`)).resolves.toMatchObject(
+        {
+          state: {
+            branches: [{ jti: payload.jti, issuedAt: expect.any(Number) }]
+          },
+          userId: '1',
+          label: null
+        }
+      );
+    });
+
+    test('names the session in the access token, and its device in the session', async () => {
+      await service.generateAuthTokens(
+        user(),
+        AuthScope.Auth,
+        AuthSource.Password,
+        undefined,
+        'F'.repeat(300)
+      );
+      const [access, refresh] = signedTokens.slice(-2);
+
+      expect(access.payload.scope).toBe(AuthScope.Auth);
+      expect(access.payload.sid).toBe(refresh.payload.sid);
+      expect(access.payload.jti).toBeUndefined();
+      const sessions = await inject(SessionStore).list('1');
+      expect(sessions).toEqual([
+        expect.objectContaining({
+          id: refresh.payload.sid,
+          label: 'F'.repeat(200)
+        })
+      ]);
+    });
+
+    test('ends the sessions of a user who is logged out', async () => {
+      await signIn();
+      await signIn();
+      expect(await inject(SessionStore).list('1')).toHaveLength(2);
+
+      await service.logout(1);
+
+      expect(await inject(SessionStore).list('1')).toEqual([]);
     });
 
     test('replaces the refresh token of the session, signing out on a later use of the replaced one', async () => {
@@ -1509,8 +1547,9 @@ describe('auth-service', () => {
         current = next;
       }
       const branches = async () =>
-        (await memory.get<{ branches: unknown[] }>(`refresh:${first.sid}`))!
-          .branches;
+        (await memory.get<{ state: { branches: unknown[] } }>(
+          `refresh:${first.sid}`
+        ))!.state.branches;
       expect(await branches()).toHaveLength(10);
 
       // The two chains of the last fork outlive the others
@@ -1593,9 +1632,13 @@ describe('auth-service', () => {
       await expect(service.refreshTokens(user(), payload)).rejects.toThrow(
         'Server instance not initialized'
       );
-      await expect(memory.get(`refresh:${payload.sid}`)).resolves.toEqual({
-        branches: [{ jti: payload.jti, issuedAt: expect.any(Number) }]
-      });
+      await expect(memory.get(`refresh:${payload.sid}`)).resolves.toMatchObject(
+        {
+          state: {
+            branches: [{ jti: payload.jti, issuedAt: expect.any(Number) }]
+          }
+        }
+      );
     });
 
     test('refreshes without tracking the tokens without a session store', async () => {

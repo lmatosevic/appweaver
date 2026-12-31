@@ -94,9 +94,10 @@ second, is refused.
 #### Session store
 
 The sessions are kept in the store set by `SECURITY_SESSION_STORE_PROVIDER`, each holding only token IDs, never a
-token:
+token, with the ID of its user and the user agent of the sign-in:
 
-- **`memory`**: stores the sessions with a TTL in the `Memory` provider, under `refresh:<sid>`. Selected by `auto`
+- **`memory`**: stores the sessions with a TTL in the `Memory` provider, under `refresh:<sid>`, and the session IDs
+  of every user under `refresh:user:<userId>`. Selected by `auto`
   with a `Memory` the instances share (`MEMORY_PROVIDER=redis`), and without a database. With the in-process memory
   the sessions are lost on a restart and not shared by the instances, so every user signs in again.
 - **`database`**: stores the sessions in the `AuthSession` model, so they outlive a restart and are shared by the
@@ -104,7 +105,8 @@ token:
   writes the session only over the version it read, and the `authSessions` maintenance job deletes the expired ones.
   The model is added to the schema only while this store may be selected (`auto` or `database`, or
   `database.keepTables` lists `AuthSession`) and the application has an auth model. It has no routes.
-- **`none`**: the refresh tokens are not tracked, so one is accepted until it expires.
+- **`none`**: the refresh tokens are not tracked, so one is accepted until it expires, and the session routes are
+  left out.
 
 `auto` is resolved in each environment, so a project on Redis in production and on the in-process memory in its tests
 keeps the `AuthSession` table for the latter: set `memory` to leave the table out. Switching the store adds or
@@ -113,6 +115,27 @@ stores: the users of the sessions left behind sign in again.
 
 After an upgrade to a version with this store, `weaver generate` adds the `AuthSession` model to a project with an
 auth model: create and apply its migration before the application starts, since a sign-in stores its session there.
+
+#### Sessions of a user
+
+Every sign-in starts a session (a browser, a desktop app, an MCP client), which a user lists and ends one by one:
+
+```
+GET    /auth/sessions        -> { sessions: [{ id, label, createdAt, usedAt, expiresAt, current }] }
+DELETE /auth/sessions/:id    -> 204, 404 for a session of someone else; `current` ends the one of the request
+DELETE /auth/sessions        -> 204, ends every session but the one of the request
+```
+
+`label` is the user agent of the sign-in, `usedAt` the last refresh, and `current` marks the session of the request,
+read from the `sid` of its access token. Ending a session refuses its refresh token at once, while its access token
+is accepted until it expires (`SECURITY_JWT_EXPIRES_IN`, `15m`): no request reads the session store but a refresh.
+`POST /auth/logout` signs the user out of every session, refusing every token at once (`logoutAt`), so a "sign out
+on this device" is `DELETE /auth/sessions/current` and a client dropping its tokens. A session started before
+the routes existed (a `memory` store upgraded in place) has no owner: it keeps refreshing and is not listed.
+
+In code, `SessionService` (`@appweaver/web`) has `list(authUser, currentId?)`, `end(authUser, id)` and
+`endOthers(authUser, currentId?)`, i.e. for an admin route ending the sessions of another user, and
+`AuthService.logout(id)` ends them all.
 
 ### Token types and scopes
 
@@ -131,7 +154,8 @@ auth model: create and apply its migration before the application starts, since 
   "username": "User email (e.g. admin@example.com)",
   "sub": "User ID (e.g. 123)",
   "iat": "Issued at, in seconds (e.g. 1774623924)",
-  "exp": "Expiration, in seconds (e.g. 1777215924)"
+  "exp": "Expiration, in seconds (e.g. 1777215924)",
+  "sid": "Session of the tokens of the auth and refresh scopes (e.g. 0198f3a2-6c1e-7b44-9d2a-5a4f3c2b1e0d)"
 }
 ```
 
@@ -153,14 +177,17 @@ The auth routes are at `security.routePrefix` (`/auth`) and the account routes a
 (`/auth/account`), never under the `server.apiPrefix` (`/api`) of the resource routes: a test signs in with
 `POST /auth/login` and `{ username, password }`, not `/api/auth/login`.
 
-| Method | Path                    | Auth                | Description                                                                                                 |
-| ------ | ----------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `POST` | `/auth/login`           | Public              | Login with email and password. Returns access + refresh tokens. Rate limited: 12/min per IP, shared.        |
-| `POST` | `/auth/refresh`         | JWT (Refresh scope) | Exchange a refresh token for a new access token. Rate limited: 12/window.                                   |
-| `POST` | `/auth/logout`          | JWT                 | Logout. Sets `logoutAt` timestamp to invalidate all existing tokens.                                        |
-| `GET`  | `/auth/me`              | JWT                 | Get the current authenticated user's profile.                                                               |
-| `POST` | `/auth/change-password` | Any                 | Change password. Requires current password + new password. Invalidates all tokens. Rate limited: 12/window. |
-| `POST` | `/auth/exchange-token`  | Public              | Exchange a one-time token (OTT), with its `codeVerifier` when issued for one, for the JWTs. 12/window.      |
+| Method   | Path                    | Auth                | Description                                                                                                 |
+| -------- | ----------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/auth/login`           | Public              | Login with email and password. Returns access + refresh tokens. Rate limited: 12/min per IP, shared.        |
+| `POST`   | `/auth/refresh`         | JWT (Refresh scope) | Exchange a refresh token for a new access token. Rate limited: 12/window.                                   |
+| `POST`   | `/auth/logout`          | JWT                 | Logout. Sets `logoutAt` timestamp to invalidate all existing tokens.                                        |
+| `GET`    | `/auth/me`              | JWT                 | Get the current authenticated user's profile.                                                               |
+| `GET`    | `/auth/sessions`        | JWT                 | List the sessions of the user, see [sessions of a user](#sessions-of-a-user).                               |
+| `DELETE` | `/auth/sessions/:id`    | JWT                 | End a session, `current` for the one of the request.                                                        |
+| `DELETE` | `/auth/sessions`        | JWT                 | End every session but the one of the request.                                                               |
+| `POST`   | `/auth/change-password` | Any                 | Change password. Requires current password + new password. Invalidates all tokens. Rate limited: 12/window. |
+| `POST`   | `/auth/exchange-token`  | Public              | Exchange a one-time token (OTT), with its `codeVerifier` when issued for one, for the JWTs. 12/window.      |
 
 The routes taking a password (`/auth/change-password`, `/auth/exchange-token`) have a secure rate limit: while its
 store fails (Redis down), they answer `503` `MEMORY_UNAVAILABLE` instead of letting the requests through, unless

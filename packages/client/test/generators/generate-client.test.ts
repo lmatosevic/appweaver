@@ -60,7 +60,7 @@ describe('generate-client', () => {
 
     test('adds an auth client with the configured prefix', () => {
       expect(client).toContain(
-        `this.authClient<AuthModuleType, ['refresh', 'changePassword', 'exchangeToken']>('/auth')`
+        `this.authClient<AuthModuleType, ['refresh', 'changePassword', 'exchangeToken', 'listSessions', 'endSession', 'endOtherSessions']>('/auth')`
       );
       expect(client).toContain('public auth =');
     });

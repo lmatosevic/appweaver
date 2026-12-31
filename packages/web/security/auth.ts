@@ -20,6 +20,7 @@ import { apiKeyConfig } from '@appweaver/data';
 import { Server } from '../types/server';
 import { authRoutes, registerExchangeTokenRoute } from './auth-routes';
 import { accountRoutes } from './account';
+import { sessionRoutes } from './session';
 import { twoFactorRoutes } from './two-factor';
 import { authPageRoutes } from './pages/auth-page-routes';
 import { recaptcha } from './recaptcha';
@@ -74,6 +75,10 @@ export default fastifyPlugin((server: Server) => {
   }
 
   server.register(authRoutes, { prefix: securityConfig.ROUTE_PREFIX });
+
+  server.register(sessionRoutes, {
+    prefix: `${securityConfig.ROUTE_PREFIX.replace(/\/$/, '')}/sessions`
+  });
 
   server.register(accountRoutes, {
     prefix: accountConfig.ROUTE_PREFIX

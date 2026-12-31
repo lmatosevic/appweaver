@@ -82,6 +82,7 @@ export default defineModule({
       load: () => import('./security/two-factor/trusted-device-service'),
       requires: [Database]
     },
+    { load: () => import('./security/session/session-service') },
     { load: () => import('./security/auth-service'), requires: [Database] },
     {
       load: () => import('./security/two-factor/two-factor-service'),

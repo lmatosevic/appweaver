@@ -274,6 +274,8 @@ export type ApiKeyScalarFieldEnum = (typeof ApiKeyScalarFieldEnum)[keyof typeof 
 export const AuthSessionScalarFieldEnum = {
   id: 'id',
   sid: 'sid',
+  userId: 'userId',
+  label: 'label',
   state: 'state',
   version: 'version',
   expiresAt: 'expiresAt',

@@ -323,7 +323,9 @@ async function token(server: Server, body: Query = {}, reply: FastifyReply) {
       authUser,
       AuthScope.Auth,
       code.authSource,
-      mcpResource()
+      mcpResource(),
+      // The MCP client, in the list of the sessions of the user
+      reply.request.headers['user-agent']
     );
   } else if (body.grant_type === 'refresh_token') {
     let payload: JwtPayload;

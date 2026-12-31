@@ -27,6 +27,7 @@ export {
   SignInResult,
   startSignIn
 } from './security/pages/sign-in-flow';
+export * from './security/session/session-service';
 export * from './security/two-factor/two-factor-service';
 export * from './security/oauth2/create-oauth2-plugin';
 export * from './security/oauth2/oauth2-service';

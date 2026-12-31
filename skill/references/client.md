@@ -883,11 +883,14 @@ The routes of [security.md](./security.md#auth-routes).
 | Method                              | HTTP                         | Description                                 |
 | ----------------------------------- | ---------------------------- | ------------------------------------------- |
 | `login(request, options?)`          | `POST /auth/login`           | Authenticate with credentials               |
-| `logout(options?)`                  | `POST /auth/logout`          | Invalidate the current session              |
+| `logout(options?)`                  | `POST /auth/logout`          | Sign the user out of every session          |
 | `refresh(options?)`                 | `POST /auth/refresh`         | Renew access token                          |
 | `changePassword(request, options?)` | `POST /auth/change-password` | Change the authenticated user's password    |
 | `exchangeToken(request, options?)`  | `POST /auth/exchange-token`  | Exchange a third-party token for app tokens |
 | `me(options?)`                      | `GET /auth/me`               | Get the current user's identity             |
+| `listSessions(options?)`            | `GET /auth/sessions`         | List the sessions of the user               |
+| `endSession(id, options?)`          | `DELETE /auth/sessions/{id}` | End a session, `current` for this one       |
+| `endOtherSessions(options?)`        | `DELETE /auth/sessions`      | End every session but this one              |
 
 ```ts
 const session = await client.auth.login({

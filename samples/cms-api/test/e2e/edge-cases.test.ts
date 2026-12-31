@@ -298,5 +298,68 @@ describe('Edge cases', () => {
       expect(reused.status).toBe(401);
       expect(reused.body.code).toBe('AUTH_REFRESH_TOKEN_REUSED');
     });
+
+    test('lists the sessions of a user and ends one of them', async () => {
+      const email = 'edge-sessions@example.com';
+      const { tokens, auth } = await signIn(email);
+      const login = await request(
+        'POST',
+        '/auth/login',
+        { username: email, password: 'EdgeCases!Pass1' },
+        { 'user-agent': 'Second device' }
+      );
+
+      const list = await request('GET', '/auth/sessions', undefined, auth);
+      expect(list.status).toBe(200);
+      expect(list.body.sessions).toHaveLength(2);
+      const other = list.body.sessions.find((session: any) => !session.current);
+      expect(other.label).toBe('Second device');
+
+      // The refresh token of an ended session is refused, the one of the other session is not
+      expect(
+        (await request('DELETE', `/auth/sessions/${other.id}`, undefined, auth))
+          .status
+      ).toBe(204);
+      const ended = await request('POST', '/auth/refresh', undefined, {
+        authorization: `Bearer ${login.body.refreshToken}`
+      });
+      expect(ended.status).toBe(401);
+      expect(ended.body.code).toBe('AUTH_INVALID_TOKEN');
+      expect(
+        (
+          await request('POST', '/auth/refresh', undefined, {
+            authorization: `Bearer ${tokens.refreshToken}`
+          })
+        ).status
+      ).toBe(200);
+
+      // A session of someone else is not found
+      const stranger = await signIn('edge-sessions-other@example.com');
+      const current = list.body.sessions.find(
+        (session: any) => session.current
+      );
+      expect(
+        (
+          await request(
+            'DELETE',
+            `/auth/sessions/${current.id}`,
+            undefined,
+            stranger.auth
+          )
+        ).status
+      ).toBe(404);
+
+      // A logout signs the user out of every session
+      await request('POST', '/auth/logout', undefined, stranger.auth);
+      const fresh = await request('POST', '/auth/login', {
+        username: 'edge-sessions-other@example.com',
+        password: 'EdgeCases!Pass1'
+      });
+      const after = await request('GET', '/auth/sessions', undefined, {
+        authorization: `Bearer ${fresh.body.accessToken}`
+      });
+      expect(after.body.sessions).toHaveLength(1);
+      expect(after.body.sessions[0].current).toBe(true);
+    });
   });
 });

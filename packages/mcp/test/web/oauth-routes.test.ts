@@ -249,7 +249,9 @@ describe('oauth-routes', () => {
         expect.objectContaining({ id: 1 }),
         AuthScope.Auth,
         AuthSource.OAuth2Google,
-        'http://api.test/mcp'
+        'http://api.test/mcp',
+        // The user agent of the client, labelling its session
+        'lightMyRequest'
       );
       // A code is used once
       expect((await token(exchange)).json()).toMatchObject({

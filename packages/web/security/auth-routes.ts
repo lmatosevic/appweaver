@@ -211,7 +211,8 @@ export function authRoutes(server: Server): void {
       const authResponse = await authService.changePassword(
         authUser,
         request.body.currentPassword,
-        request.body.newPassword
+        request.body.newPassword,
+        request.headers['user-agent']
       );
 
       return reply.send(authResponse);

@@ -317,6 +317,8 @@ model Position {
 model AuthSession {
   id        Int      @id @default(autoincrement())
   sid       String   @unique @db.NVarChar(64)
+  userId    String   @db.NVarChar(64)
+  label     String?  @db.NVarChar(200)
   state     String   @db.NVarChar(Max)
   version   Int      @default(0)
   expiresAt DateTime
@@ -326,6 +328,7 @@ model AuthSession {
   createdAt DateTime @default(now())
 
   @@index([expiresAt])
+  @@index([userId])
 }
 
 model OneTimeToken {

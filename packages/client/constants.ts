@@ -148,8 +148,21 @@ export const AUTH_OPERATIONS = {
   refresh: 'post',
   changePassword: 'post',
   exchangeToken: 'post',
-  me: 'get'
+  me: 'get',
+  listSessions: 'get',
+  endSession: 'delete',
+  endOtherSessions: 'delete'
 } as const;
+
+/** The paths of the auth operations whose name is not their path, relative to the auth prefix, without the path
+ * parameters. */
+export const AUTH_OPERATION_PATHS: Partial<
+  Record<keyof typeof AUTH_OPERATIONS, string>
+> = {
+  listSessions: 'sessions',
+  endSession: 'sessions',
+  endOtherSessions: 'sessions'
+};
 
 /** Expected type keys for the auth module used for type safety. */
 export const AUTH_TYPES = [
@@ -158,6 +171,7 @@ export const AUTH_TYPES = [
   'logoutResponse',
   'changePasswordRequest',
   'exchangeTokenRequest',
+  'authSessionsResponse',
   'identity'
 ] as const;
 
@@ -346,6 +360,7 @@ export const QUERY_OPERATIONS = [
   'querySeries',
   'queryManySeries',
   'me',
+  'listSessions',
   'listMethods',
   'listDevices',
   'check',
