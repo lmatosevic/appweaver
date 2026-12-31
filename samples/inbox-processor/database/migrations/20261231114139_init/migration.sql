@@ -39,6 +39,17 @@ CREATE TABLE "User" (
 );
 
 -- CreateTable
+CREATE TABLE "AuthSession" (
+    "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    "sid" TEXT NOT NULL,
+    "state" JSONB NOT NULL,
+    "version" INTEGER NOT NULL DEFAULT 0,
+    "expiresAt" DATETIME NOT NULL,
+    "updatedAt" DATETIME NOT NULL,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- CreateTable
 CREATE TABLE "OneTimeToken" (
     "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     "tokenHash" TEXT NOT NULL,
@@ -191,6 +202,12 @@ CREATE UNIQUE INDEX "User_avatarId_key" ON "User"("avatarId");
 
 -- CreateIndex
 CREATE INDEX "User_createdById_idx" ON "User"("createdById");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "AuthSession_sid_key" ON "AuthSession"("sid");
+
+-- CreateIndex
+CREATE INDEX "AuthSession_expiresAt_idx" ON "AuthSession"("expiresAt");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "OneTimeToken_tokenHash_key" ON "OneTimeToken"("tokenHash");

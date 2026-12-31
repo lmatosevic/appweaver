@@ -31,13 +31,13 @@ export const databaseConfig = defineConfig('database', {
     { default: 'models' }
   ),
   /** The framework models whose tables are kept while their feature is off, so a migration does not drop them:
-   * `ApiKey`, `OneTimeToken`, `ConnectedAccount`, `TwoFactorMethod` (with `TwoFactorRecoveryCode` and
-   * `TrustedDevice`) and `AuditLog`
-   * (with `AuditChange`). Default: `[]`. */
+   * `ApiKey`, `OneTimeToken`, `AuthSession`, `ConnectedAccount`, `TwoFactorMethod` (with `TwoFactorRecoveryCode`
+   * and `TrustedDevice`) and `AuditLog` (with `AuditChange`). Default: `[]`. */
   KEEP_TABLES: Type.Array(
     Type.Union([
       Type.Literal('ApiKey'),
       Type.Literal('OneTimeToken'),
+      Type.Literal('AuthSession'),
       Type.Literal('ConnectedAccount'),
       Type.Literal('TwoFactorMethod'),
       Type.Literal('AuditLog')

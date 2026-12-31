@@ -15,6 +15,7 @@ const authModelNames = [
   'Permission',
   'ApiKey',
   'OneTimeToken',
+  'AuthSession',
   'ConnectedAccount',
   'TwoFactorMethod',
   'TwoFactorRecoveryCode',

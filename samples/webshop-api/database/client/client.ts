@@ -100,6 +100,11 @@ export type BlockchainCursor = Prisma.BlockchainCursorModel
  */
 export type ApiKey = Prisma.ApiKeyModel
 /**
+ * Model AuthSession
+ * 
+ */
+export type AuthSession = Prisma.AuthSessionModel
+/**
  * Model ConnectedAccount
  * 
  */

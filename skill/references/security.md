@@ -74,13 +74,13 @@ if `SECURITY_JWT_SECRET` is set.
 
 The access token lives `SECURITY_JWT_EXPIRES_IN` (`15m`), the refresh token `SECURITY_JWT_REFRESH_EXPIRES_IN` (`30d`).
 A refresh token carries an ID (`jti`) and the session it belongs to (`sid`), and is used once: `POST /auth/refresh`
-answers a new pair, and the `Memory` provider keeps the IDs of the current refresh tokens of every session under
-`refresh:<sid>` for the refresh lifetime (`redis` to share it between instances). The token a refresh replaced is
+answers a new pair, and the session store keeps the IDs of the current refresh tokens of every session for the
+refresh lifetime (see [session store](#session-store)). The token a refresh replaced is
 accepted once more within 15 seconds, for a concurrent refresh (two tabs): it forks the session into two chains, and
 each new token goes on with its own, so both clients keep refreshing. A session keeps at most 10 chains, dropping the
 one refreshed least recently, and the chains whose token expired. Any other use of a replaced token means it was
 copied: the session ends, the user is signed out of every session
-(`logoutAt`) and the refresh answers `401 AUTH_REFRESH_TOKEN_REUSED`. A token of a session the `Memory` no longer
+(`logoutAt`) and the refresh answers `401 AUTH_REFRESH_TOKEN_REUSED`. A token of a session the store no longer
 holds (expired, evicted, or without `sid`) answers `401 AUTH_INVALID_TOKEN`, without a sign-out. A
 client keeps the last refresh token it received, and refreshes once at a time.
 
@@ -90,6 +90,29 @@ user has to pass 2FA and the session did not (the refresh token of a session tha
 trusted device, carries `tfa`), ending the session. A client handles the answer of a refresh like the one of a login.
 The tokens carry their issue time in milliseconds (`iatMs`), so a token issued before a logout, even within the same
 second, is refused.
+
+#### Session store
+
+The sessions are kept in the store set by `SECURITY_SESSION_STORE_PROVIDER`, each holding only token IDs, never a
+token:
+
+- **`memory`**: stores the sessions with a TTL in the `Memory` provider, under `refresh:<sid>`. Selected by `auto`
+  with a `Memory` the instances share (`MEMORY_PROVIDER=redis`), and without a database. With the in-process memory
+  the sessions are lost on a restart and not shared by the instances, so every user signs in again.
+- **`database`**: stores the sessions in the `AuthSession` model, so they outlive a restart and are shared by the
+  instances without Redis. Selected by `auto` with a database while the memory is kept in the process. A refresh
+  writes the session only over the version it read, and the `authSessions` maintenance job deletes the expired ones.
+  The model is added to the schema only while this store may be selected (`auto` or `database`, or
+  `database.keepTables` lists `AuthSession`) and the application has an auth model. It has no routes.
+- **`none`**: the refresh tokens are not tracked, so one is accepted until it expires.
+
+`auto` is resolved in each environment, so a project on Redis in production and on the in-process memory in its tests
+keeps the `AuthSession` table for the latter: set `memory` to leave the table out. Switching the store adds or
+removes the model, so run `weaver generate` and create a migration afterwards. The sessions are not moved between the
+stores: the users of the sessions left behind sign in again.
+
+After an upgrade to a version with this store, `weaver generate` adds the `AuthSession` model to a project with an
+auth model: create and apply its migration before the application starts, since a sign-in stores its session there.
 
 ### Token types and scopes
 

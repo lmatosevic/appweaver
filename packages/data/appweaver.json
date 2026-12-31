@@ -4,6 +4,7 @@
       "keepTables": [
         "ApiKey",
         "OneTimeToken",
+        "AuthSession",
         "ConnectedAccount",
         "TwoFactorMethod",
         "AuditLog"

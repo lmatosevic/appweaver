@@ -17,7 +17,7 @@ export type JwtPayload = {
   exp?: number;
   /** The ID of a refresh token, used once */
   jti?: string;
-  /** The session of a refresh token, whose current token ID the `Memory` provider keeps */
+  /** The session of a refresh token, whose current token ID the `SessionStore` keeps */
   sid?: string;
   /** Set on a refresh token issued while the user had to pass 2FA, so a refresh keeps the session out of a challenge */
   tfa?: boolean;

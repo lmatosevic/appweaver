@@ -55,6 +55,11 @@ export type AuditLog = Prisma.AuditLogModel
  */
 export type ApiKey = Prisma.ApiKeyModel
 /**
+ * Model AuthSession
+ * 
+ */
+export type AuthSession = Prisma.AuthSessionModel
+/**
  * Model ConnectedAccount
  * 
  */

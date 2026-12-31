@@ -59,6 +59,7 @@ export const ModelName = {
   LeaveRequest: 'LeaveRequest',
   PerformanceReview: 'PerformanceReview',
   Position: 'Position',
+  AuthSession: 'AuthSession',
   OneTimeToken: 'OneTimeToken',
   Role: 'Role',
   Permission: 'Permission',
@@ -247,6 +248,19 @@ export const PositionScalarFieldEnum = {
 } as const
 
 export type PositionScalarFieldEnum = (typeof PositionScalarFieldEnum)[keyof typeof PositionScalarFieldEnum]
+
+
+export const AuthSessionScalarFieldEnum = {
+  id: 'id',
+  sid: 'sid',
+  state: 'state',
+  version: 'version',
+  expiresAt: 'expiresAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type AuthSessionScalarFieldEnum = (typeof AuthSessionScalarFieldEnum)[keyof typeof AuthSessionScalarFieldEnum]
 
 
 export const OneTimeTokenScalarFieldEnum = {

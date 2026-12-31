@@ -58,6 +58,11 @@ export type Vehicle = Prisma.VehicleModel
  */
 export type ApiKey = Prisma.ApiKeyModel
 /**
+ * Model AuthSession
+ * 
+ */
+export type AuthSession = Prisma.AuthSessionModel
+/**
  * Model OneTimeToken
  * 
  */

@@ -168,6 +168,21 @@ CREATE TABLE `ApiKey` (
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- CreateTable
+CREATE TABLE `AuthSession` (
+    `id` INTEGER NOT NULL AUTO_INCREMENT,
+    `sid` VARCHAR(64) NOT NULL,
+    `state` JSON NOT NULL,
+    `version` INTEGER NOT NULL DEFAULT 0,
+    `expiresAt` DATETIME(3) NOT NULL,
+    `updatedAt` DATETIME(3) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    UNIQUE INDEX `AuthSession_sid_key`(`sid`),
+    INDEX `AuthSession_expiresAt_idx`(`expiresAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
 CREATE TABLE `OneTimeToken` (
     `id` INTEGER NOT NULL AUTO_INCREMENT,
     `tokenHash` VARCHAR(128) NOT NULL,

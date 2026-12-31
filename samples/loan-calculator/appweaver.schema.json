@@ -691,6 +691,15 @@
         "security": {
           "type": "object",
           "properties": {
+            "sessionStore": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "default": "auto"
+                }
+              }
+            },
             "store": {
               "type": "object",
               "properties": {

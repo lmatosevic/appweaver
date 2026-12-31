@@ -58,6 +58,11 @@ export type PerformanceReview = Prisma.PerformanceReviewModel
  */
 export type Position = Prisma.PositionModel
 /**
+ * Model AuthSession
+ * 
+ */
+export type AuthSession = Prisma.AuthSessionModel
+/**
  * Model OneTimeToken
  * 
  */

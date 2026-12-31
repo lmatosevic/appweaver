@@ -10,6 +10,7 @@
  */
 export type * from './models/Entry'
 export type * from './models/User'
+export type * from './models/AuthSession'
 export type * from './models/OneTimeToken'
 export type * from './models/Role'
 export type * from './models/Permission'

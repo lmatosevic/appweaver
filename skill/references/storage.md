@@ -289,8 +289,9 @@ With the files in a bucket, nothing an instance needs is left on its own disk, w
   `SECURITY_JWT_PRIVATE_KEY_PATH` at it. Never rely on generated keys there: outside the `dev`, `local` and `test`
   environments the application fails to start without the keys or the secret (see
   [security](./security.md#key-management)).
-- **Other shared state**: the cache, the rate limits, the refresh tokens and the queue of several instances need
-  `@appweaver/redis` (and `@appweaver/bullmq`), see [modules](./modules.md).
+- **Other shared state**: the cache, the rate limits and the queue of several instances need `@appweaver/redis` (and
+  `@appweaver/bullmq`), see [modules](./modules.md). The refresh token sessions are shared through Redis too, or
+  through the database without it (see [session store](./security.md#session-store)).
 
 ---
 

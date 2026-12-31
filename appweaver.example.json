@@ -139,6 +139,9 @@
       "store": {
         "provider": "auto"
       },
+      "sessionStore": {
+        "provider": "auto"
+      },
       "password": {
         "enabled": true,
         "minLength": 8,

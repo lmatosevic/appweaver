@@ -29,7 +29,7 @@ An application imports the config, the logger, the errors and the contracts of t
   that `weaver generate` fills so the factories infer the model types from a model name.
 - **Infrastructure contracts**: the abstract `Database`, `Cache`, `Memory`, `PubSub`, `Queue`, `Scheduler`,
   `Storage`, `Mailer`, `SmsSender`, `Events`, `TemplateEngine`, `ImageProcessor`, `AudioProcessor`, `VideoProcessor`,
-  `SecurityStore` and `TimeSeries` classes the drivers implement, and the application injects.
+  `SecurityStore`, `SessionStore` and `TimeSeries` classes the drivers implement, and the application injects.
 - **Errors**: `AppweaverError` and its subclasses (`ResourceError`, `MailerError`, `SmsError`, ...), each carrying an
   `ErrorCode` and its typed details, which `@appweaver/web` responds with as RFC 9457 problem details.
 - **Modules**: `defineModule`, the manifest of a module declaring its contracts, providers, services, setup,

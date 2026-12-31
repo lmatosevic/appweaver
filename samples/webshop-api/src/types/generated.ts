@@ -1512,6 +1512,87 @@ export type ApiKeyResourceService = IResourceService<
   ApiKeyReplace
 >;
 
+export type AuthSession = {
+  id: number;
+  sid: string;
+  state: any;
+  version: number;
+  expiresAt: Date;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type AuthSessionSingle = {
+  id: number;
+  sid: string;
+  state: any;
+  version: number;
+  expiresAt: Date;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type AuthSessionMultiple = {
+  id: number;
+  sid: string;
+  state: any;
+  version: number;
+  expiresAt: Date;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export type AuthSessionCreate = {
+  sid: string;
+  state: any;
+  version?: number;
+  expiresAt: Date;
+};
+
+export type AuthSessionUpdate = {
+  sid?: string;
+  state?: any;
+  version?: number;
+  expiresAt?: Date;
+};
+
+export type AuthSessionReplace = {
+  sid: string;
+  state: any;
+  version?: number;
+  expiresAt: Date;
+};
+
+export type AuthSessionRelationCreate = {
+  sid: string;
+  state: any;
+  version?: number;
+  expiresAt: Date;
+};
+
+export type AuthSessionRelationUpdate = {
+  id: number;
+  sid?: string;
+  state?: any;
+  version?: number;
+  expiresAt?: Date;
+};
+
+export type AuthSessionQuery = QueryFilter<AuthSession>;
+
+export type AuthSessionSort = QuerySort<AuthSessionMultiple>;
+
+export type AuthSessionAggregate = AggregateSelect<AuthSession>;
+
+export type AuthSessionResourceService = IResourceService<
+  AuthSession,
+  AuthSessionMultiple,
+  AuthSessionCreate,
+  AuthSessionUpdate,
+  AuthSessionQuery,
+  AuthSessionReplace
+>;
+
 export type ConnectedAccount = {
   id: number;
   provider: string;
@@ -3087,6 +3168,17 @@ declare module '@appweaver/common' {
       query: ApiKeyQuery;
       service: ApiKeyResourceService;
       relations: 'user' | 'roles' | 'permissions';
+    };
+    AuthSession: {
+      model: AuthSession;
+      single: AuthSessionSingle;
+      multiple: AuthSessionMultiple;
+      create: AuthSessionCreate;
+      update: AuthSessionUpdate;
+      replace: AuthSessionReplace;
+      query: AuthSessionQuery;
+      service: AuthSessionResourceService;
+      relations: never;
     };
     ConnectedAccount: {
       model: ConnectedAccount;

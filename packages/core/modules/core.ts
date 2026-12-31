@@ -5,10 +5,12 @@ import {
   Events,
   Mailer,
   Memory,
+  PROVIDER_AUTO,
   PubSub,
   Queue,
   Scheduler,
   SecurityStore,
+  SessionStore,
   SmsSender,
   Storage,
   telemetryConfig,
@@ -16,6 +18,7 @@ import {
   TemplateEngine,
   TimeSeries
 } from '@appweaver/common';
+import { selectedProvider } from '../app/load-providers';
 import { cacheConfig } from '../cache/cache-config';
 import { eventsConfig } from '../events/events-config';
 import { healthConfig, healthMetricsConfig } from '../health/health-config';
@@ -27,6 +30,7 @@ import { pubsubConfig } from '../pubsub/pubsub-config';
 import { queueConfig } from '../queue/queue-config';
 import { schedulerConfig } from '../scheduler/scheduler-config';
 import { securityStoreConfig } from '../security/security-store-config';
+import { sessionStoreConfig } from '../security/session-store-config';
 import { smsConfig } from '../sms/sms-config';
 import { storageConfig } from '../storage/storage-config';
 import { templateConfig } from '../template/template-config';
@@ -43,6 +47,7 @@ export default defineModule({
     pubsubConfig,
     storageConfig,
     securityStoreConfig,
+    sessionStoreConfig,
     queueConfig,
     mailerConfig,
     smsConfig,
@@ -77,6 +82,8 @@ export default defineModule({
     { contract: PubSub, provider: () => pubsubConfig.PROVIDER },
     { contract: Storage, provider: () => storageConfig.PROVIDER },
     { contract: SecurityStore, provider: () => securityStoreConfig.PROVIDER },
+    // After the Memory, whose provider it reads
+    { contract: SessionStore, provider: sessionStoreProvider },
     { contract: Queue, provider: () => queueConfig.PROVIDER },
     { contract: Mailer, provider: () => mailerConfig.PROVIDER },
     { contract: SmsSender, provider: () => smsConfig.PROVIDER },
@@ -120,6 +127,12 @@ export default defineModule({
       name: 'memory',
       load: () => import('../security/store/memory-security-store'),
       auto: false
+    },
+    {
+      contract: SessionStore,
+      name: 'memory',
+      load: () => import('../security/store/memory-session-store'),
+      auto: 'fallback'
     },
     {
       contract: Queue,
@@ -167,3 +180,15 @@ export default defineModule({
     { load: () => import('../maintenance/maintenance-service') }
   ]
 });
+
+/**
+ * The provider of the session store: for `auto`, a `Memory` the instances share (`redis`) comes before the database
+ * a module provides, since it is the faster of the two stores every instance reads.
+ */
+function sessionStoreProvider(): string {
+  const provider = sessionStoreConfig.PROVIDER;
+  const memory = selectedProvider(Memory);
+  return provider === PROVIDER_AUTO && memory && memory !== 'memory'
+    ? 'memory'
+    : provider;
+}

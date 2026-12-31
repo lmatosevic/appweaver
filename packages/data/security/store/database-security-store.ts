@@ -10,6 +10,7 @@ import {
 import { inject } from '@appweaver/core';
 import { PrismaDatabase } from '../../database';
 import { OneTimeToken } from '../../types/generated';
+import { deleteExpired } from './delete-expired';
 
 export class DatabaseSecurityStore extends SecurityStore {
   /** @internal */
@@ -45,26 +46,7 @@ export class DatabaseSecurityStore extends SecurityStore {
     now: Date = new Date(),
     batchSize: number = 1000
   ): Promise<number> {
-    const oneTimeTokens = this._db.client().oneTimeToken;
-    let count = 0;
-    for (;;) {
-      const expired: { id: number }[] = await oneTimeTokens.findMany({
-        where: { expiresAt: { lt: now } },
-        select: { id: true },
-        take: batchSize
-      });
-      if (expired.length === 0) {
-        break;
-      }
-      const deleted = await oneTimeTokens.deleteMany({
-        where: { id: { in: expired.map(({ id }) => id) } }
-      });
-      count += deleted.count;
-      if (expired.length < batchSize) {
-        break;
-      }
-    }
-    return count;
+    return deleteExpired(this._db.client().oneTimeToken, now, batchSize);
   }
 
   public async useOneTimeToken<T = any>(

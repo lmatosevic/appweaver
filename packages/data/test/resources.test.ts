@@ -54,6 +54,7 @@ describe('core resources barrel', () => {
       'ApiKey',
       'AuditChange',
       'AuditLog',
+      'AuthSession',
       'ConnectedAccount',
       'File',
       'OneTimeToken',
@@ -122,6 +123,50 @@ describe('ConnectedAccount of the barrel', () => {
 
     expect(models).not.toContain('ConnectedAccount');
     expect(services).not.toContain('ConnectedAccount');
+  });
+});
+
+describe('AuthSession of the barrel', () => {
+  const originalEnv = { ...process.env };
+
+  /** The names of the models the barrel exports with the given environment. */
+  const load = async (env: Record<string, string>) => {
+    Object.assign(process.env, env);
+    jest.resetModules();
+    const { isResourceModel } = await import('@appweaver/common');
+    return Object.values(await import('../resources'))
+      .filter(isResourceModel)
+      .map((model) => model.name);
+  };
+
+  afterEach(() => {
+    for (const key of Object.keys(process.env)) {
+      if (!(key in originalEnv)) {
+        delete process.env[key];
+      }
+    }
+    Object.assign(process.env, originalEnv);
+    jest.resetModules();
+    resetContext();
+  });
+
+  test('is exported for the session store auto may keep in the database', async () => {
+    await expect(load({})).resolves.toContain('AuthSession');
+    await expect(
+      load({ SECURITY_SESSION_STORE_PROVIDER: 'database' })
+    ).resolves.toContain('AuthSession');
+  });
+
+  test('is left out with the sessions kept elsewhere, unless its table is kept', async () => {
+    await expect(
+      load({ SECURITY_SESSION_STORE_PROVIDER: 'memory' })
+    ).resolves.not.toContain('AuthSession');
+    await expect(
+      load({
+        SECURITY_SESSION_STORE_PROVIDER: 'memory',
+        DATABASE_KEEP_TABLES: 'AuthSession'
+      })
+    ).resolves.toContain('AuthSession');
   });
 });
 

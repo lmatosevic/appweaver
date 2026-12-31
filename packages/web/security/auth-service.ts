@@ -12,10 +12,10 @@ import {
   ErrorCode,
   Events,
   isAppweaverError,
-  Memory,
   ResourceId,
   RouteConfig,
   SecurityStore,
+  SessionStore,
   uncapitalize
 } from '@appweaver/common';
 import { jwtConfig, securityConfig } from './security-config';
@@ -85,7 +85,7 @@ type RefreshBranch = {
   forked?: boolean;
 };
 
-/** The refresh tokens of a session, kept in the `Memory` provider under `refresh:<sid>`. */
+/** The refresh tokens of a session, kept in the `SessionStore` under its `sid`. */
 type RefreshSession = {
   branches: RefreshBranch[];
 };
@@ -689,13 +689,11 @@ export class AuthService {
       aud: audience
     });
 
-    const memory = inject(Memory, false);
-    if (session && memory) {
-      await memory.set(
-        `refresh:${session.sid}`,
-        {
-          branches: [{ jti: session.jti, issuedAt: Date.now() }]
-        } satisfies RefreshSession,
+    const store = inject(SessionStore, false);
+    if (session && store) {
+      await store.start<RefreshSession>(
+        session.sid,
+        { branches: [{ jti: session.jti, issuedAt: Date.now() }] },
         jwtConfig.REFRESH_EXPIRES_IN
       );
     }
@@ -704,7 +702,7 @@ export class AuthService {
   }
 
   /**
-   * Refreshes the tokens of a session with its refresh token, which is used once: the `Memory` provider keeps the ID
+   * Refreshes the tokens of a session with its refresh token, which is used once: the `SessionStore` keeps the ID
    * of the current refresh token of every session. The token it replaced is accepted once more within 15 seconds, for
    * a concurrent refresh, and any other token of the session was copied, so the user is signed out of every session.
    * The tokens issued have the scope a sign-in of the user would have now: the `enroll` scope once a forced user has
@@ -910,7 +908,7 @@ export class AuthService {
    * concurrent refresh, forking a chain of its own, so two clients holding the tokens of the two refreshes both go on.
    * Any other token of the session was copied, so the session ends and the user is signed out of every session. The
    * chains whose token expired are dropped, and the one rotated least recently beyond {@link REFRESH_MAX_BRANCHES}.
-   * Without a `Memory` provider the tokens are not tracked.
+   * Without a `SessionStore` the tokens are not tracked.
    *
    * @internal
    */
@@ -918,73 +916,64 @@ export class AuthService {
     payload: JwtPayload,
     nextJti?: string
   ): Promise<void> {
-    const memory = inject(Memory, false);
-    if (!memory) {
+    const store = inject(SessionStore, false);
+    if (!store) {
       return;
     }
-    const key = `refresh:${payload.sid}`;
-    // The read and the write of the session, never interleaved with a concurrent refresh
-    const lock = await memory.lock(key, {
-      expireMs: 5000,
-      retryCount: 50,
-      retryDelay: 20
-    });
+
     let reused = false;
-    try {
-      const state = await memory.get<RefreshSession>(key);
-      if (!state) {
-        throw new AuthError(
-          ErrorCode.AuthInvalidToken,
-          'The session of the refresh token ended'
+    await store.update<RefreshSession>(
+      payload.sid!,
+      jwtConfig.REFRESH_EXPIRES_IN,
+      (state) => {
+        if (!state) {
+          throw new AuthError(
+            ErrorCode.AuthInvalidToken,
+            'The session of the refresh token ended'
+          );
+        }
+
+        const now = Date.now();
+        const branches = (state.branches ?? []).filter(
+          (branch) => branch.issuedAt + jwtConfig.REFRESH_EXPIRES_IN > now
         );
-      }
+        const rotated: RefreshBranch | undefined = nextJti
+          ? { jti: nextJti, issuedAt: now, previous: payload.jti }
+          : undefined;
+        const current = branches.findIndex(({ jti }) => jti === payload.jti);
+        // The chain the token was just replaced in, unless a concurrent refresh forked it already
+        const replacedIn = branches.findIndex(
+          ({ previous, forked, issuedAt }) =>
+            previous === payload.jti &&
+            !forked &&
+            now - issuedAt <= REFRESH_REUSE_GRACE
+        );
 
-      const now = Date.now();
-      const branches = (state.branches ?? []).filter(
-        (branch) => branch.issuedAt + jwtConfig.REFRESH_EXPIRES_IN > now
-      );
-      const rotated: RefreshBranch | undefined = nextJti
-        ? { jti: nextJti, issuedAt: now, previous: payload.jti }
-        : undefined;
-      const current = branches.findIndex(({ jti }) => jti === payload.jti);
-      // The chain the token was just replaced in, unless a concurrent refresh forked it already
-      const replacedIn = branches.findIndex(
-        ({ previous, forked, issuedAt }) =>
-          previous === payload.jti &&
-          !forked &&
-          now - issuedAt <= REFRESH_REUSE_GRACE
-      );
+        let next: RefreshSession | undefined;
+        if (current !== -1) {
+          next = rotated && {
+            branches: branches.map((branch, index) =>
+              index === current ? rotated : branch
+            )
+          };
+        } else if (replacedIn !== -1) {
+          next = rotated && {
+            branches: [
+              ...branches.map((branch, index) =>
+                index === replacedIn ? { ...branch, forked: true } : branch
+              ),
+              { ...rotated, forked: true }
+            ]
+              .sort((a, b) => b.issuedAt - a.issuedAt)
+              .slice(0, REFRESH_MAX_BRANCHES)
+          };
+        }
+        // Of the last run, since the store runs the update again after a concurrent one
+        reused = current === -1 && replacedIn === -1;
 
-      let next: RefreshSession | undefined;
-      if (current !== -1) {
-        next = rotated && {
-          branches: branches.map((branch, index) =>
-            index === current ? rotated : branch
-          )
-        };
-      } else if (replacedIn !== -1) {
-        next = rotated && {
-          branches: [
-            ...branches.map((branch, index) =>
-              index === replacedIn ? { ...branch, forked: true } : branch
-            ),
-            { ...rotated, forked: true }
-          ]
-            .sort((a, b) => b.issuedAt - a.issuedAt)
-            .slice(0, REFRESH_MAX_BRANCHES)
-        };
-      } else {
-        reused = true;
+        return next;
       }
-
-      if (next) {
-        await memory.set(key, next, jwtConfig.REFRESH_EXPIRES_IN);
-      } else {
-        await memory.delete(key);
-      }
-    } finally {
-      await lock.release();
-    }
+    );
 
     if (reused) {
       logger.warn(

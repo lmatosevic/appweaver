@@ -11,6 +11,7 @@
 export type * from './models/AuditChange'
 export type * from './models/AuditLog'
 export type * from './models/ApiKey'
+export type * from './models/AuthSession'
 export type * from './models/ConnectedAccount'
 export type * from './models/OneTimeToken'
 export type * from './models/Permission'

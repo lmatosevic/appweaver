@@ -17,7 +17,8 @@ import {
   RESOURCE_SERVICE_TYPE,
   RESOURCE_TYPE,
   ResourceError,
-  SecurityStore
+  SecurityStore,
+  SessionStore
 } from '@appweaver/common';
 import { jwtConfig, securityConfig } from '../../security/security-config';
 import { configOverrides } from '@appweaver/common';
@@ -41,7 +42,7 @@ import { AuthService } from '../../security/auth-service';
 import { OAuth2Service } from '../../security/oauth2/oauth2-service';
 import { resetContext, runTestsAsAnonymous } from '@appweaver/testing';
 import { prismaError } from '@appweaver/testing';
-import { InMemory } from '@appweaver/core/drivers';
+import { InMemory, MemorySessionStore } from '@appweaver/core/drivers';
 
 // The policies apply to the calls of a request, not to the application's own calls
 runTestsAsAnonymous();
@@ -1388,6 +1389,7 @@ describe('auth-service', () => {
     beforeEach(() => {
       memory = new InMemory();
       define(memory, Memory);
+      define(new MemorySessionStore(), SessionStore);
     });
 
     afterEach(() => {
@@ -1596,10 +1598,10 @@ describe('auth-service', () => {
       });
     });
 
-    test('refreshes without tracking the tokens without a memory', async () => {
+    test('refreshes without tracking the tokens without a session store', async () => {
       const payload = await signIn();
       context.definitions.splice(
-        context.definitions.findIndex((def) => def.name === 'Memory'),
+        context.definitions.findIndex((def) => def.name === 'SessionStore'),
         1
       );
 

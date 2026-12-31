@@ -26,7 +26,8 @@ schemas and a service to read and write it:
 - **Auth data model**: `createAuthModel`, `createAuthService`, roles, permissions, API keys, one-time tokens,
   connected accounts, the two-factor methods and recovery codes, and password hashing
 - **Files**: `FileService` with the File model, storing the files in any `Storage` provider
-- **Seeders**: `createSeeder` and the database security store
+- **Seeders**: `createSeeder`
+- **Security stores**: the `database` stores of the one-time tokens and of the refresh token sessions
 - **Time series**: the `database` and `timescale` (TimescaleDB hypertables) stores of the `series` fields of the
   models, written to `<Model>Series` tables with their retention
 

@@ -193,7 +193,7 @@ The runtime every application has, with neither a server nor a database. Organiz
 | `locale/`      | Locale service — translating the dotted keys of the nested JSON translation files, with the framework's own English translations                                                               |
 | `health/`      | `HealthService` (the checks, and the readiness the lifecycle sets), the `node:http` health listener of an app without web, and the system metrics: `SystemMetricsService` (the sampler, the `IMetricsSource` sections, the listeners of the samples), `RuntimeProbe` (the CPU and event loop differences between two readings), `metrics-schema.ts` (the sample), `process-telemetry.ts` (the same readings as observable OpenTelemetry metrics) |
 | `timeseries/`  | The time series config, `TimeSeriesService` (validation, direct or queued writes, queries) and the in-process `memory` driver                                                                  |
-| `security/`    | The `security.store` config and the `memory` security store (`store/`)                                                                                                                         |
+| `security/`    | The `security.store` and `security.sessionStore` configs, the `memory` security store and the `memory` session store (`store/`)                                                                |
 | `types/`       | `ApplicationContext`                                                                                                                                                                           |
 | `utils/`       | `createSchemaModel`, `filesystemUsage` (the disks of the system metrics and the `storage` section of the `local` storage)                                                                      |
 
@@ -207,7 +207,7 @@ app and the modules, web the resource routes and the `web` parts), the `main` pa
 `loadProviders` defines the provider of every contract from its `*.provider` key: `auto` (the default) picks the
 driver of an enabled module, else the fallback of core, `none` disables the contract and the services requiring it, a
 name selects a provider, and a module path still loads a class. The provider names are `memory` and `redis`
-(`Memory`), `memory` (`Cache`), `node` (`Events`), `memory` and `redis` (`PubSub`), `local` and `s3` (`Storage`), `database` and `memory` (`SecurityStore`),
+(`Memory`), `memory` (`Cache`), `node` (`Events`), `memory` and `redis` (`PubSub`), `local` and `s3` (`Storage`), `database` and `memory` (`SecurityStore`), `memory` and `database` (`SessionStore`, whose `auto` takes the `memory` store first with a shared `Memory`, i.e. `redis`),
 `memory` and `bullmq` (`Queue`), `smtp` and `json` (`Mailer`), `twilio` and `json` (`SmsSender`), `handlebars`
 (`TemplateEngine`), `cron` (`Scheduler`),
 `prisma` (`Database`), `sharp` (`ImageProcessor`), `ffmpeg` (`AudioProcessor`, `VideoProcessor`), and `database`, `timescale` and `memory` (`TimeSeries`). A new driver
@@ -239,7 +239,7 @@ logging it as an unreachable database, which fails the start only with `database
 | `database/`   | `PrismaDatabase` (the `prisma` driver of `Database`), the client factory, `runTransaction`, `toDatabaseError`, the telemetry extension, `migrationUrl` and `setupDatabase`                                                      |
 | `resource/`   | Resource loading (`loadResources`), `ResourceService`, the model, filter, sort and aggregate schemas, the query `utils/`                                                                                                        |
 | `factory/`    | `createModel`, `createPolicy` and `createService`                                                                                                                                                                               |
-| `security/`   | The auth data model (`createAuthModel`, `hashPassword`, `hasRole`, ...), its config, the auth models (`resources/`), the `database` security store                                                                              |
+| `security/`   | The auth data model (`createAuthModel`, `hashPassword`, `hasRole`, ...), its config, the auth models (`resources/`), the `database` security and session stores                                                                           |
 | `storage/`    | `FileService`, the File model, the image, audio and video config, and `FileProcessingService`, processing the files of the `processing: 'background'` fields from the `fileProcessing` queue                                    |
 | `seeder/`     | `createSeeder` and the Seeder model                                                                                                                                                                                             |
 | `export/`     | `ExportService` (CSV)                                                                                                                                                                                                           |
