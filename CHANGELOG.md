@@ -1,3 +1,9 @@
+## [3.11.1](https://github.com/lmatosevic/appweaver/compare/v3.11.0...v3.11.1) (2026-12-31)
+
+### Bug Fixes
+
+* add option to turn the refresh tokens off and document JWT auth without sessions ([23f32aa](https://github.com/lmatosevic/appweaver/commit/23f32aaf434dbfbc1793a4ba05453004f73bf42e))
+
 ## [3.11.0](https://github.com/lmatosevic/appweaver/compare/v3.10.0...v3.11.0) (2026-12-31)
 
 ### Features
