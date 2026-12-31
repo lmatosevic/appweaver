@@ -1528,10 +1528,30 @@ describe('auth-service', () => {
       ).resolves.toBeDefined();
 
       // Past the grace the replaced token was copied
-      clock.mockReturnValue(now + 15_001);
+      clock.mockReturnValue(now + 15_000);
       await expect(service.refreshTokens(user(), first)).rejects.toMatchObject(
         reused
       );
+    });
+
+    test('accepts the replaced token for the configured time, and not at all with none', async () => {
+      const now = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+      configOverrides.SECURITY_JWT_REFRESH_REUSE_GRACE = 60_000;
+      const first = await signIn();
+      await service.refreshTokens(user(), first);
+
+      clock.mockReturnValue(now + 59_999);
+      await expect(service.refreshTokens(user(), first)).resolves.toBeDefined();
+      expect(authUserService.update).not.toHaveBeenCalled();
+
+      configOverrides.SECURITY_JWT_REFRESH_REUSE_GRACE = 0;
+      const second = await signIn();
+      await service.refreshTokens(user(), second);
+      await expect(service.refreshTokens(user(), second)).rejects.toMatchObject(
+        reused
+      );
+      delete configOverrides.SECURITY_JWT_REFRESH_REUSE_GRACE;
     });
 
     test('continues both chains of a concurrent refresh, each signing out on a reuse of its replaced token', async () => {

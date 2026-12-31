@@ -233,7 +233,8 @@
         "privateKeyPath": "./storage/__keys__/private.key",
         "autoGenerateKeys": false,
         "expiresIn": "15m",
-        "refreshExpiresIn": "30d"
+        "refreshExpiresIn": "30d",
+        "refreshReuseGrace": "15s"
       },
       "cookies": {
         "enabled": false,

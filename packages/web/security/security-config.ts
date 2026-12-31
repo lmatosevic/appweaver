@@ -219,9 +219,13 @@ export const jwtConfig = defineConfig(
     /** Access token lifetime, milliseconds or a duration string of whole seconds. Default: `'15m'`. */
     EXPIRES_IN: Duration({ default: '15m', minimum: 1000 }),
     /** Refresh token lifetime, milliseconds or a duration string of whole seconds. A refresh token is used once: the
-     * refresh answers a new one, and a refresh token used again (beyond a concurrent refresh within 15 seconds) signs
-     * the user out of every session. Default: `'30d'`. */
-    REFRESH_EXPIRES_IN: Duration({ default: '30d', minimum: 1000 })
+     * refresh answers a new one, and a refresh token used again (beyond `refreshReuseGrace`) signs the user out of
+     * every session. Default: `'30d'`. */
+    REFRESH_EXPIRES_IN: Duration({ default: '30d', minimum: 1000 }),
+    /** How long the refresh token a refresh replaced is still accepted, for the refreshes concurrent with its own
+     * (the tabs of a browser, a retry after a lost answer). Longer forgives slower clients and leaves a copied token
+     * usable for as long; `0` refuses a replaced token at once. Default: `'15s'`. */
+    REFRESH_REUSE_GRACE: Duration({ default: '15s' })
   },
   {
     transform: (values) => ({

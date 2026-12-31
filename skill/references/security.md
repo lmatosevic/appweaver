@@ -76,7 +76,8 @@ The access token lives `SECURITY_JWT_EXPIRES_IN` (`15m`), the refresh token `SEC
 A refresh token carries an ID (`jti`) and the session it belongs to (`sid`), and is used once: `POST /auth/refresh`
 answers a new pair, and the session store keeps the IDs of the current refresh tokens of every session for the
 refresh lifetime (see [session store](#session-store)). The token a refresh replaced is
-still accepted for 15 seconds, for the refreshes concurrent with its own (the tabs of a browser sharing a cookie):
+still accepted for `SECURITY_JWT_REFRESH_REUSE_GRACE` (`15s`), for the refreshes concurrent with its own (the tabs of
+a browser sharing a cookie, a retry after a lost answer):
 each forks the session into a chain of its own, and each new token goes on with its chain, so every client keeps
 refreshing. A session keeps at most 10 chains, dropping the one refreshed least recently, and the chains whose token
 expired. Any later use of a replaced token means it was copied: the session ends, the user is signed out of every session

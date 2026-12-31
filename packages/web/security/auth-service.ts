@@ -92,9 +92,6 @@ type RefreshSession = {
   branches: RefreshBranch[];
 };
 
-/** The time the replaced refresh token of a session is still accepted, for the refreshes concurrent with its own. */
-const REFRESH_REUSE_GRACE = 15_000;
-
 /** The most chains a session keeps, the one rotated least recently dropped beyond them. */
 const REFRESH_MAX_BRANCHES = 10;
 
@@ -943,7 +940,7 @@ export class AuthService {
 
   /**
    * Uses the refresh token of a session, replacing it with the token of the given ID in its chain, or ending the
-   * session without one. A token its chain replaced is still accepted within {@link REFRESH_REUSE_GRACE}, for the
+   * session without one. A token its chain replaced is still accepted within `security.jwt.refreshReuseGrace`, for the
    * refreshes concurrent with its own (the tabs of a browser sharing a cookie), each forking a chain of its own, so
    * the clients holding the tokens of those refreshes all go on.
    * Any other token of the session was copied, so the session ends and the user is signed out of every session. The
@@ -984,7 +981,8 @@ export class AuthService {
         // Whether a chain just replaced the token
         const replaced = branches.some(
           ({ previous, issuedAt }) =>
-            previous === payload.jti && now - issuedAt <= REFRESH_REUSE_GRACE
+            previous === payload.jti &&
+            now - issuedAt < jwtConfig.REFRESH_REUSE_GRACE
         );
 
         let next: RefreshSession | undefined;

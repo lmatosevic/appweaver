@@ -2747,6 +2747,20 @@
                   "unit": "duration",
                   "unitMinimum": 1000,
                   "default": "30d"
+                },
+                "refreshReuseGrace": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "default": "15s"
                 }
               }
             },
