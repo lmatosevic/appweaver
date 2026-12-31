@@ -109,8 +109,7 @@ token, with the ID of its user and the user agent of the sign-in:
   writes the session only over the version it read, and the `authSessions` maintenance job deletes the expired ones.
   The model is added to the schema only while this store may be selected (`auto` or `database`, or
   `database.keepTables` lists `AuthSession`) and the application has an auth model. It has no routes.
-- **`none`**: the refresh tokens are not tracked, so one is accepted until it expires, and the session routes are
-  left out.
+- **`none`**: no session is kept, see [without sessions](#without-sessions).
 
 `auto` is resolved in each environment, so a project on Redis in production and on the in-process memory in its tests
 keeps the `AuthSession` table for the latter: set `memory` to leave the table out. Switching the store adds or
@@ -119,6 +118,33 @@ stores: the users of the sessions left behind sign in again.
 
 After an upgrade to a version with this store, `weaver generate` adds the `AuthSession` model to a project with an
 auth model: create and apply its migration before the application starts, since a sign-in stores its session there.
+
+#### Without sessions
+
+`SECURITY_SESSION_STORE_PROVIDER=none` keeps no session, for an API that stores nothing for a sign-in. The tokens are
+signed and verified as before, and `POST /auth/refresh` still answers a new pair, but nothing is replaced or tracked:
+
+- A refresh token is accepted until it expires, however often it was used, and each use answers another one, so a
+  copied token renews itself for as long as it is used. A reuse is not detected (`AUTH_REFRESH_TOKEN_REUSED` is never
+  answered, `SECURITY_JWT_REFRESH_REUSE_GRACE` and `SECURITY_JWT_REFRESH_REUSE_SIGN_OUT` do nothing).
+- The session routes (`/auth/sessions`) are left out, so one device cannot be signed out alone.
+- `POST /auth/logout` and a password change still refuse every token of the user at once (`logoutAt`), which is the
+  only way to stop a copied token.
+
+Keep both tokens short to make up for it, around 5 minutes:
+
+```env
+SECURITY_SESSION_STORE_PROVIDER=none
+SECURITY_JWT_EXPIRES_IN=5m
+SECURITY_JWT_REFRESH_EXPIRES_IN=5m
+```
+
+A copied token nobody refreshes is then refused within 5 minutes, and a client stays signed in by refreshing before
+its tokens expire, signing in again after a longer pause. Nothing enforces these lifetimes, since the right ones
+depend on how the application is used and deployed: the default refresh lifetime (`30d`) applies until it is set. The
+refresh tokens are always issued: with `SECURITY_JWT_REFRESH_EXPIRES_IN` equal to `SECURITY_JWT_EXPIRES_IN` a refresh
+token lives no longer than the access token it came with, and a client that never calls `POST /auth/refresh` signs in
+again when the access token expires. A longer refresh lifetime belongs with a session store.
 
 #### Sessions of a user
 
