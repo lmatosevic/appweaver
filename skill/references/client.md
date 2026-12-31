@@ -620,6 +620,27 @@ client = createClient({
 });
 ```
 
+**Cookies** (a browser, with [`security.cookies`](./security.md#cookie-sessions) enabled on the API): the tokens
+stay in `HttpOnly` cookies the application never reads, so there is no token to store or to pass:
+
+```ts
+const client = createClient({
+  baseUrl: 'https://api.example.com',
+  auth: { cookies: true }
+});
+
+await client.auth.login({ username, password }); // sets the cookies; the tokens of the answer are empty
+await client.post.create({ title: 'Hello' }); // sent with the cookies and the CSRF token
+await client.auth.refresh(); // by the cookie of the refresh token
+await client.auth.logout(); // removes the cookies
+```
+
+Every request is sent with `credentials: 'include'` and the `X-Auth-Cookies` header, and every changing one with the
+CSRF token in `X-CSRF-Token`: the `csrfToken` of the last tokens the API answered this client, otherwise the
+`XSRF-TOKEN` cookie, which a page on the site of the API can read. After a reload of a page on another origin the
+client has neither, so call `client.auth.refresh()` first, which takes no CSRF token and answers a new one, or pass
+your own with `auth: { cookies: { csrfToken: () => store.csrfToken } }`.
+
 ### Request timeout
 
 ```ts

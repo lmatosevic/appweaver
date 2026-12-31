@@ -235,6 +235,11 @@
         "expiresIn": "15m",
         "refreshExpiresIn": "30d"
       },
+      "cookies": {
+        "enabled": false,
+        "sameSite": "lax",
+        "domain": "example.com"
+      },
       "oauth2": {
         "stateTtl": 600000,
         "registrationEnabled": true,

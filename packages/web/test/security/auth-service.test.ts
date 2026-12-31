@@ -1415,6 +1415,20 @@ describe('auth-service', () => {
       );
     });
 
+    test('gives both tokens one CSRF token with the cookies enabled alone', async () => {
+      await service.generateAuthTokens(user());
+      expect(signedTokens.slice(-2).map(({ payload }) => payload.csrf)).toEqual(
+        [undefined, undefined]
+      );
+
+      configOverrides.SECURITY_COOKIES_ENABLED = true;
+      await service.generateAuthTokens(user());
+      const [access, refresh] = signedTokens.slice(-2);
+      expect(access.payload.csrf).toMatch(/^[\w-]{24}$/);
+      expect(refresh.payload.csrf).toBe(access.payload.csrf);
+      delete configOverrides.SECURITY_COOKIES_ENABLED;
+    });
+
     test('names the session in the access token, and its device in the session', async () => {
       await service.generateAuthTokens(
         user(),

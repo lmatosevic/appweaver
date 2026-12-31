@@ -1,6 +1,7 @@
 import { AsyncResource } from 'node:async_hooks';
 import Fastify from 'fastify';
 import { fastifyRequestContext } from '@fastify/request-context';
+import { configOverrides } from '@appweaver/common';
 import { define, runInAuthContext, setAuthContext } from '@appweaver/core';
 import { errorHandler } from '../../../errors/error-handler';
 import { sessionRoutes } from '../../../security/session';
@@ -40,6 +41,7 @@ describe('session-routes', () => {
 
   afterEach(async () => {
     await server.close();
+    delete configOverrides.SECURITY_COOKIES_ENABLED;
   });
 
   const createServer = async (): Promise<Server> => {
@@ -98,6 +100,18 @@ describe('session-routes', () => {
   test('ends the session of the request as current', async () => {
     expect((await inject('DELETE', '/current')).statusCode).toBe(204);
     expect(sessions.end).toHaveBeenCalledWith(user, 'sid-1');
+  });
+
+  test('removes the cookies of the tokens with the session of the request alone', async () => {
+    configOverrides.SECURITY_COOKIES_ENABLED = true;
+
+    const other = await inject('DELETE', '/sid-2');
+    expect(other.headers['set-cookie']).toBeUndefined();
+
+    for (const id of ['current', 'sid-1']) {
+      const current = await inject('DELETE', `/${id}`);
+      expect(current.headers['set-cookie']).toHaveLength(3);
+    }
   });
 
   test('answers 404 for current with tokens of no session', async () => {

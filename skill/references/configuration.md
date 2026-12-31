@@ -739,6 +739,14 @@ See [security](./security.md#two-factor-authentication-2fa).
 | `SECURITY_JWT_EXPIRES_IN`         | duration | `'15m'`                            | Access token lifetime, milliseconds or a duration string of whole seconds.                                                                                                                                                                                   |
 | `SECURITY_JWT_REFRESH_EXPIRES_IN` | duration | `'30d'`                            | Refresh token lifetime, milliseconds or a duration string of whole seconds. A refresh token is used once: the refresh answers a new one, and a refresh token used again (beyond a concurrent refresh within 15 seconds) signs the user out of every session. |
 
+#### Auth cookies
+
+| Property                     | Type    | Default | Description                                                                                                                                                                                                                                                                                            |
+| ---------------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SECURITY_COOKIES_ENABLED`   | boolean | `false` | Let a browser keep the tokens in `HttpOnly` cookies: a request with the `x-auth-cookies` header gets its tokens as cookies, which authenticate the next requests, a changing one with its CSRF token in `x-csrf-token`. The bearer tokens keep working. See [security](./security.md#cookie-sessions). |
+| `SECURITY_COOKIES_SAME_SITE` | enum    | `'lax'` | `SameSite` of the cookies: `lax` or `strict` for a frontend on the site of the API, `none` for one on another site, which takes `APP_HOSTNAME` on HTTPS and its origin in `CORS_ORIGIN`.                                                                                                               |
+| `SECURITY_COOKIES_DOMAIN`    | string? | -       | `Domain` of the cookies, i.e. `example.com` to send them to every subdomain. By default they are sent to the host of the API only.                                                                                                                                                                     |
+
 #### OAuth2 general
 
 | Property                               | Type     | Default  | Description                                                                                                                                                                                                       |

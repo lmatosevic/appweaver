@@ -108,9 +108,17 @@ export type BasicAuthConfig = {
   password: string;
 };
 
+/** Configuration for the authentication by the `HttpOnly` cookies of the API (`security.cookies`). */
+export type CookieAuthConfig = {
+  /** The CSRF token sent with the requests changing something. Default: the `csrfToken` of the last tokens the API
+   * answered this client, then the `XSRF-TOKEN` cookie, which a browser on the site of the API can read. */
+  csrfToken?: string | AuthFn<string | undefined>;
+};
+
 /**
  * Authentication configuration for the client. Exactly one auth strategy must be provided.
  *
+ * - `cookies` — a browser keeps the tokens in the `HttpOnly` cookies of the API, never read by the application.
  * - `jwt` — attaches a `Bearer` token to the `Authorization` header.
  * - `apiKey` — attaches a key to a configurable header (default: `X-Api-Key`).
  * - `basic` — attaches Base64-encoded credentials to the `Authorization` header.
@@ -119,6 +127,9 @@ export type BasicAuthConfig = {
  * that receives the outgoing `Request` and returns the auth value dynamically.
  */
 export type AuthConfig =
+  | {
+      cookies: true | CookieAuthConfig;
+    }
   | {
       jwt: string | AuthFn<string> | AuthFn<JwtAuthConfig> | JwtAuthConfig;
     }
@@ -174,6 +185,13 @@ export type ClientConfig = {
   realtime?: RealtimeClientOptions;
 };
 
+/** The CSRF token of the `XSRF-TOKEN` cookie, which only a browser on the site of the API reads. */
+function csrfCookie(): string | undefined {
+  const cookies =
+    (globalThis as { document?: { cookie?: string } }).document?.cookie ?? '';
+  return /(?:^|;\s*)XSRF-TOKEN=([^;]+)/.exec(cookies)?.[1];
+}
+
 /**
  * Creates the W3C `traceparent` of a new trace, for the `traceparent` option of a client without a tracing SDK: every
  * request and realtime action sent with it is one trace on the server, found by its trace ID.
@@ -215,6 +233,8 @@ export abstract class BaseClient<
   private readonly _modules: ClientModules = {
     resources: []
   };
+  /** The CSRF token of the last tokens answered as cookies. */
+  private _csrfToken?: string;
 
   protected constructor(private readonly _config: ClientConfig) {
     const { baseUrl, timeout, middlewares, auth, fetch, traceparent } = _config;
@@ -235,7 +255,45 @@ export abstract class BaseClient<
       });
     }
 
-    if (auth) {
+    if (auth && 'cookies' in auth) {
+      const { csrfToken } = auth.cookies === true ? {} : auth.cookies;
+      this._client.use({
+        // The cookies are sent to an API on another origin too, and the tokens it answers are set as cookies
+        onRequest: async ({ request }) => {
+          const headers = new Headers(request.headers);
+          headers.set('X-Auth-Cookies', 'true');
+          if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
+            const csrf =
+              (typeof csrfToken === 'function'
+                ? await csrfToken(request)
+                : csrfToken) ??
+              this._csrfToken ??
+              csrfCookie();
+            if (csrf) {
+              headers.set('X-CSRF-Token', csrf);
+            }
+          }
+          return new Request(request, { headers, credentials: 'include' });
+        },
+        // A script of another origin cannot read the cookie of the CSRF token, so the one answered is kept
+        onResponse: async ({ request, response }) => {
+          if (
+            request.method === 'POST' &&
+            response.ok &&
+            response.headers.get('content-type')?.includes('json')
+          ) {
+            const body = await response
+              .clone()
+              .json()
+              .catch(() => undefined);
+            if (typeof body?.csrfToken === 'string') {
+              this._csrfToken = body.csrfToken;
+            }
+          }
+          return undefined;
+        }
+      });
+    } else if (auth) {
       this._client.use({
         onRequest: async ({ request, schemaPath }) => {
           const headers = new Headers(request.headers);

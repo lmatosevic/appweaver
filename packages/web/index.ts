@@ -11,6 +11,7 @@ export * from './security/access-util';
 export { authRouteCaptcha } from './security/auth-routes';
 export * from './security/auth-schema';
 export * from './security/auth-service';
+export { hasJwtAuth } from './security/jwt/jwt-auth';
 export * from './security/login-rate-limit';
 export {
   AuthPage,

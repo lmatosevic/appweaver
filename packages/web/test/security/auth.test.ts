@@ -8,7 +8,7 @@ jest.mock('../../security/jwt', () => {
   const { AuthError } = jest.requireActual('@appweaver/common');
   const actual = jest.requireActual('../../security/jwt/jwt-auth');
   return {
-    hasBearerAuth: actual.hasBearerAuth,
+    hasJwtAuth: actual.hasJwtAuth,
     jwtAuth: fp(async (server: any) => {
       server.decorate('authenticateJWT', async (request: any) => {
         if (request.headers.authorization !== 'Bearer valid') {

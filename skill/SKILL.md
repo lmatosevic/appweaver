@@ -118,7 +118,7 @@ task): one JSON document on stdout, the logs and errors on stderr.
 | The daily commands; every CLI option                                              | [workflow.md](references/workflow.md), [cli.md](references/cli.md)                                              |
 | Models, services, routes, policies, filters, extending a model                    | [resources.md](references/resources.md)                                                                         |
 | Config keys of every module, environments, providers                              | [configuration.md](references/configuration.md)                                                                 |
-| Auth, roles, tenants, API keys, OAuth2, 2FA, captchas, sign-in pages              | [security.md](references/security.md)                                                                           |
+| Auth, sessions, cookies, roles, tenants, API keys, OAuth2, 2FA, captchas, pages    | [security.md](references/security.md)                                                                           |
 | Database, migrations, transactions, SQLite in production                          | [database.md](references/database.md)                                                                           |
 | Several apps on one database, the database of another system                      | [database.md](references/database.md#a-database-another-application-manages)                                    |
 | Modules, drivers and providers, local modules                                     | [modules.md](references/modules.md)                                                                             |

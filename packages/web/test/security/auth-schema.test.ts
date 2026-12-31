@@ -38,6 +38,15 @@ describe('auth-schema', () => {
         ])
       );
       expect(codes).not.toContain(ErrorCode.AuthApiKeyInvalid);
+      expect(codes).not.toContain(ErrorCode.AuthCsrfInvalid);
+    });
+
+    test('adds the CSRF code of a JWT route with the cookies enabled', () => {
+      configOverrides.SECURITY_COOKIES_ENABLED = true;
+
+      expect(authErrorCodes([AuthType.Jwt])).toContain(
+        ErrorCode.AuthCsrfInvalid
+      );
     });
 
     test('follows the enabled API key authentication', () => {

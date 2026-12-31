@@ -232,6 +232,22 @@ export const jwtConfig = defineConfig(
   }
 );
 
+export const authCookiesConfig = defineConfig('security.cookies', {
+  /** Let a browser keep the tokens in `HttpOnly` cookies instead of reading them: a request with the `x-auth-cookies`
+   * header gets the tokens it is answered as cookies, which authenticate the next requests, a changing one only with
+   * the CSRF token in its `x-csrf-token` header. The bearer tokens keep working. Default: `false`. */
+  ENABLED: Type.Boolean({ default: false }),
+  /** The `SameSite` attribute of the cookies: `lax` or `strict` for a frontend on the site of the API, `none` for one
+   * on another site, which takes `app.hostname` on HTTPS and its origin in `cors.origin`. Default: `'lax'`. */
+  SAME_SITE: Type.Union(
+    [Type.Literal('lax'), Type.Literal('strict'), Type.Literal('none')],
+    { default: 'lax' }
+  ),
+  /** The `Domain` attribute of the cookies, i.e. `example.com` to send them to every subdomain. Default: none, the
+   * cookies being sent to the host of the API only. */
+  DOMAIN: Type.Optional(Type.String())
+});
+
 export const oauth2Config = defineConfig('security.oauth2', {
   /** OAuth2 state parameter TTL, milliseconds or a duration string. Default: `600000` (10 min). */
   STATE_TTL: Duration({ default: 600000 }),

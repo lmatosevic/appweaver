@@ -27,7 +27,7 @@ import { recaptcha } from './recaptcha';
 import { turnstile } from './turnstile';
 import { basicAuth, hasBasicAuth } from './basic';
 import { apiKeyAuth, hasApiKey } from './api-key';
-import { hasBearerAuth, jwtAuth } from './jwt';
+import { hasJwtAuth, jwtAuth } from './jwt';
 import { currentAuthUser, setAuthContext } from '@appweaver/core';
 import { actInHeaderTenant } from './acting-tenant';
 import * as oauth2Plugins from './oauth2';
@@ -121,7 +121,7 @@ export default fastifyPlugin((server: Server) => {
     for (const authType of authTypes ?? Object.values(AuthType)) {
       switch (authType) {
         case AuthType.Jwt:
-          authHandlers.push(optionalHandler(hasBearerAuth, authenticateJWT));
+          authHandlers.push(optionalHandler(hasJwtAuth, authenticateJWT));
           break;
         case AuthType.ApiKey:
           if (apiKeyConfig.ENABLED) {
@@ -166,7 +166,7 @@ export default fastifyPlugin((server: Server) => {
   server.decorate('authenticateOptional', (authTypes?: AuthType[]) => {
     const hook = authenticate(authTypes);
     return async (req: FastifyRequest, reply: FastifyReply) => {
-      if (!hasBearerAuth(req) && !hasApiKey(req) && !hasBasicAuth(req)) {
+      if (!hasJwtAuth(req) && !hasApiKey(req) && !hasBasicAuth(req)) {
         return;
       }
       try {

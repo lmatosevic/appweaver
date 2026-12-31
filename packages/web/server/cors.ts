@@ -3,6 +3,8 @@ import { appConfig, isDevelopmentEnvironment } from '@appweaver/common';
 import { Server } from '../types/server';
 import { REQUEST_ID_HEADER } from './request-id';
 import { corsConfig } from './server-config';
+import { authCookiesConfig } from '../security/security-config';
+import { AUTH_COOKIES_HEADER, CSRF_HEADERS } from '../security/jwt/jwt-cookies';
 
 /**
  * Registers the CORS rules of the `cors` config. The headers correlating a client with its request are always
@@ -30,7 +32,11 @@ export function registerCors(server: Server): void {
       'traceparent',
       'tracestate',
       'baggage',
-      REQUEST_ID_HEADER
+      REQUEST_ID_HEADER,
+      // A request with cookies has credentials, so its headers are allowed by name
+      ...(authCookiesConfig.ENABLED
+        ? [AUTH_COOKIES_HEADER, ...CSRF_HEADERS, 'content-type']
+        : [])
     ],
     exposedHeaders: [
       ...corsConfig.EXPOSED_HEADERS,

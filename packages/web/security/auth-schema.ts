@@ -10,6 +10,7 @@ import {
   TwoFactorMethodType
 } from '@appweaver/common';
 import {
+  authCookiesConfig,
   basicAuthConfig,
   recaptchaConfig,
   turnstileConfig
@@ -76,6 +77,14 @@ export const AuthenticationResponse = Type.Object(
       Type.Number({
         description: 'The seconds the device token stays valid',
         example: 2592000
+      })
+    ),
+    csrfToken: Type.Optional(
+      Type.String({
+        description:
+          'Set when the tokens are answered as cookies (security.cookies), their accessToken and refreshToken being ' +
+          'empty: the token a changing request sends in its x-csrf-token header',
+        example: 'p3Xw9c1Zk7Qe5Tn2Rb8Yd0Lm'
       })
     )
   },
@@ -266,6 +275,9 @@ export function authErrorCodes(authTypes?: AuthType[]): ErrorCode[] {
       ErrorCode.AuthTokenExpired,
       ErrorCode.AuthScopeForbidden
     );
+    if (authCookiesConfig.ENABLED) {
+      codes.push(ErrorCode.AuthCsrfInvalid);
+    }
   }
   if (types.includes(AuthType.ApiKey)) {
     codes.push(

@@ -137,6 +137,68 @@ In code, `SessionService` (`@appweaver/web`) has `list(authUser, currentId?)`, `
 `endOthers(authUser, currentId?)`, i.e. for an admin route ending the sessions of another user, and
 `AuthService.logout(id)` ends them all.
 
+### Cookie sessions
+
+A browser application talking to the API directly can keep the tokens in `HttpOnly` cookies instead of reading them,
+so no script, its own or an injected one, ever holds a token. It is off by default and opt-in per request, so the
+bearer tokens of the other clients (mobile, servers, MCP) keep working beside it:
+
+```dotenv
+SECURITY_COOKIES_ENABLED=true
+```
+
+1. **Sign in** with the `x-auth-cookies: true` header on the request answering the tokens (`POST /auth/login`,
+   `/auth/exchange-token`, a wallet sign-in, any route answering the tokens of `AuthService`). The response sets the
+   cookies and its body carries no token: `accessToken` and `refreshToken` are empty strings, and `csrfToken` is set.
+2. **Send the cookies** with every request (`credentials: 'include'` of `fetch`). A request without a bearer token is
+   authenticated by the cookie of the access token.
+3. **Send the CSRF token** in the `x-csrf-token` header (or `x-xsrf-token`) of every request that is not a `GET`,
+   `HEAD` or `OPTIONS`. Without it the request answers `403 AUTH_CSRF_INVALID`. The token is the `csrfToken` of the
+   last tokens answered, also readable from the `XSRF-TOKEN` cookie by a script on the site of the API (the default
+   of axios and Angular).
+4. **Refresh** with `POST /auth/refresh` and no header: the cookie of the refresh token authenticates it, and the
+   response replaces the cookies and answers the new `csrfToken`. It takes no CSRF token, so a frontend that lost
+   its CSRF token on a reload gets a new one by refreshing.
+5. **Sign out** with `POST /auth/logout` (every session) or `DELETE /auth/sessions/current` (this one), which remove
+   the cookies.
+
+| Cookie          | Holds         | Attributes                                          |
+| --------------- | ------------- | --------------------------------------------------- |
+| `access_token`  | Access token  | `HttpOnly`, `Path=/`, kept for the refresh lifetime |
+| `refresh_token` | Refresh token | `HttpOnly`, `Path=<security.routePrefix>/refresh`   |
+| `XSRF-TOKEN`    | CSRF token    | Readable by scripts, `Path=/`                       |
+
+With `APP_HOSTNAME` on HTTPS the cookies are `Secure` and prefixed, so neither another host nor a plain HTTP response
+can set them: `__Host-access_token` (`__Secure-access_token` with `SECURITY_COOKIES_DOMAIN`) and
+`__Secure-refresh_token`. The path of the refresh cookie follows the path of `APP_HOSTNAME`
+(`https://example.com/api` gives `/api/auth/refresh`), for an API a proxy serves under a prefix.
+
+**CSRF**: the CSRF token is a claim of both tokens (`csrf`), new with every sign-in and refresh, and the header is
+compared with the claim of the token of the cookie, never with a cookie, so a sibling subdomain setting a cookie
+gains nothing. A request with a bearer token needs no CSRF token: another site cannot set the `Authorization`
+header.
+
+**Where the frontend is**:
+
+| Frontend                                         | Configuration                                                                           |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Same origin as the API, or proxied under it      | The defaults (`SECURITY_COOKIES_SAME_SITE=lax`)                                         |
+| Another subdomain (`app.` and `api.example.com`) | The defaults, with the origin of the frontend in `CORS_ORIGIN`                          |
+| Another site                                     | `SECURITY_COOKIES_SAME_SITE=none`, `APP_HOSTNAME` on HTTPS, its origin in `CORS_ORIGIN` |
+
+A frontend on another origin needs its origin listed in `CORS_ORIGIN`: a browser refuses the answer of a request
+with cookies to an API allowing any origin (`*`). The headers of the cookie requests (`x-auth-cookies`,
+`x-csrf-token`, `x-xsrf-token`, `content-type`) are allowed by name once the cookies are enabled. The application
+fails to start with `SECURITY_COOKIES_SAME_SITE=none` while `APP_HOSTNAME` is not on HTTPS.
+
+The realtime connections need nothing more: `POST /realtime/ticket` and the action calls over HTTP are authenticated
+by the cookie like any request, and the WebSocket and the event stream by their ticket, never by a cookie. The MCP
+endpoint reads no cookie.
+
+A custom route answering the tokens of `AuthService.generateAuthTokens` or `signIn` at the top level of its body gets
+the same cookies. The device token of a trusted device (`rememberDevice`) stays in the body. With the generated
+client, `auth: { cookies: true }` does steps 1 to 3 (see [client](./client.md#authentication)).
+
 ### Token types and scopes
 
 | Scope       | Purpose               | Access                                                                                    |
@@ -155,7 +217,8 @@ In code, `SessionService` (`@appweaver/web`) has `list(authUser, currentId?)`, `
   "sub": "User ID (e.g. 123)",
   "iat": "Issued at, in seconds (e.g. 1774623924)",
   "exp": "Expiration, in seconds (e.g. 1777215924)",
-  "sid": "Session of the tokens of the auth and refresh scopes (e.g. 0198f3a2-6c1e-7b44-9d2a-5a4f3c2b1e0d)"
+  "sid": "Session of the tokens of the auth and refresh scopes (e.g. 0198f3a2-6c1e-7b44-9d2a-5a4f3c2b1e0d)",
+  "csrf": "CSRF token of the tokens, with security.cookies (e.g. p3Xw9c1Zk7Qe5Tn2Rb8Yd0Lm)"
 }
 ```
 
@@ -163,7 +226,8 @@ In code, `SessionService` (`@appweaver/web`) has `list(authUser, currentId?)`, `
 
 On every authenticated request, the server:
 
-1. Verifies the JWT signature
+1. Verifies the JWT signature of the bearer token, or of the token of the cookie with
+   [`security.cookies`](#cookie-sessions), then with its CSRF token on a changing request
 2. Loads the user by `sub` (user ID), from the cache when possible. Every update or delete of the auth user, through
    the auth service (logout, password change or reset) or the resource routes, evicts the cached user regardless of
    the cache invalidation strategy

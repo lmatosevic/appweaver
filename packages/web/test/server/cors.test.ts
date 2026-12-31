@@ -49,6 +49,29 @@ describe('cors', () => {
       );
     });
 
+    test('allows the headers of the requests with cookies by name', async () => {
+      configOverrides.CORS_ORIGIN = ['https://app.test'];
+      configOverrides.SECURITY_COOKIES_ENABLED = true;
+      await start();
+
+      const preflight = await server.inject({
+        method: 'OPTIONS',
+        url: '/api/info',
+        headers: {
+          origin: 'https://app.test',
+          'access-control-request-method': 'POST',
+          'access-control-request-headers': 'x-csrf-token'
+        }
+      });
+
+      expect(preflight.headers['access-control-allow-headers']).toBe(
+        '*, traceparent, tracestate, baggage, x-request-id, x-auth-cookies, x-csrf-token, x-xsrf-token, content-type'
+      );
+      expect(preflight.headers['access-control-allow-credentials']).toBe(
+        'true'
+      );
+    });
+
     test('warns of any origin allowed outside of development', async () => {
       configOverrides.APP_ENV = 'production';
       await start();

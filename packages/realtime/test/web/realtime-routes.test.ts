@@ -893,6 +893,25 @@ describe('realtime routes', () => {
         expect(response.status).toBe(401);
       });
 
+      test('authenticates a call with the cookie of a token, with the cookies enabled', async () => {
+        configOverrides.REALTIME_ANONYMOUS_ENABLED = true;
+        app = await startRealtimeServer();
+        const headers = {
+          cookie: 'access_token=token',
+          'x-user': JSON.stringify(user)
+        };
+
+        // The cookie is no credential while the cookies are disabled
+        expect(await (await anonymousCall('visit', headers)).json()).toEqual({
+          result: { anonymous: true }
+        });
+
+        configOverrides.SECURITY_COOKIES_ENABLED = true;
+        expect(await (await anonymousCall('visit', headers)).json()).toEqual({
+          result: { anonymous: false }
+        });
+      });
+
       test('authenticates a call with an API key', async () => {
         configOverrides.SECURITY_API_KEY_ENABLED = true;
         app = await startRealtimeServer();

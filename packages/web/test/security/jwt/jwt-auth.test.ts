@@ -7,7 +7,7 @@ import * as common from '@appweaver/common';
 import { AuthScope, AuthSource, AuthType } from '@appweaver/common';
 import { define } from '@appweaver/core';
 import { AuthService } from '../../../security/auth-service';
-import { hasBearerAuth, jwtAuth } from '../../../security/jwt';
+import { hasBearerAuth, hasJwtAuth, jwtAuth } from '../../../security/jwt';
 import { Server } from '../../../types/server';
 import { resetContext } from '@appweaver/testing';
 import {
@@ -231,6 +231,189 @@ describe('jwt-auth', () => {
       });
     });
 
+    describe('with the cookies', () => {
+      const tokens = (csrf?: string) => ({
+        accessToken: sign({ csrf }),
+        refreshToken: sign({ scope: AuthScope.Refresh, csrf }),
+        expiresIn: 900,
+        refreshExpiresIn: 3600
+      });
+
+      /** The cookies a response sets, as the `Cookie` header of the next request. */
+      const cookiesOf = (response: { headers: Record<string, unknown> }) =>
+        [response.headers['set-cookie']]
+          .flat()
+          .map((cookie) => String(cookie).split(';')[0])
+          .join('; ');
+
+      const send = (
+        method: 'GET' | 'POST',
+        url: string,
+        headers: Record<string, string> = {}
+      ) => server.inject({ method, url, headers });
+
+      const login = () =>
+        send('POST', '/auth/login', { 'x-auth-cookies': 'true' });
+
+      beforeEach(async () => {
+        configOverrides.SECURITY_JWT_SECRET = 'test-secret';
+        configOverrides.SECURITY_COOKIES_ENABLED = true;
+        server = createTestServer();
+        server.register(jwtAuth);
+        addMeRoute(server, (s) => s.authenticateJWT);
+        server.after(() => {
+          server.post('/auth/login', async () => tokens('csrf-1'));
+          server.post('/auth/legacy', async () => tokens());
+          server.post('/auth/refresh', {
+            onRequest: server.authenticateJWT,
+            handler: async () => tokens('csrf-2')
+          });
+          server.post('/change', {
+            onRequest: server.authenticateJWT,
+            handler: async () => ({ ok: true })
+          });
+        });
+        await server.ready();
+      });
+
+      afterEach(async () => {
+        await server.close();
+      });
+
+      test('answers the tokens in the body of a request that did not ask for cookies', async () => {
+        const response = await send('POST', '/auth/login');
+
+        expect(response.headers['set-cookie']).toBeUndefined();
+        expect(response.json().accessToken).not.toBe('');
+        expect(response.json().csrfToken).toBeUndefined();
+      });
+
+      test('answers the tokens as cookies, out of the body, to a request asking for them', async () => {
+        const response = await login();
+
+        expect(response.headers['set-cookie']).toEqual([
+          expect.stringMatching(/^access_token=ey.+; HttpOnly; SameSite=Lax$/),
+          expect.stringMatching(
+            /^refresh_token=ey.+; Path=\/auth\/refresh; .+; HttpOnly; SameSite=Lax$/
+          ),
+          'XSRF-TOKEN=csrf-1; Path=/; Max-Age=3600; SameSite=Lax'
+        ]);
+        expect(response.json()).toEqual({
+          accessToken: '',
+          refreshToken: '',
+          expiresIn: 900,
+          refreshExpiresIn: 3600,
+          csrfToken: 'csrf-1'
+        });
+      });
+
+      test('leaves the tokens without a CSRF token in the body', async () => {
+        const response = await send('POST', '/auth/legacy', {
+          'x-auth-cookies': 'true'
+        });
+
+        expect(response.headers['set-cookie']).toBeUndefined();
+        expect(response.json().accessToken).not.toBe('');
+      });
+
+      test('authenticates a reading request by the cookie of the access token', async () => {
+        const cookie = cookiesOf(await login());
+
+        const response = await send('GET', '/me', { cookie });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.json().type).toBe(AuthType.Jwt);
+      });
+
+      test('authenticates a changing request by the cookie only with its CSRF token', async () => {
+        const cookie = cookiesOf(await login());
+
+        const missing = await send('POST', '/change', { cookie });
+        expect(missing.statusCode).toBe(403);
+        expect(missing.json().code).toBe('AUTH_CSRF_INVALID');
+        expect(findById).not.toHaveBeenCalled();
+        expect(
+          (await send('POST', '/change', { cookie, 'x-csrf-token': 'csrf-2' }))
+            .statusCode
+        ).toBe(403);
+
+        expect(
+          (await send('POST', '/change', { cookie, 'x-csrf-token': 'csrf-1' }))
+            .statusCode
+        ).toBe(200);
+      });
+
+      test('authenticates by a bearer token whatever the cookies, without a CSRF token', async () => {
+        const response = await send('POST', '/change', {
+          authorization: `Bearer ${sign()}`,
+          cookie: 'access_token=not-a-token'
+        });
+
+        expect(response.statusCode).toBe(200);
+        // Not answered cookies, having asked for none
+        expect(
+          (
+            await send('POST', '/auth/refresh', {
+              authorization: `Bearer ${sign({ scope: AuthScope.Refresh })}`
+            })
+          ).headers['set-cookie']
+        ).toBeUndefined();
+      });
+
+      test('refreshes by the cookie of the refresh token, answering new cookies', async () => {
+        const cookie = cookiesOf(await login());
+
+        const response = await send('POST', '/auth/refresh', { cookie });
+
+        expect(response.statusCode).toBe(200);
+        expect(cookiesOf(response)).toContain('XSRF-TOKEN=csrf-2');
+        expect(response.json()).toMatchObject({
+          accessToken: '',
+          csrfToken: 'csrf-2'
+        });
+      });
+
+      test('rejects a request without a token, or with the cookie of another route', async () => {
+        const none = await send('GET', '/me');
+        expect(none.statusCode).toBe(401);
+        expect(none.json().code).toBe('AUTH_UNAUTHORIZED');
+
+        // The access token is no refresh token, and its cookie is not read on the refresh route
+        const access = cookiesOf(await login())
+          .split('; ')
+          .filter((cookie) => !cookie.startsWith('refresh_token='))
+          .join('; ');
+        expect(
+          (await send('POST', '/auth/refresh', { cookie: access })).statusCode
+        ).toBe(401);
+      });
+
+      test('rejects an invalid token of a cookie or of a malformed header', async () => {
+        const invalid = await send('GET', '/me', {
+          cookie: 'access_token=not-a-token'
+        });
+        expect(invalid.statusCode).toBe(401);
+        expect(invalid.json().code).toBe('AUTH_INVALID_TOKEN');
+
+        const malformed = await send('GET', '/me', {
+          authorization: 'Bearer a b',
+          cookie: cookiesOf(await login())
+        });
+        expect(malformed.statusCode).toBe(401);
+      });
+
+      test('fails to start with cookies no browser keeps', async () => {
+        configOverrides.SECURITY_COOKIES_SAME_SITE = 'none';
+        configOverrides.APP_HOSTNAME = 'http://api.test';
+        const other = createTestServer();
+        other.register(jwtAuth);
+
+        await expect(other.ready()).rejects.toMatchObject({
+          code: 'CONFIGURATION_INVALID'
+        });
+      });
+    });
+
     describe('with route roles and permissions', () => {
       beforeEach(async () => {
         configOverrides.SECURITY_JWT_SECRET = 'test-secret';
@@ -315,6 +498,21 @@ describe('jwt-auth', () => {
 
         await expect(startServer()).rejects.toThrow();
       });
+    });
+  });
+
+  describe('hasJwtAuth', () => {
+    const request = (headers: Record<string, string>) =>
+      ({ headers, routeOptions: { url: '/me' } }) as any;
+
+    test('detects a bearer token, and the cookie of a token with the cookies enabled', () => {
+      expect(hasJwtAuth(request({ authorization: 'Bearer token' }))).toBe(true);
+      expect(hasJwtAuth(request({ cookie: 'access_token=token' }))).toBe(false);
+      expect(hasJwtAuth(request({}))).toBe(false);
+
+      configOverrides.SECURITY_COOKIES_ENABLED = true;
+      expect(hasJwtAuth(request({ cookie: 'access_token=token' }))).toBe(true);
+      expect(hasJwtAuth(request({ cookie: 'other=token' }))).toBe(false);
     });
   });
 

@@ -182,6 +182,7 @@ The `ErrorCode` enum of `@appweaver/common` lists every code the framework raise
 | `AUTH_REFRESH_TOKEN_REUSED`                 | 401    | Refresh token used again                           |
 | `AUTH_FORBIDDEN`                            | 403    | Forbidden                                          |
 | `AUTH_SCOPE_FORBIDDEN`                      | 403    | Token scope forbidden                              |
+| `AUTH_CSRF_INVALID`                         | 403    | CSRF token missing or invalid                      |
 | `AUTH_USER_NOT_FOUND`                       | 400    | User not found or disabled                         |
 | `AUTH_PASSWORD_DISABLED`                    | 403    | Password authentication disabled                   |
 | `AUTH_PASSWORD_INVALID`                     | 403    | Invalid password                                   |

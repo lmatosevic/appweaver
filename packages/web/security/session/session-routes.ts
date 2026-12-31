@@ -1,6 +1,7 @@
 import { AuthType, ErrorCode, ResourceError } from '@appweaver/common';
 import { inject } from '@appweaver/core';
 import { JwtPayload } from '../../types/http-auth';
+import { clearAuthCookies } from '../jwt';
 import { Server } from '../../types/server';
 import {
   authEndOtherSessionsSchema,
@@ -45,16 +46,17 @@ export async function sessionRoutes(server: Server): Promise<void> {
       onRequest: authenticate([AuthType.Jwt])
     },
     async (request, reply) => {
-      const id =
-        request.params.id === 'current'
-          ? currentId(request.user)
-          : request.params.id;
+      const current = currentId(request.user);
+      const id = request.params.id === 'current' ? current : request.params.id;
       if (!id || !(await sessions.end(currentUser(), id))) {
         throw new ResourceError(
           ErrorCode.ResourceNotFound,
           'Session not found',
           { model: 'AuthSession', id: request.params.id }
         );
+      }
+      if (id === current) {
+        clearAuthCookies(reply);
       }
       return reply.code(204).send(null);
     }

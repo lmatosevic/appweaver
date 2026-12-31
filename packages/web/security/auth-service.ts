@@ -18,7 +18,11 @@ import {
   SessionStore,
   uncapitalize
 } from '@appweaver/common';
-import { jwtConfig, securityConfig } from './security-config';
+import {
+  authCookiesConfig,
+  jwtConfig,
+  securityConfig
+} from './security-config';
 import {
   passwordConfig,
   checkPassword,
@@ -862,7 +866,11 @@ export class AuthService {
       username: authUser.email,
       sub: authUser.id,
       iatMs: Date.now(),
-      ...(refresh.aud ? { aud: refresh.aud } : {})
+      ...(refresh.aud ? { aud: refresh.aud } : {}),
+      // Of both tokens, so the one of a cookie is only accepted with it (see `acceptCookieToken`)
+      ...(authCookiesConfig.ENABLED
+        ? { csrf: randomBytes(18).toString('base64url') }
+        : {})
     };
 
     // A token of the twoFactor or enroll scope is never refreshed into the auth scope, so its refresh token keeps its

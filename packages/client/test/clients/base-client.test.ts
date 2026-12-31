@@ -232,6 +232,87 @@ describe('base-client', () => {
     });
   });
 
+  describe('cookie authentication', () => {
+    afterEach(() => {
+      delete (globalThis as any).document;
+    });
+
+    test('sends the cookies and asks for the tokens as cookies', async () => {
+      const { client, lastRequest } = createClient({
+        auth: { cookies: true }
+      });
+
+      await client.sendRequestPromise('get', '/auth/me', {});
+
+      expect(lastRequest().credentials).toBe('include');
+      expect(lastRequest().headers.get('X-Auth-Cookies')).toBe('true');
+      expect(lastRequest().headers.has('Authorization')).toBe(false);
+      // A request reading something needs no CSRF token
+      expect(lastRequest().headers.has('X-CSRF-Token')).toBe(false);
+    });
+
+    test('sends the CSRF token of the last tokens answered with a changing request', async () => {
+      const requests: Request[] = [];
+      const responses = [
+        jsonResponse({ accessToken: '', csrfToken: 'csrf-1' }),
+        new Response('done', { headers: { 'Content-Type': 'text/plain' } }),
+        new Response('{', { headers: { 'Content-Type': 'application/json' } }),
+        jsonResponse({ ok: true }),
+        jsonResponse({ csrfToken: 'ignored' }, 400)
+      ];
+      const client = new TestClient({
+        baseUrl: 'https://api.test',
+        auth: { cookies: {} },
+        fetch: async (input) => {
+          requests.push(input as Request);
+          return responses[requests.length - 1] ?? jsonResponse({ ok: true });
+        }
+      });
+
+      await client.auth.login({ username: 'a', password: 'b' });
+      expect(requests[0].headers.has('X-CSRF-Token')).toBe(false);
+
+      // Kept over the answers that carry no token
+      await client.sendRequestPromise('post', '/api/text', { parseAs: 'text' });
+      await client
+        .sendRequestPromise('post', '/api/broken', {})
+        .catch(() => undefined);
+      await client.sendRequestPromise('post', '/api/posts', {});
+      await client
+        .sendRequestPromise('post', '/api/failing', {})
+        .catch(() => undefined);
+      await client.auth.logout();
+
+      for (const request of requests.slice(1)) {
+        expect(request.headers.get('X-CSRF-Token')).toBe('csrf-1');
+      }
+    });
+
+    test('reads the CSRF token of the cookie in a browser on the site of the API', async () => {
+      (globalThis as any).document = { cookie: 'a=1; XSRF-TOKEN=from-cookie' };
+      const { client, lastRequest } = createClient({
+        auth: { cookies: true }
+      });
+
+      await client.auth.logout();
+
+      expect(lastRequest().headers.get('X-CSRF-Token')).toBe('from-cookie');
+    });
+
+    test('sends the configured CSRF token, a value or the one a function resolves', async () => {
+      const fixed = createClient({ auth: { cookies: { csrfToken: 'fixed' } } });
+      await fixed.client.auth.logout();
+      expect(fixed.lastRequest().headers.get('X-CSRF-Token')).toBe('fixed');
+
+      const resolver = jest.fn(async (_request: Request) => 'dynamic');
+      const dynamic = createClient({
+        auth: { cookies: { csrfToken: resolver } }
+      });
+      await dynamic.client.auth.logout();
+      expect(dynamic.lastRequest().headers.get('X-CSRF-Token')).toBe('dynamic');
+    });
+  });
+
   describe('api key authentication', () => {
     test('uses the default header for a string key', async () => {
       const { client, lastRequest } = createClient({
