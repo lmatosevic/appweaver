@@ -18,6 +18,7 @@ import { Server } from '../types/server';
 import { checkLoginRateLimit } from './login-rate-limit';
 import {
   CaptchaAuthRoute,
+  jwtConfig,
   recaptchaConfig,
   securityConfig,
   turnstileConfig
@@ -93,7 +94,8 @@ export function registerExchangeTokenRoute(server: Server): void {
 }
 
 /**
- * Registers the authentication routes: login, logout, token refresh, password change, and the current identity.
+ * Registers the authentication routes: login, logout, token refresh (with `security.jwt.refreshEnabled`), password
+ * change, and the current identity.
  *
  * @param {Server} server - The server to register the routes on.
  */
@@ -167,28 +169,31 @@ export function authRoutes(server: Server): void {
     }
   );
 
-  const refresh = withCaptcha(CaptchaAuthRoute.Refresh, refreshSchema);
-  server.post(
-    '/refresh',
-    {
-      schema: refresh.schema,
-      onRequest: [authenticate([AuthType.Jwt]), ...refresh.hooks],
-      config: {
-        ...refresh.captcha,
-        rateLimit: {
-          max: 12
+  // Left out without refresh tokens
+  if (jwtConfig.REFRESH_ENABLED) {
+    const refresh = withCaptcha(CaptchaAuthRoute.Refresh, refreshSchema);
+    server.post(
+      '/refresh',
+      {
+        schema: refresh.schema,
+        onRequest: [authenticate([AuthType.Jwt]), ...refresh.hooks],
+        config: {
+          ...refresh.captcha,
+          rateLimit: {
+            max: 12
+          }
         }
-      }
-    },
-    async (request, reply) => {
-      const authResponse = await authService.refreshTokens(
-        currentUser(),
-        request.user as JwtPayload
-      );
+      },
+      async (request, reply) => {
+        const authResponse = await authService.refreshTokens(
+          currentUser(),
+          request.user as JwtPayload
+        );
 
-      return reply.send(authResponse);
-    }
-  );
+        return reply.send(authResponse);
+      }
+    );
+  }
 
   const changePassword = withCaptcha(
     CaptchaAuthRoute.ChangePassword,

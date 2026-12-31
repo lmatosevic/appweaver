@@ -40,10 +40,15 @@ export const AuthenticationResponse = Type.Object(
       example: 'eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJuYk92'
     }),
     refreshToken: Type.String({
+      description:
+        'Empty without refresh tokens (security.jwt.refreshEnabled), or when the tokens are answered as cookies',
       example: 'eyJhbGciOiJIUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICJkNTBl'
     }),
     expiresIn: Type.Number({ example: 900 }),
-    refreshExpiresIn: Type.Number({ example: 2592000 }),
+    refreshExpiresIn: Type.Number({
+      description: '0 without refresh tokens (security.jwt.refreshEnabled)',
+      example: 2592000
+    }),
     twoFactorMethods: Type.Optional(
       Type.Array(StringEnum(TwoFactorMethodType), {
         description:

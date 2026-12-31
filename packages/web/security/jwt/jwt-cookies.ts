@@ -202,7 +202,8 @@ export function wantsAuthCookies(request: FastifyRequest): boolean {
 /**
  * Sets the tokens as cookies of a reply, both out of the reach of scripts, and the CSRF token for the scripts of the
  * site of the API, also in the `x-csrf-token` header for the ones of another origin. The access token cookie outlives
- * its token, so an expired one is still answered `AUTH_TOKEN_EXPIRED` and refreshed.
+ * its token, so an expired one is still answered `AUTH_TOKEN_EXPIRED` and refreshed. Without a refresh token there is
+ * no cookie of it, and the others live as long as the access token.
  *
  * @param {FastifyReply} reply - The reply.
  * @param {AuthTokens} tokens - The tokens.
@@ -214,17 +215,24 @@ export function setAuthCookies(
   csrf: string
 ): void {
   const names = cookieNames();
-  const maxAge = tokens.refreshExpiresIn;
+  // Without a refresh token (`security.jwt.refreshEnabled`) the cookies live as long as the access token
+  const maxAge = tokens.refreshToken
+    ? tokens.refreshExpiresIn
+    : tokens.expiresIn;
   // Added to the cookies a route set itself
   reply.header('set-cookie', [
     cookie(names.access, tokens.accessToken, maxAge, '/', true),
-    cookie(
-      names.refresh,
-      tokens.refreshToken,
-      maxAge,
-      refreshCookiePath(),
-      true
-    ),
+    ...(tokens.refreshToken
+      ? [
+          cookie(
+            names.refresh,
+            tokens.refreshToken,
+            maxAge,
+            refreshCookiePath(),
+            true
+          )
+        ]
+      : []),
     cookie(CSRF_COOKIE, csrf, maxAge, '/', false)
   ]);
   reply.header(CSRF_HEADERS[0], csrf);

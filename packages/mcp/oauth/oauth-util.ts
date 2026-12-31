@@ -45,6 +45,13 @@ export function resourceMetadata() {
   };
 }
 
+/** The grants of the token endpoint: the refresh one only while the API issues refresh tokens. */
+export function supportedGrantTypes(): string[] {
+  return jwtConfig.REFRESH_ENABLED
+    ? ['authorization_code', 'refresh_token']
+    : ['authorization_code'];
+}
+
 /** The metadata of the authorization server (RFC 8414). */
 export function authorizationServerMetadata() {
   const base = `${oauthIssuer()}${routePath(mcpOAuth2Config.ROUTE_PREFIX)}`;
@@ -55,7 +62,7 @@ export function authorizationServerMetadata() {
     registration_endpoint: `${base}/register`,
     response_types_supported: ['code'],
     response_modes_supported: ['query'],
-    grant_types_supported: ['authorization_code', 'refresh_token'],
+    grant_types_supported: supportedGrantTypes(),
     token_endpoint_auth_methods_supported: ['none'],
     code_challenge_methods_supported: ['S256'],
     authorization_response_iss_parameter_supported: true

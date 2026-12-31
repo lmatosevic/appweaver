@@ -726,12 +726,19 @@ export class AuthService {
    * @param {JwtPayload} payload - The payload of the refresh token.
    * @return {Promise<AuthTokens>} The new tokens.
    * @throws {AuthError} `AUTH_INVALID_TOKEN` for a token of another scope, without an ID or a session, or of a session
-   * that ended, `AUTH_REFRESH_TOKEN_REUSED` for a token used already.
+   * that ended, and for any token while the refresh tokens are disabled (`security.jwt.refreshEnabled`),
+   * `AUTH_REFRESH_TOKEN_REUSED` for a token used already.
    */
   public async refreshTokens(
     authUser: AuthUser,
     payload: JwtPayload
   ): Promise<AuthTokens> {
+    if (!jwtConfig.REFRESH_ENABLED) {
+      throw new AuthError(
+        ErrorCode.AuthInvalidToken,
+        'Refresh tokens are disabled'
+      );
+    }
     if (payload.scope !== AuthScope.Refresh || !payload.jti || !payload.sid) {
       throw new AuthError(ErrorCode.AuthInvalidToken, 'Not a refresh token');
     }
@@ -880,13 +887,17 @@ export class AuthService {
       scope === AuthScope.TwoFactor || scope === AuthScope.Enroll;
     // In seconds, as the signer takes them and the clients read them
     const expiresIn = Math.round(jwtConfig.EXPIRES_IN / 1000);
-    const refreshExpiresIn = twoFactor
+    // Without refresh tokens (`security.jwt.refreshEnabled`) the access token is answered alone, of no session
+    const refreshEnabled = jwtConfig.REFRESH_ENABLED;
+    const refreshLifetime = twoFactor
       ? expiresIn
       : Math.round(jwtConfig.REFRESH_EXPIRES_IN / 1000);
+    const refreshExpiresIn = refreshEnabled ? refreshLifetime : 0;
 
-    const session = twoFactor
-      ? undefined
-      : { sid: refresh.sid ?? randomUUID(), jti: randomUUID() };
+    const session =
+      twoFactor || !refreshEnabled
+        ? undefined
+        : { sid: refresh.sid ?? randomUUID(), jti: randomUUID() };
     // Tokens of the auth scope issued to a user who has to pass 2FA follow a passed challenge or a trusted device
     const tfa =
       refresh.tfa === true ||
@@ -898,17 +909,19 @@ export class AuthService {
       session ? { ...jwtPayload, sid: session.sid } : jwtPayload,
       { expiresIn }
     );
-    const refreshToken = server.jwt.sign(
-      session
-        ? {
-            ...jwtPayload,
-            scope: AuthScope.Refresh,
-            ...session,
-            ...(tfa ? { tfa } : {})
-          }
-        : jwtPayload,
-      { expiresIn: refreshExpiresIn }
-    );
+    const refreshToken = refreshEnabled
+      ? server.jwt.sign(
+          session
+            ? {
+                ...jwtPayload,
+                scope: AuthScope.Refresh,
+                ...session,
+                ...(tfa ? { tfa } : {})
+              }
+            : jwtPayload,
+          { expiresIn: refreshExpiresIn }
+        )
+      : '';
 
     logger.debug({ id: authUser.id }, 'Access tokens generated');
 

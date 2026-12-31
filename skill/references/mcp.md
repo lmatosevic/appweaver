@@ -48,7 +48,9 @@ authorization spec), the application acting as the authorization server:
 4. `POST /oauth/token` exchanges the code, then the refresh token, for the JWTs of the API login. A refresh token is
    used once, like on `POST /auth/refresh` (see [security](./security.md#token-lifetimes-and-refresh-rotation)): a
    replayed or revoked one, or one of a user who has to pass 2FA or enrol a method now, answers `invalid_grant`, and
-   the client authorizes again.
+   the client authorizes again. Without refresh tokens (`SECURITY_JWT_REFRESH_ENABLED=false`) the answer has no
+   `refresh_token`, the metadata lists the `authorization_code` grant alone and the `refresh_token` grant answers
+   `unsupported_grant_type`, so the client authorizes again when its access token expires.
 
 ```json
 {

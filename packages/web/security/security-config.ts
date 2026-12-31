@@ -218,6 +218,10 @@ export const jwtConfig = defineConfig(
     AUTO_GENERATE_KEYS: Type.Optional(Type.Boolean()),
     /** Access token lifetime, milliseconds or a duration string of whole seconds. Default: `'15m'`. */
     EXPIRES_IN: Duration({ default: '15m', minimum: 1000 }),
+    /** Issue refresh tokens. Without them a sign-in answers the access token alone (an empty `refreshToken`, a
+     * `refreshExpiresIn` of `0`), the refresh route and the session routes are left out and no session is kept, so
+     * a user signs in again when the access token expires. Default: `true`. */
+    REFRESH_ENABLED: Type.Boolean({ default: true }),
     /** Refresh token lifetime, milliseconds or a duration string of whole seconds. A refresh token is used once: the
      * refresh answers a new one, and a refresh token used again (beyond `refreshReuseGrace`) signs the user out
      * (`refreshReuseSignOut`). Without a session store (`security.sessionStore.provider: none`) keep it around 5

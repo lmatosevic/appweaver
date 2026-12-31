@@ -12,7 +12,8 @@ import { SessionService } from './session-service';
 
 /**
  * Registers the routes of the sessions of the signed-in user: their list, and ending one of them or all the others.
- * Left out without a session store (`security.sessionStore.provider: none`).
+ * Left out without a session store (`security.sessionStore.provider: none`) or without refresh tokens
+ * (`security.jwt.refreshEnabled`).
  *
  * @param {Server} server - The server to register the routes on.
  */

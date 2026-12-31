@@ -913,6 +913,10 @@ The routes of [security.md](./security.md#auth-routes).
 | `endSession(id, options?)`          | `DELETE /auth/sessions/{id}` | End a session, `current` for this one       |
 | `endOtherSessions(options?)`        | `DELETE /auth/sessions`      | End every session but this one              |
 
+A method whose route the API does not have is left out of the generated client: `refresh` without refresh tokens
+(`SECURITY_JWT_REFRESH_ENABLED=false`, whose `login` answers an empty `refreshToken`), and the three session methods
+without sessions.
+
 ```ts
 const session = await client.auth.login({
   email: 'user@example.com',
