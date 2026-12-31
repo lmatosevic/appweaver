@@ -1,4 +1,4 @@
-import { Database } from '@appweaver/common';
+import { Database, ErrorCode } from '@appweaver/common';
 import { define } from '@appweaver/core';
 import { DatabaseSessionStore } from '../../../security/store/database-session-store';
 import { resetContext } from '@appweaver/testing';
@@ -136,6 +136,16 @@ describe('database-session-store', () => {
         where: { id: 10, version: 4 },
         data: { state: { count: 3 } }
       });
+    });
+
+    test('fails once every attempt was written over, as in a transaction reading its snapshot again', async () => {
+      db.setResult('AuthSession', 'updateMany', { count: 0 });
+      const update = jest.fn(() => ({ count: 2 }));
+
+      await expect(store.update('sid-1', 60_000, update)).rejects.toMatchObject(
+        { code: ErrorCode.LockNotAcquired }
+      );
+      expect(update).toHaveBeenCalledTimes(20);
     });
 
     test('gives no state once a concurrent update ended the session', async () => {
