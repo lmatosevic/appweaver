@@ -2,6 +2,8 @@ import {
   Database,
   ErrorCode,
   LockError,
+  SessionInfo,
+  SessionOwner,
   SessionStore
 } from '@appweaver/common';
 import { inject } from '@appweaver/core';
@@ -18,14 +20,20 @@ export class DatabaseSessionStore extends SessionStore {
   public async start<T = any>(
     id: string,
     state: T,
-    ttl: number
+    ttl: number,
+    owner: SessionOwner
   ): Promise<void> {
+    // By the clock of the application, the one the logout of a user is timed by
+    const now = new Date();
     // The expired sessions are deleted by the `authSessions` maintenance job
     await this._db.client().authSession.create({
       data: {
         sid: id,
         state: state as any,
-        expiresAt: new Date(Date.now() + ttl)
+        userId: owner.userId,
+        label: owner.label?.slice(0, 200) ?? null,
+        createdAt: now,
+        expiresAt: new Date(now.getTime() + ttl)
       }
     });
   }
@@ -70,6 +78,45 @@ export class DatabaseSessionStore extends SessionStore {
       ErrorCode.LockNotAcquired,
       'Unable to update the session over its concurrent updates'
     );
+  }
+
+  public async list(userId: string): Promise<SessionInfo[]> {
+    const sessions = await this._db.client().authSession.findMany({
+      where: { userId, expiresAt: { gt: new Date() } },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      select: {
+        sid: true,
+        label: true,
+        createdAt: true,
+        updatedAt: true,
+        expiresAt: true
+      }
+    });
+    return sessions.map(({ sid, label, createdAt, updatedAt, expiresAt }) => ({
+      id: sid,
+      userId,
+      label,
+      createdAt,
+      usedAt: updatedAt,
+      expiresAt
+    }));
+  }
+
+  public async end(id: string, userId: string): Promise<boolean> {
+    const { count } = await this._db.client().authSession.deleteMany({
+      where: { sid: id, userId }
+    });
+    return count > 0;
+  }
+
+  public async endAll(userId: string, exceptId?: string): Promise<number> {
+    const { count } = await this._db.client().authSession.deleteMany({
+      where: {
+        userId,
+        ...(exceptId === undefined ? {} : { sid: { not: exceptId } })
+      }
+    });
+    return count;
   }
 
   /**

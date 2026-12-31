@@ -11,6 +11,7 @@ import {
   ACCOUNT_MODULE_TYPE,
   ACCOUNT_OPERATIONS,
   AUTH_MODULE_TYPE,
+  AUTH_OPERATION_PATHS,
   AUTH_OPERATIONS,
   CONFIG_FIELD,
   CONFIG_MODULE_FIELD,
@@ -664,7 +665,12 @@ function routeDetails(
       Record<string, HttpMethod>,
       Record<string, string>?
     ][] = [
-      ['auth', config.routePrefixes.auth, AUTH_OPERATIONS],
+      [
+        'auth',
+        config.routePrefixes.auth,
+        AUTH_OPERATIONS,
+        AUTH_OPERATION_PATHS
+      ],
       [
         'twoFactor',
         config.routePrefixes.twoFactor,

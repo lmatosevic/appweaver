@@ -76,11 +76,15 @@ The access token lives `SECURITY_JWT_EXPIRES_IN` (`15m`), the refresh token `SEC
 A refresh token carries an ID (`jti`) and the session it belongs to (`sid`), and is used once: `POST /auth/refresh`
 answers a new pair, and the session store keeps the IDs of the current refresh tokens of every session for the
 refresh lifetime (see [session store](#session-store)). The token a refresh replaced is
-accepted once more within 15 seconds, for a concurrent refresh (two tabs): it forks the session into two chains, and
-each new token goes on with its own, so both clients keep refreshing. A session keeps at most 10 chains, dropping the
-one refreshed least recently, and the chains whose token expired. Any other use of a replaced token means it was
-copied: the session ends, the user is signed out of every session
-(`logoutAt`) and the refresh answers `401 AUTH_REFRESH_TOKEN_REUSED`. A token of a session the store no longer
+still accepted for `SECURITY_JWT_REFRESH_REUSE_GRACE` (`15s`), for the refreshes concurrent with its own (the tabs of
+a browser sharing a cookie, a retry after a lost answer):
+each forks the session into a chain of its own, and each new token goes on with its chain, so every client keeps
+refreshing. A session keeps at most 10 chains, dropping the one refreshed least recently, and the chains whose token
+expired. Any later use of a replaced token means it was copied, by a thief or by the user, and the store cannot tell
+which of the two holds the current token: the session ends, the user is signed out of every session (`logoutAt`) and
+the refresh answers `401 AUTH_REFRESH_TOKEN_REUSED`. With `SECURITY_JWT_REFRESH_REUSE_SIGN_OUT=session` only the
+session of the token ends and the other devices of the user stay signed in, while the access token of the ended
+session, the one of a thief included, is accepted until it expires (`SECURITY_JWT_EXPIRES_IN`). A token of a session the store no longer
 holds (expired, evicted, or without `sid`) answers `401 AUTH_INVALID_TOKEN`, without a sign-out. A
 client keeps the last refresh token it received, and refreshes once at a time.
 
@@ -94,9 +98,10 @@ second, is refused.
 #### Session store
 
 The sessions are kept in the store set by `SECURITY_SESSION_STORE_PROVIDER`, each holding only token IDs, never a
-token:
+token, with the ID of its user and the user agent of the sign-in:
 
-- **`memory`**: stores the sessions with a TTL in the `Memory` provider, under `refresh:<sid>`. Selected by `auto`
+- **`memory`**: stores the sessions with a TTL in the `Memory` provider, under `refresh:<sid>`, and the session IDs
+  of every user under `refresh:user:<userId>`. Selected by `auto`
   with a `Memory` the instances share (`MEMORY_PROVIDER=redis`), and without a database. With the in-process memory
   the sessions are lost on a restart and not shared by the instances, so every user signs in again.
 - **`database`**: stores the sessions in the `AuthSession` model, so they outlive a restart and are shared by the
@@ -104,7 +109,8 @@ token:
   writes the session only over the version it read, and the `authSessions` maintenance job deletes the expired ones.
   The model is added to the schema only while this store may be selected (`auto` or `database`, or
   `database.keepTables` lists `AuthSession`) and the application has an auth model. It has no routes.
-- **`none`**: the refresh tokens are not tracked, so one is accepted until it expires.
+- **`none`**: the refresh tokens are not tracked, so one is accepted until it expires, and the session routes are
+  left out.
 
 `auto` is resolved in each environment, so a project on Redis in production and on the in-process memory in its tests
 keeps the `AuthSession` table for the latter: set `memory` to leave the table out. Switching the store adds or
@@ -113,6 +119,100 @@ stores: the users of the sessions left behind sign in again.
 
 After an upgrade to a version with this store, `weaver generate` adds the `AuthSession` model to a project with an
 auth model: create and apply its migration before the application starts, since a sign-in stores its session there.
+
+#### Sessions of a user
+
+Every sign-in starts a session (a browser, a desktop app, an MCP client), which a user lists and ends one by one:
+
+```
+GET    /auth/sessions        -> { sessions: [{ id, label, createdAt, usedAt, expiresAt, current }] }
+DELETE /auth/sessions/:id    -> 204, 404 for a session of someone else; `current` ends the one of the request
+DELETE /auth/sessions        -> 204, ends every session but the one of the request
+```
+
+`label` is the user agent of the sign-in, `usedAt` the last refresh, and `current` marks the session of the request,
+read from the `sid` of its access token. Ending a session refuses its refresh token at once, while its access token
+is accepted until it expires (`SECURITY_JWT_EXPIRES_IN`, `15m`): no request reads the session store but a refresh
+and these three routes, which answer the token of an ended session `401 AUTH_INVALID_TOKEN`, so it neither sees nor
+ends the others.
+`POST /auth/logout` signs the user out of every session, refusing every token at once (`logoutAt`), so a "sign out
+on this device" is `DELETE /auth/sessions/current` and a client dropping its tokens. A session started before
+the routes existed (a `memory` store upgraded in place) has no owner: it keeps refreshing and is not listed.
+
+In code, `SessionService` (`@appweaver/web`) has `list(authUser, currentId?)`, `end(authUser, id, currentId?)` and
+`endOthers(authUser, currentId?)`, i.e. for an admin route ending the sessions of another user (without a
+`currentId`, which is the session the request must still have), and
+`AuthService.logout(id)` ends them all.
+
+### Cookie sessions
+
+A browser application talking to the API directly can keep the tokens in `HttpOnly` cookies instead of reading them,
+so no script, its own or an injected one, ever holds a token. It is off by default and opt-in per request, so the
+bearer tokens of the other clients (mobile, servers, MCP) keep working beside it:
+
+```dotenv
+SECURITY_COOKIES_ENABLED=true
+```
+
+1. **Sign in** with the `x-auth-cookies: true` header on the request answering the tokens (`POST /auth/login`,
+   `/auth/exchange-token`, a wallet sign-in, any route answering the tokens of `AuthService`). The response sets the
+   cookies and its body carries no token: `accessToken` and `refreshToken` are empty strings, and `csrfToken` is set.
+2. **Send the cookies** with every request (`credentials: 'include'` of `fetch`). A request without credentials of
+   its own is authenticated by the cookie of the access token: an `Authorization` header, or an API key on a route
+   taking one, authenticates the request alone, whatever cookie the browser adds.
+3. **Send the CSRF token** in the `x-csrf-token` header (or `x-xsrf-token`) of every request that is not a `GET`,
+   `HEAD` or `OPTIONS`. Without it the request answers `403 AUTH_CSRF_INVALID`. The token is the `csrfToken` of the
+   tokens answered, also in their `x-csrf-token` response header and readable from the `XSRF-TOKEN` cookie by a
+   script on the site of the API (the default of axios and Angular).
+4. **Refresh** with `POST /auth/refresh` and no header: the cookie of the refresh token authenticates it, and the
+   response replaces the cookies and answers the `csrfToken` of the session again. It takes no CSRF token, so a
+   frontend that lost its CSRF token on a reload gets it by refreshing.
+5. **Sign out** with `POST /auth/logout` (every session) or `DELETE /auth/sessions/current` (this one), which remove
+   the cookies.
+
+| Cookie          | Holds         | Attributes                                          |
+| --------------- | ------------- | --------------------------------------------------- |
+| `access_token`  | Access token  | `HttpOnly`, `Path=/`, kept for the refresh lifetime |
+| `refresh_token` | Refresh token | `HttpOnly`, `Path=<security.routePrefix>/refresh`   |
+| `XSRF-TOKEN`    | CSRF token    | Readable by scripts, `Path=/`                       |
+
+With `APP_HOSTNAME` on HTTPS the cookies are `Secure` and prefixed `__Host-` (`__Host-access_token`,
+`__Host-refresh_token`), which a browser takes from this host alone: no other host of the domain and no plain HTTP
+response plants tokens of its own, i.e. to have a user work in the account of someone else. A `__Host-` cookie is
+sent on every path, so the refresh cookie has `Path=/` there and is read on the refresh route alone. With
+`SECURITY_COOKIES_DOMAIN` the hosts of the domain share the cookies, and are trusted to set them: the prefix is
+`__Secure-`, and the refresh cookie keeps the path of its route. That path follows the path of `APP_HOSTNAME`
+(`https://example.com/api` gives `/api/auth/refresh`), for an API a proxy serves under a prefix.
+
+**CSRF**: the CSRF token is a claim of both tokens (`csrf`), new with every sign-in and kept by the refreshes of its
+session, so the tabs of a browser go on with the one they hold. The header is compared with the claim of the token
+of the cookie, never with a cookie, so a sibling subdomain setting a cookie gains nothing. A request with a bearer
+token needs no CSRF token: another site cannot set the `Authorization` header.
+
+**Where the frontend is**:
+
+| Frontend                                         | Configuration                                                                           |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Same origin as the API, or proxied under it      | The defaults (`SECURITY_COOKIES_SAME_SITE=lax`)                                         |
+| Another subdomain (`app.` and `api.example.com`) | The defaults, with the origin of the frontend in `CORS_ORIGIN`                          |
+| Another site                                     | `SECURITY_COOKIES_SAME_SITE=none`, `APP_HOSTNAME` on HTTPS, its origin in `CORS_ORIGIN` |
+
+A frontend on another origin needs its origin listed in `CORS_ORIGIN`: a browser refuses the answer of a request
+with cookies to an API allowing any origin (`*`). A `*` stands for no method and no header of such a request either,
+so once the cookies are enabled the API answers what the `*` of `CORS_METHODS`, `CORS_ALLOWED_HEADERS` and
+`CORS_EXPOSED_HEADERS` means by name: the methods, the headers a preflight asks for, and the response headers a
+client reads (`x-csrf-token`, `content-disposition`, `etag`, `retry-after`, `x-ratelimit-*`). A list configured
+instead is kept, with `x-auth-cookies`, `x-csrf-token` and `x-xsrf-token` allowed beside it; a response header of
+your own read by the frontend goes into `CORS_EXPOSED_HEADERS`. The application
+fails to start with `SECURITY_COOKIES_SAME_SITE=none` while `APP_HOSTNAME` is not on HTTPS.
+
+The realtime connections need nothing more: `POST /realtime/ticket` and the action calls over HTTP are authenticated
+by the cookie like any request, and the WebSocket and the event stream by their ticket, never by a cookie. The MCP
+endpoint reads no cookie.
+
+A custom route answering the tokens of `AuthService.generateAuthTokens` or `signIn` at the top level of its body gets
+the same cookies. The device token of a trusted device (`rememberDevice`) stays in the body. With the generated
+client, `auth: { cookies: true }` does steps 1 to 3 (see [client](./client.md#authentication)).
 
 ### Token types and scopes
 
@@ -131,7 +231,9 @@ auth model: create and apply its migration before the application starts, since 
   "username": "User email (e.g. admin@example.com)",
   "sub": "User ID (e.g. 123)",
   "iat": "Issued at, in seconds (e.g. 1774623924)",
-  "exp": "Expiration, in seconds (e.g. 1777215924)"
+  "exp": "Expiration, in seconds (e.g. 1777215924)",
+  "sid": "Session of the tokens of the auth and refresh scopes (e.g. 0198f3a2-6c1e-7b44-9d2a-5a4f3c2b1e0d)",
+  "csrf": "CSRF token of the tokens, with security.cookies (e.g. p3Xw9c1Zk7Qe5Tn2Rb8Yd0Lm)"
 }
 ```
 
@@ -139,7 +241,8 @@ auth model: create and apply its migration before the application starts, since 
 
 On every authenticated request, the server:
 
-1. Verifies the JWT signature
+1. Verifies the JWT signature of the bearer token, or of the token of the cookie with
+   [`security.cookies`](#cookie-sessions), then with its CSRF token on a changing request
 2. Loads the user by `sub` (user ID), from the cache when possible. Every update or delete of the auth user, through
    the auth service (logout, password change or reset) or the resource routes, evicts the cached user regardless of
    the cache invalidation strategy
@@ -153,14 +256,17 @@ The auth routes are at `security.routePrefix` (`/auth`) and the account routes a
 (`/auth/account`), never under the `server.apiPrefix` (`/api`) of the resource routes: a test signs in with
 `POST /auth/login` and `{ username, password }`, not `/api/auth/login`.
 
-| Method | Path                    | Auth                | Description                                                                                                 |
-| ------ | ----------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `POST` | `/auth/login`           | Public              | Login with email and password. Returns access + refresh tokens. Rate limited: 12/min per IP, shared.        |
-| `POST` | `/auth/refresh`         | JWT (Refresh scope) | Exchange a refresh token for a new access token. Rate limited: 12/window.                                   |
-| `POST` | `/auth/logout`          | JWT                 | Logout. Sets `logoutAt` timestamp to invalidate all existing tokens.                                        |
-| `GET`  | `/auth/me`              | JWT                 | Get the current authenticated user's profile.                                                               |
-| `POST` | `/auth/change-password` | Any                 | Change password. Requires current password + new password. Invalidates all tokens. Rate limited: 12/window. |
-| `POST` | `/auth/exchange-token`  | Public              | Exchange a one-time token (OTT), with its `codeVerifier` when issued for one, for the JWTs. 12/window.      |
+| Method   | Path                    | Auth                | Description                                                                                                 |
+| -------- | ----------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/auth/login`           | Public              | Login with email and password. Returns access + refresh tokens. Rate limited: 12/min per IP, shared.        |
+| `POST`   | `/auth/refresh`         | JWT (Refresh scope) | Exchange a refresh token for a new access token. Rate limited: 12/window.                                   |
+| `POST`   | `/auth/logout`          | JWT                 | Logout. Sets `logoutAt` timestamp to invalidate all existing tokens.                                        |
+| `GET`    | `/auth/me`              | JWT                 | Get the current authenticated user's profile.                                                               |
+| `GET`    | `/auth/sessions`        | JWT                 | List the sessions of the user, see [sessions of a user](#sessions-of-a-user).                               |
+| `DELETE` | `/auth/sessions/:id`    | JWT                 | End a session, `current` for the one of the request.                                                        |
+| `DELETE` | `/auth/sessions`        | JWT                 | End every session but the one of the request.                                                               |
+| `POST`   | `/auth/change-password` | Any                 | Change password. Requires current password + new password. Invalidates all tokens. Rate limited: 12/window. |
+| `POST`   | `/auth/exchange-token`  | Public              | Exchange a one-time token (OTT), with its `codeVerifier` when issued for one, for the JWTs. 12/window.      |
 
 The routes taking a password (`/auth/change-password`, `/auth/exchange-token`) have a secure rate limit: while its
 store fails (Redis down), they answer `503` `MEMORY_UNAVAILABLE` instead of letting the requests through, unless

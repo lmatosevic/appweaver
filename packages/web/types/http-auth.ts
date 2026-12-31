@@ -17,7 +17,7 @@ export type JwtPayload = {
   exp?: number;
   /** The ID of a refresh token, used once */
   jti?: string;
-  /** The session of a refresh token, whose current token ID the `SessionStore` keeps */
+  /** The session of the tokens of the `auth` scope, whose current refresh token ID the `SessionStore` keeps */
   sid?: string;
   /** Set on a refresh token issued while the user had to pass 2FA, so a refresh keeps the session out of a challenge */
   tfa?: boolean;
@@ -25,6 +25,8 @@ export type JwtPayload = {
   aud?: string;
   /** The time the token was issued, in milliseconds, compared with the last logout of the user */
   iatMs?: number;
+  /** The CSRF token of the tokens, with `security.cookies`: a changing request authenticated by a cookie sends it */
+  csrf?: string;
 };
 
 export type AuthTokens = {
@@ -42,6 +44,8 @@ export type AuthTokens = {
   deviceToken?: string;
   /** The time the device token stays valid, in seconds. */
   deviceTokenExpiresIn?: number;
+  /** The CSRF token of the tokens set as cookies (`security.cookies`), which then come as empty strings. */
+  csrfToken?: string;
 };
 
 export type OneTimeTokenData = {

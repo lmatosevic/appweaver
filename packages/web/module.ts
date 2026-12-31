@@ -6,6 +6,7 @@ import {
 } from './health/health-check-config';
 import {
   accountConfig,
+  authCookiesConfig,
   authPagesConfig,
   basicAuthConfig,
   jwtConfig,
@@ -62,6 +63,7 @@ export default defineModule({
     apiKeyRoutesConfig,
     basicAuthConfig,
     jwtConfig,
+    authCookiesConfig,
     oauth2Config,
     oauth2GoogleConfig,
     oauth2FacebookConfig,
@@ -82,6 +84,7 @@ export default defineModule({
       load: () => import('./security/two-factor/trusted-device-service'),
       requires: [Database]
     },
+    { load: () => import('./security/session/session-service') },
     { load: () => import('./security/auth-service'), requires: [Database] },
     {
       load: () => import('./security/two-factor/two-factor-service'),

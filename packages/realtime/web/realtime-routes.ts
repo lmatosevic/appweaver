@@ -21,6 +21,7 @@ import {
   registerPlugin,
   registerRoute,
   authErrorCodes,
+  hasJwtAuth,
   registerSpecExtension,
   Router,
   toProblem
@@ -253,8 +254,8 @@ export function registerRealtimeRoutes(): void {
 }
 
 /**
- * Authenticates a request carrying credentials, a bearer or basic `Authorization` header or an API key, and leaves a
- * request without any anonymous, refused unless `realtime.anonymousEnabled`.
+ * Authenticates a request carrying credentials, a bearer or basic `Authorization` header, an API key or the cookie
+ * of a token, and leaves a request without any anonymous, refused unless `realtime.anonymousEnabled`.
  */
 function optionalAuthentication(
   this: FastifyInstance,
@@ -266,7 +267,8 @@ function optionalAuthentication(
     ? request.headers[apiKeyConfig.HEADER_NAME.toLowerCase()]
     : undefined;
 
-  if (request.headers.authorization || apiKeyHeader) {
+  // The cookie of a token too (`security.cookies`), which a call, a POST, is only accepted with its CSRF token
+  if (request.headers.authorization || apiKeyHeader || hasJwtAuth(request)) {
     const { authenticate } = this as unknown as {
       authenticate: () => unknown;
     };

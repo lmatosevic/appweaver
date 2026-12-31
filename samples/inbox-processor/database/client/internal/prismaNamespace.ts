@@ -1321,6 +1321,8 @@ export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof User
 export const AuthSessionScalarFieldEnum = {
   id: 'id',
   sid: 'sid',
+  userId: 'userId',
+  label: 'label',
   state: 'state',
   version: 'version',
   expiresAt: 'expiresAt',

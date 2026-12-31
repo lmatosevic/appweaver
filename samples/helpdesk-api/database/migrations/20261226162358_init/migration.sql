@@ -171,6 +171,8 @@ CREATE TABLE `ApiKey` (
 CREATE TABLE `AuthSession` (
     `id` INTEGER NOT NULL AUTO_INCREMENT,
     `sid` VARCHAR(64) NOT NULL,
+    `userId` VARCHAR(64) NOT NULL,
+    `label` VARCHAR(200) NULL,
     `state` JSON NOT NULL,
     `version` INTEGER NOT NULL DEFAULT 0,
     `expiresAt` DATETIME(3) NOT NULL,
@@ -179,6 +181,7 @@ CREATE TABLE `AuthSession` (
 
     UNIQUE INDEX `AuthSession_sid_key`(`sid`),
     INDEX `AuthSession_expiresAt_idx`(`expiresAt`),
+    INDEX `AuthSession_userId_idx`(`userId`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 

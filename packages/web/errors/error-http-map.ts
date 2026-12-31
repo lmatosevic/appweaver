@@ -152,6 +152,10 @@ export const errorHttpMap: { readonly [C in ErrorCode]: ErrorHttpMapping } = {
     status: 403,
     title: 'Token scope forbidden'
   },
+  [ErrorCode.AuthCsrfInvalid]: {
+    status: 403,
+    title: 'CSRF token missing or invalid'
+  },
   [ErrorCode.AuthUserNotFound]: {
     status: 400,
     title: 'User not found or disabled'

@@ -1404,9 +1404,67 @@ describe('auth-service', () => {
         jti: expect.any(String),
         sid: expect.any(String)
       });
-      await expect(memory.get(`refresh:${payload.sid}`)).resolves.toEqual({
-        branches: [{ jti: payload.jti, issuedAt: expect.any(Number) }]
-      });
+      await expect(memory.get(`refresh:${payload.sid}`)).resolves.toMatchObject(
+        {
+          state: {
+            branches: [{ jti: payload.jti, issuedAt: expect.any(Number) }]
+          },
+          userId: '1',
+          label: null
+        }
+      );
+    });
+
+    test('gives both tokens one CSRF token with the cookies enabled alone', async () => {
+      await service.generateAuthTokens(user());
+      expect(signedTokens.slice(-2).map(({ payload }) => payload.csrf)).toEqual(
+        [undefined, undefined]
+      );
+
+      configOverrides.SECURITY_COOKIES_ENABLED = true;
+      await service.generateAuthTokens(user());
+      const [access, refresh] = signedTokens.slice(-2);
+      expect(access.payload.csrf).toMatch(/^[\w-]{24}$/);
+      expect(refresh.payload.csrf).toBe(access.payload.csrf);
+
+      // Kept by a refresh, so the other tabs of the browser go on with the token they hold
+      await service.refreshTokens(user(), refresh.payload);
+      expect(signedTokens.slice(-2).map(({ payload }) => payload.csrf)).toEqual(
+        [access.payload.csrf, access.payload.csrf]
+      );
+      delete configOverrides.SECURITY_COOKIES_ENABLED;
+    });
+
+    test('names the session in the access token, and its device in the session', async () => {
+      await service.generateAuthTokens(
+        user(),
+        AuthScope.Auth,
+        AuthSource.Password,
+        undefined,
+        'F'.repeat(300)
+      );
+      const [access, refresh] = signedTokens.slice(-2);
+
+      expect(access.payload.scope).toBe(AuthScope.Auth);
+      expect(access.payload.sid).toBe(refresh.payload.sid);
+      expect(access.payload.jti).toBeUndefined();
+      const sessions = await inject(SessionStore).list('1');
+      expect(sessions).toEqual([
+        expect.objectContaining({
+          id: refresh.payload.sid,
+          label: 'F'.repeat(200)
+        })
+      ]);
+    });
+
+    test('ends the sessions of a user who is logged out', async () => {
+      await signIn();
+      await signIn();
+      expect(await inject(SessionStore).list('1')).toHaveLength(2);
+
+      await service.logout(1);
+
+      expect(await inject(SessionStore).list('1')).toEqual([]);
     });
 
     test('replaces the refresh token of the session, signing out on a later use of the replaced one', async () => {
@@ -1449,23 +1507,74 @@ describe('auth-service', () => {
       );
     });
 
-    test('accepts the replaced token once more for a concurrent refresh', async () => {
+    test('accepts the replaced token for the refreshes concurrent with its own, as of the tabs of a browser', async () => {
       const first = await signIn();
+      const now = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
 
-      const [one, two] = await Promise.all([
+      const tokens = await Promise.all([
+        service.refreshTokens(user(), first),
         service.refreshTokens(user(), first),
         service.refreshTokens(user(), first)
       ]);
 
-      expect(one.refreshToken).not.toBe(two.refreshToken);
+      expect(new Set(tokens.map(({ refreshToken }) => refreshToken)).size).toBe(
+        3
+      );
       expect(authUserService.update).not.toHaveBeenCalled();
-      // Either new token continues the session
+      // Any new token continues the session
       await expect(
         service.refreshTokens(user(), refreshPayload())
       ).resolves.toBeDefined();
+
+      // Past the grace the replaced token was copied
+      clock.mockReturnValue(now + 15_000);
       await expect(service.refreshTokens(user(), first)).rejects.toMatchObject(
         reused
       );
+    });
+
+    test('ends the session of a reused token alone when configured, the other sessions of the user going on', async () => {
+      configOverrides.SECURITY_JWT_REFRESH_REUSE_SIGN_OUT = 'session';
+      const other = await signIn();
+      const first = await signIn();
+      const now = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+      await service.refreshTokens(user(), first);
+      const second = refreshPayload();
+
+      clock.mockReturnValue(now + 16_000);
+      await expect(service.refreshTokens(user(), first)).rejects.toMatchObject(
+        reused
+      );
+
+      expect(authUserService.update).not.toHaveBeenCalled();
+      await expect(memory.has(`refresh:${first.sid}`)).resolves.toBe(false);
+      await expect(service.refreshTokens(user(), second)).rejects.toMatchObject(
+        { code: ErrorCode.AuthInvalidToken }
+      );
+      await expect(service.refreshTokens(user(), other)).resolves.toBeDefined();
+      delete configOverrides.SECURITY_JWT_REFRESH_REUSE_SIGN_OUT;
+    });
+
+    test('accepts the replaced token for the configured time, and not at all with none', async () => {
+      const now = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+      configOverrides.SECURITY_JWT_REFRESH_REUSE_GRACE = 60_000;
+      const first = await signIn();
+      await service.refreshTokens(user(), first);
+
+      clock.mockReturnValue(now + 59_999);
+      await expect(service.refreshTokens(user(), first)).resolves.toBeDefined();
+      expect(authUserService.update).not.toHaveBeenCalled();
+
+      configOverrides.SECURITY_JWT_REFRESH_REUSE_GRACE = 0;
+      const second = await signIn();
+      await service.refreshTokens(user(), second);
+      await expect(service.refreshTokens(user(), second)).rejects.toMatchObject(
+        reused
+      );
+      delete configOverrides.SECURITY_JWT_REFRESH_REUSE_GRACE;
     });
 
     test('continues both chains of a concurrent refresh, each signing out on a reuse of its replaced token', async () => {
@@ -1499,7 +1608,7 @@ describe('auth-service', () => {
       const now = Date.now();
       const spy = jest.spyOn(Date, 'now').mockReturnValue(now);
 
-      // Every refresh with a current token is forked once with the token it replaced
+      // Every refresh with a current token is forked with the token it replaced
       let current = first;
       for (let i = 0; i < 11; i++) {
         spy.mockReturnValue(now + i * 1000);
@@ -1509,8 +1618,9 @@ describe('auth-service', () => {
         current = next;
       }
       const branches = async () =>
-        (await memory.get<{ branches: unknown[] }>(`refresh:${first.sid}`))!
-          .branches;
+        (await memory.get<{ state: { branches: unknown[] } }>(
+          `refresh:${first.sid}`
+        ))!.state.branches;
       expect(await branches()).toHaveLength(10);
 
       // The two chains of the last fork outlive the others
@@ -1593,9 +1703,13 @@ describe('auth-service', () => {
       await expect(service.refreshTokens(user(), payload)).rejects.toThrow(
         'Server instance not initialized'
       );
-      await expect(memory.get(`refresh:${payload.sid}`)).resolves.toEqual({
-        branches: [{ jti: payload.jti, issuedAt: expect.any(Number) }]
-      });
+      await expect(memory.get(`refresh:${payload.sid}`)).resolves.toMatchObject(
+        {
+          state: {
+            branches: [{ jti: payload.jti, issuedAt: expect.any(Number) }]
+          }
+        }
+      );
     });
 
     test('refreshes without tracking the tokens without a session store', async () => {

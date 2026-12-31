@@ -19,6 +19,17 @@ export default shouldCreateModel
           maxLength: 64,
           unique: true
         },
+        // The ID of the user as a string, whatever the type of the IDs of the auth model
+        userId: {
+          type: 'string',
+          maxLength: 64
+        },
+        // From the user agent of the sign-in, only to tell the sessions apart in their list
+        label: {
+          type: 'string',
+          maxLength: 200,
+          required: false
+        },
         state: {
           type: 'json'
         },
@@ -31,7 +42,7 @@ export default shouldCreateModel
           type: 'dateTime'
         }
       },
-      // Deleting the expired sessions filters by the expiration
-      index: [['expiresAt']]
+      // Deleting the expired sessions filters by the expiration, their list by the user
+      index: [['expiresAt'], ['userId']]
     })
   : undefined;

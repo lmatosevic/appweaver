@@ -152,4 +152,47 @@ describe('auth-client', () => {
       });
     });
   });
+
+  describe('listSessions', () => {
+    test('gets the sessions of the user', async () => {
+      const { stub, auth } = createAuth({ sessions: [] });
+
+      await expect(auth.listSessions()).resolves.toEqual({ sessions: [] });
+
+      expect(stub.lastCall()).toMatchObject({
+        method: 'get',
+        path: '/auth/sessions'
+      });
+    });
+  });
+
+  describe('endSession', () => {
+    test('deletes a session by its id, keeping the other parameters', async () => {
+      const { stub, auth } = createAuth();
+
+      await auth.endSession('current', { params: { query: { a: 1 } } });
+
+      expect(stub.lastCall()).toMatchObject({
+        method: 'delete',
+        path: '/auth/sessions/{id}',
+        params: { params: { path: { id: 'current' }, query: { a: 1 } } }
+      });
+
+      await auth.endSession('sid-1');
+      expect(stub.lastCall().params.params).toEqual({ path: { id: 'sid-1' } });
+    });
+  });
+
+  describe('endOtherSessions', () => {
+    test('deletes the sessions path', async () => {
+      const { stub, auth } = createAuth();
+
+      await auth.endOtherSessions();
+
+      expect(stub.lastCall()).toMatchObject({
+        method: 'delete',
+        path: '/auth/sessions'
+      });
+    });
+  });
 });

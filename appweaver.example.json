@@ -233,7 +233,14 @@
         "privateKeyPath": "./storage/__keys__/private.key",
         "autoGenerateKeys": false,
         "expiresIn": "15m",
-        "refreshExpiresIn": "30d"
+        "refreshExpiresIn": "30d",
+        "refreshReuseGrace": "15s",
+        "refreshReuseSignOut": "all"
+      },
+      "cookies": {
+        "enabled": false,
+        "sameSite": "lax",
+        "domain": "example.com"
       },
       "oauth2": {
         "stateTtl": 600000,

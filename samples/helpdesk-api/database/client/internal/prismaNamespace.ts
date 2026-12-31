@@ -2141,6 +2141,8 @@ export type ApiKeyScalarFieldEnum = (typeof ApiKeyScalarFieldEnum)[keyof typeof 
 export const AuthSessionScalarFieldEnum = {
   id: 'id',
   sid: 'sid',
+  userId: 'userId',
+  label: 'label',
   state: 'state',
   version: 'version',
   expiresAt: 'expiresAt',
@@ -2481,7 +2483,9 @@ export type QueryMode = (typeof QueryMode)[keyof typeof QueryMode]
 
 
 export const AuthSessionOrderByRelevanceFieldEnum = {
-  sid: 'sid'
+  sid: 'sid',
+  userId: 'userId',
+  label: 'label'
 } as const
 
 export type AuthSessionOrderByRelevanceFieldEnum = (typeof AuthSessionOrderByRelevanceFieldEnum)[keyof typeof AuthSessionOrderByRelevanceFieldEnum]

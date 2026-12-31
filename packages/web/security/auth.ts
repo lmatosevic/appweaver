@@ -20,13 +20,14 @@ import { apiKeyConfig } from '@appweaver/data';
 import { Server } from '../types/server';
 import { authRoutes, registerExchangeTokenRoute } from './auth-routes';
 import { accountRoutes } from './account';
+import { sessionRoutes } from './session';
 import { twoFactorRoutes } from './two-factor';
 import { authPageRoutes } from './pages/auth-page-routes';
 import { recaptcha } from './recaptcha';
 import { turnstile } from './turnstile';
 import { basicAuth, hasBasicAuth } from './basic';
 import { apiKeyAuth, hasApiKey } from './api-key';
-import { hasBearerAuth, jwtAuth } from './jwt';
+import { hasJwtAuth, jwtAuth } from './jwt';
 import { currentAuthUser, setAuthContext } from '@appweaver/core';
 import { actInHeaderTenant } from './acting-tenant';
 import * as oauth2Plugins from './oauth2';
@@ -75,6 +76,10 @@ export default fastifyPlugin((server: Server) => {
 
   server.register(authRoutes, { prefix: securityConfig.ROUTE_PREFIX });
 
+  server.register(sessionRoutes, {
+    prefix: `${securityConfig.ROUTE_PREFIX.replace(/\/$/, '')}/sessions`
+  });
+
   server.register(accountRoutes, {
     prefix: accountConfig.ROUTE_PREFIX
   });
@@ -113,10 +118,22 @@ export default fastifyPlugin((server: Server) => {
     // the request contains credentials matching its authentication flow; otherwise,
     // it is skipped. At least one handler must succeed for the request to be
     // authenticated; if all handlers are skipped, a 401 error is returned
-    for (const authType of authTypes ?? Object.values(AuthType)) {
+    const types = authTypes ?? Object.values(AuthType);
+    // A request with an API key is authenticated by it, never by the cookie its browser adds
+    const byApiKey = (req: FastifyRequest) =>
+      apiKeyConfig.ENABLED &&
+      types.includes(AuthType.ApiKey) &&
+      hasApiKey(req) &&
+      !req.headers.authorization;
+    for (const authType of types) {
       switch (authType) {
         case AuthType.Jwt:
-          authHandlers.push(optionalHandler(hasBearerAuth, authenticateJWT));
+          authHandlers.push(
+            optionalHandler(
+              (req) => hasJwtAuth(req) && !byApiKey(req),
+              authenticateJWT
+            )
+          );
           break;
         case AuthType.ApiKey:
           if (apiKeyConfig.ENABLED) {
@@ -161,7 +178,7 @@ export default fastifyPlugin((server: Server) => {
   server.decorate('authenticateOptional', (authTypes?: AuthType[]) => {
     const hook = authenticate(authTypes);
     return async (req: FastifyRequest, reply: FastifyReply) => {
-      if (!hasBearerAuth(req) && !hasApiKey(req) && !hasBasicAuth(req)) {
+      if (!hasJwtAuth(req) && !hasApiKey(req) && !hasBasicAuth(req)) {
         return;
       }
       try {

@@ -18,7 +18,11 @@ import {
   SessionStore,
   uncapitalize
 } from '@appweaver/common';
-import { jwtConfig, securityConfig } from './security-config';
+import {
+  authCookiesConfig,
+  jwtConfig,
+  securityConfig
+} from './security-config';
 import {
   passwordConfig,
   checkPassword,
@@ -81,17 +85,12 @@ type RefreshBranch = {
   issuedAt: number;
   /** The ID of the token the current one replaced */
   previous?: string;
-  /** Set once a concurrent refresh with the previous token forked the chain, which it does once */
-  forked?: boolean;
 };
 
 /** The refresh tokens of a session, kept in the `SessionStore` under its `sid`. */
 type RefreshSession = {
   branches: RefreshBranch[];
 };
-
-/** The time the replaced refresh token of a session is still accepted once, for a concurrent refresh. */
-const REFRESH_REUSE_GRACE = 15_000;
 
 /** The most chains a session keeps, the one rotated least recently dropped beyond them. */
 const REFRESH_MAX_BRANCHES = 10;
@@ -236,6 +235,11 @@ export class AuthService {
     // a token revoked by a logout, cannot read the previous state
     await this.evictCachedUsers(authUser);
 
+    // The tokens issued before the logout are refused, so their sessions are no longer listed
+    if (data.logoutAt) {
+      await inject(SessionStore, false)?.endAll(String(id));
+    }
+
     return authUser;
   }
 
@@ -295,6 +299,7 @@ export class AuthService {
    * @param {AuthUser} authUser - The authenticated user object containing user details.
    * @param {string} currentPassword - The current password of the authenticated user.
    * @param {string} newPassword - The new password to be set for the authenticated user.
+   * @param {string} [label] - The label of the device, i.e. its user agent, of the session the new tokens start.
    * @return {Promise<AuthTokens>} A promise that resolves to the new authentication tokens after the password is
    * successfully changed, signing out the other sessions and forgetting the trusted devices, of the `auth` scope and the source of the current session, since the user passed 2FA to
    * call it.
@@ -303,7 +308,8 @@ export class AuthService {
   public async changePassword(
     authUser: AuthUser,
     currentPassword: string,
-    newPassword: string
+    newPassword: string,
+    label?: string
   ): Promise<AuthTokens> {
     if (!passwordConfig.ENABLED) {
       throw new AuthError(
@@ -340,7 +346,9 @@ export class AuthService {
     return this.generateAuthTokens(
       authUser,
       AuthScope.Auth,
-      currentAuthSource() ?? AuthSource.Password
+      currentAuthSource() ?? AuthSource.Password,
+      undefined,
+      label
     );
   }
 
@@ -555,7 +563,9 @@ export class AuthService {
     const tokens = await this.generateAuthTokens(
       authUser,
       AuthScope.Auth,
-      authSource
+      authSource,
+      undefined,
+      device.label
     );
     return rememberDevice && this._trustedDevices.enabled()
       ? {
@@ -671,6 +681,8 @@ export class AuthService {
    * @param {AuthSource} [source=AuthSource.Password] - The authentication source used to generate access tokens.
    * @param {string} [audience] - The URL of the only route the tokens are for, i.e. the MCP endpoint, kept by the
    * tokens they are refreshed into. Any route without one.
+   * @param {string} [label] - The label of the device the session is started on, i.e. its user agent, shown in the
+   * list of the sessions of the user.
    * @return {Promise<AuthTokens>} A promise that resolves to an object containing the generated authentication tokens:
    *                                - `accessToken` (string): The access token for API access.
    *                                - `refreshToken` (string): The refresh token for acquiring new access tokens.
@@ -683,7 +695,8 @@ export class AuthService {
     authUser: AuthUser,
     scope: AuthScope = AuthScope.Auth,
     source: AuthSource = AuthSource.Password,
-    audience?: string
+    audience?: string,
+    label?: string
   ): Promise<AuthTokens> {
     const { tokens, session } = this.signTokens(authUser, scope, source, {
       aud: audience
@@ -694,7 +707,8 @@ export class AuthService {
       await store.start<RefreshSession>(
         session.sid,
         { branches: [{ jti: session.jti, issuedAt: Date.now() }] },
-        jwtConfig.REFRESH_EXPIRES_IN
+        jwtConfig.REFRESH_EXPIRES_IN,
+        { userId: String(authUser.id), label: label?.slice(0, 200) }
       );
     }
 
@@ -734,7 +748,12 @@ export class AuthService {
       authUser,
       scope,
       payload.source,
-      { sid: payload.sid, tfa: payload.tfa, aud: payload.aud }
+      {
+        sid: payload.sid,
+        tfa: payload.tfa,
+        aud: payload.aud,
+        csrf: payload.csrf
+      }
     );
     await this.rotateRefreshSession(payload, session?.jti);
 
@@ -804,18 +823,26 @@ export class AuthService {
         const tokens = await this.generateAuthTokens(
           authUser,
           AuthScope.Auth,
-          authSource
+          authSource,
+          undefined,
+          device.label
         );
         return { ...tokens, ...used };
       }
     }
-    return this.generateAuthTokens(authUser, scope, authSource);
+    return this.generateAuthTokens(
+      authUser,
+      scope,
+      authSource,
+      undefined,
+      device.label
+    );
   }
 
   /**
-   * Signs the tokens of a user. The refresh token of the `auth` scope carries an ID and a session, a new one unless
-   * given, and whether the user had to pass 2FA, which the tokens of the `twoFactor` and `enroll` scopes do not need,
-   * since they are never refreshed into the `auth` scope.
+   * Signs the tokens of a user. The tokens of the `auth` scope carry their session, a new one unless given, and its
+   * refresh token an ID and whether the user had to pass 2FA, which the tokens of the `twoFactor` and `enroll` scopes
+   * do not need, since they are never refreshed into the `auth` scope.
    *
    * @internal
    */
@@ -823,7 +850,7 @@ export class AuthService {
     authUser: AuthUser,
     scope: AuthScope,
     source: AuthSource,
-    refresh: { sid?: string; tfa?: boolean; aud?: string } = {}
+    refresh: { sid?: string; tfa?: boolean; aud?: string; csrf?: string } = {}
   ): { tokens: AuthTokens; session?: { sid: string; jti: string } } {
     const server = injectCreated<HttpServer>('HttpServer')?.instance;
     if (!server) {
@@ -839,7 +866,12 @@ export class AuthService {
       username: authUser.email,
       sub: authUser.id,
       iatMs: Date.now(),
-      ...(refresh.aud ? { aud: refresh.aud } : {})
+      ...(refresh.aud ? { aud: refresh.aud } : {}),
+      // Of both tokens, so the one of a cookie is only accepted with it (see `acceptCookieToken`), and of every
+      // token of a session, so a refresh in one tab of a browser leaves the token the others hold valid
+      ...(authCookiesConfig.ENABLED
+        ? { csrf: refresh.csrf ?? randomBytes(18).toString('base64url') }
+        : {})
     };
 
     // A token of the twoFactor or enroll scope is never refreshed into the auth scope, so its refresh token keeps its
@@ -860,8 +892,12 @@ export class AuthService {
       refresh.tfa === true ||
       this.signInScope(authUser) === AuthScope.TwoFactor;
 
-    // The signer sets the `iat` claim, in seconds like the expiration
-    const accessToken = server.jwt.sign(jwtPayload, { expiresIn });
+    // The signer sets the `iat` claim, in seconds like the expiration. The access token names its session, so a
+    // request knows which one of the list it is
+    const accessToken = server.jwt.sign(
+      session ? { ...jwtPayload, sid: session.sid } : jwtPayload,
+      { expiresIn }
+    );
     const refreshToken = server.jwt.sign(
       session
         ? {
@@ -904,9 +940,11 @@ export class AuthService {
 
   /**
    * Uses the refresh token of a session, replacing it with the token of the given ID in its chain, or ending the
-   * session without one. A token its chain replaced is accepted once more within {@link REFRESH_REUSE_GRACE}, for a
-   * concurrent refresh, forking a chain of its own, so two clients holding the tokens of the two refreshes both go on.
-   * Any other token of the session was copied, so the session ends and the user is signed out of every session. The
+   * session without one. A token its chain replaced is still accepted within `security.jwt.refreshReuseGrace`, for the
+   * refreshes concurrent with its own (the tabs of a browser sharing a cookie), each forking a chain of its own, so
+   * the clients holding the tokens of those refreshes all go on.
+   * Any other token of the session was copied, so the session ends, and the user is signed out of every session
+   * unless `security.jwt.refreshReuseSignOut` is `session`. The
    * chains whose token expired are dropped, and the one rotated least recently beyond {@link REFRESH_MAX_BRANCHES}.
    * Without a `SessionStore` the tokens are not tracked.
    *
@@ -941,12 +979,11 @@ export class AuthService {
           ? { jti: nextJti, issuedAt: now, previous: payload.jti }
           : undefined;
         const current = branches.findIndex(({ jti }) => jti === payload.jti);
-        // The chain the token was just replaced in, unless a concurrent refresh forked it already
-        const replacedIn = branches.findIndex(
-          ({ previous, forked, issuedAt }) =>
+        // Whether a chain just replaced the token
+        const replaced = branches.some(
+          ({ previous, issuedAt }) =>
             previous === payload.jti &&
-            !forked &&
-            now - issuedAt <= REFRESH_REUSE_GRACE
+            now - issuedAt < jwtConfig.REFRESH_REUSE_GRACE
         );
 
         let next: RefreshSession | undefined;
@@ -956,31 +993,32 @@ export class AuthService {
               index === current ? rotated : branch
             )
           };
-        } else if (replacedIn !== -1) {
+        } else if (replaced) {
           next = rotated && {
-            branches: [
-              ...branches.map((branch, index) =>
-                index === replacedIn ? { ...branch, forked: true } : branch
-              ),
-              { ...rotated, forked: true }
-            ]
+            branches: [...branches, rotated]
               .sort((a, b) => b.issuedAt - a.issuedAt)
               .slice(0, REFRESH_MAX_BRANCHES)
           };
         }
         // Of the last run, since the store runs the update again after a concurrent one
-        reused = current === -1 && replacedIn === -1;
+        reused = current === -1 && !replaced;
 
         return next;
       }
     );
 
     if (reused) {
+      // The update ended the session of the token already
+      const all = jwtConfig.REFRESH_REUSE_SIGN_OUT === 'all';
       logger.warn(
         { id: payload.sub },
-        'A refresh token was used again, the sessions of the user are signed out'
+        all
+          ? 'A refresh token was used again, the sessions of the user are signed out'
+          : 'A refresh token was used again, its session is ended'
       );
-      await this.logout(payload.sub);
+      if (all) {
+        await this.logout(payload.sub);
+      }
       throw new AuthError(
         ErrorCode.AuthRefreshTokenReused,
         'The refresh token was used already'

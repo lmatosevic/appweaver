@@ -68,6 +68,7 @@ export enum ErrorCode {
   AuthRefreshTokenReused = 'AUTH_REFRESH_TOKEN_REUSED',
   AuthForbidden = 'AUTH_FORBIDDEN',
   AuthScopeForbidden = 'AUTH_SCOPE_FORBIDDEN',
+  AuthCsrfInvalid = 'AUTH_CSRF_INVALID',
   AuthUserNotFound = 'AUTH_USER_NOT_FOUND',
   AuthPasswordDisabled = 'AUTH_PASSWORD_DISABLED',
   AuthPasswordInvalid = 'AUTH_PASSWORD_INVALID',

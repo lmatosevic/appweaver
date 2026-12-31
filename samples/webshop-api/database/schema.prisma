@@ -348,6 +348,8 @@ model ApiKey {
 model AuthSession {
   id        Int      @id @default(autoincrement())
   sid       String   @unique @db.VarChar(64)
+  userId    String   @db.VarChar(64)
+  label     String?  @db.VarChar(200)
   state     Json
   version   Int      @default(0)
   expiresAt DateTime
@@ -357,6 +359,7 @@ model AuthSession {
   createdAt DateTime @default(now())
 
   @@index([expiresAt])
+  @@index([userId])
 }
 
 model ConnectedAccount {

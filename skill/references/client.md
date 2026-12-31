@@ -620,6 +620,27 @@ client = createClient({
 });
 ```
 
+**Cookies** (a browser, with [`security.cookies`](./security.md#cookie-sessions) enabled on the API): the tokens
+stay in `HttpOnly` cookies the application never reads, so there is no token to store or to pass:
+
+```ts
+const client = createClient({
+  baseUrl: 'https://api.example.com',
+  auth: { cookies: true }
+});
+
+await client.auth.login({ username, password }); // sets the cookies; the tokens of the answer are empty
+await client.post.create({ title: 'Hello' }); // sent with the cookies and the CSRF token
+await client.auth.refresh(); // by the cookie of the refresh token
+await client.auth.logout(); // removes the cookies
+```
+
+Every request is sent with `credentials: 'include'` and the `X-Auth-Cookies` header, and every changing one with the
+CSRF token in `X-CSRF-Token`: the `XSRF-TOKEN` cookie, which a page on the site of the API can read, otherwise the
+`X-CSRF-Token` header of the last tokens the API answered this client. After a reload of a page on another origin the
+client has neither, so call `client.auth.refresh()` first, which takes no CSRF token and answers the one of the
+session, or pass your own with `auth: { cookies: { csrfToken: () => store.csrfToken } }`.
+
 ### Request timeout
 
 ```ts
@@ -883,11 +904,14 @@ The routes of [security.md](./security.md#auth-routes).
 | Method                              | HTTP                         | Description                                 |
 | ----------------------------------- | ---------------------------- | ------------------------------------------- |
 | `login(request, options?)`          | `POST /auth/login`           | Authenticate with credentials               |
-| `logout(options?)`                  | `POST /auth/logout`          | Invalidate the current session              |
+| `logout(options?)`                  | `POST /auth/logout`          | Sign the user out of every session          |
 | `refresh(options?)`                 | `POST /auth/refresh`         | Renew access token                          |
 | `changePassword(request, options?)` | `POST /auth/change-password` | Change the authenticated user's password    |
 | `exchangeToken(request, options?)`  | `POST /auth/exchange-token`  | Exchange a third-party token for app tokens |
 | `me(options?)`                      | `GET /auth/me`               | Get the current user's identity             |
+| `listSessions(options?)`            | `GET /auth/sessions`         | List the sessions of the user               |
+| `endSession(id, options?)`          | `DELETE /auth/sessions/{id}` | End a session, `current` for this one       |
+| `endOtherSessions(options?)`        | `DELETE /auth/sessions`      | End every session but this one              |
 
 ```ts
 const session = await client.auth.login({

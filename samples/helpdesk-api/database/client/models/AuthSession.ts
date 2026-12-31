@@ -39,6 +39,8 @@ export type AuthSessionSumAggregateOutputType = {
 export type AuthSessionMinAggregateOutputType = {
   id: number | null
   sid: string | null
+  userId: string | null
+  label: string | null
   version: number | null
   expiresAt: Date | null
   updatedAt: Date | null
@@ -48,6 +50,8 @@ export type AuthSessionMinAggregateOutputType = {
 export type AuthSessionMaxAggregateOutputType = {
   id: number | null
   sid: string | null
+  userId: string | null
+  label: string | null
   version: number | null
   expiresAt: Date | null
   updatedAt: Date | null
@@ -57,6 +61,8 @@ export type AuthSessionMaxAggregateOutputType = {
 export type AuthSessionCountAggregateOutputType = {
   id: number
   sid: number
+  userId: number
+  label: number
   state: number
   version: number
   expiresAt: number
@@ -79,6 +85,8 @@ export type AuthSessionSumAggregateInputType = {
 export type AuthSessionMinAggregateInputType = {
   id?: true
   sid?: true
+  userId?: true
+  label?: true
   version?: true
   expiresAt?: true
   updatedAt?: true
@@ -88,6 +96,8 @@ export type AuthSessionMinAggregateInputType = {
 export type AuthSessionMaxAggregateInputType = {
   id?: true
   sid?: true
+  userId?: true
+  label?: true
   version?: true
   expiresAt?: true
   updatedAt?: true
@@ -97,6 +107,8 @@ export type AuthSessionMaxAggregateInputType = {
 export type AuthSessionCountAggregateInputType = {
   id?: true
   sid?: true
+  userId?: true
+  label?: true
   state?: true
   version?: true
   expiresAt?: true
@@ -194,6 +206,8 @@ export type AuthSessionGroupByArgs<ExtArgs extends runtime.Types.Extensions.Inte
 export type AuthSessionGroupByOutputType = {
   id: number
   sid: string
+  userId: string
+  label: string | null
   state: runtime.JsonValue
   version: number
   expiresAt: Date
@@ -227,6 +241,8 @@ export type AuthSessionWhereInput = {
   NOT?: Prisma.AuthSessionWhereInput | Prisma.AuthSessionWhereInput[]
   id?: Prisma.IntFilter<"AuthSession"> | number
   sid?: Prisma.StringFilter<"AuthSession"> | string
+  userId?: Prisma.StringFilter<"AuthSession"> | string
+  label?: Prisma.StringNullableFilter<"AuthSession"> | string | null
   state?: Prisma.JsonFilter<"AuthSession">
   version?: Prisma.IntFilter<"AuthSession"> | number
   expiresAt?: Prisma.DateTimeFilter<"AuthSession"> | Date | string
@@ -237,6 +253,8 @@ export type AuthSessionWhereInput = {
 export type AuthSessionOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   sid?: Prisma.SortOrder
+  userId?: Prisma.SortOrder
+  label?: Prisma.SortOrderInput | Prisma.SortOrder
   state?: Prisma.SortOrder
   version?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
@@ -251,6 +269,8 @@ export type AuthSessionWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.AuthSessionWhereInput | Prisma.AuthSessionWhereInput[]
   OR?: Prisma.AuthSessionWhereInput[]
   NOT?: Prisma.AuthSessionWhereInput | Prisma.AuthSessionWhereInput[]
+  userId?: Prisma.StringFilter<"AuthSession"> | string
+  label?: Prisma.StringNullableFilter<"AuthSession"> | string | null
   state?: Prisma.JsonFilter<"AuthSession">
   version?: Prisma.IntFilter<"AuthSession"> | number
   expiresAt?: Prisma.DateTimeFilter<"AuthSession"> | Date | string
@@ -261,6 +281,8 @@ export type AuthSessionWhereUniqueInput = Prisma.AtLeast<{
 export type AuthSessionOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   sid?: Prisma.SortOrder
+  userId?: Prisma.SortOrder
+  label?: Prisma.SortOrderInput | Prisma.SortOrder
   state?: Prisma.SortOrder
   version?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
@@ -279,6 +301,8 @@ export type AuthSessionScalarWhereWithAggregatesInput = {
   NOT?: Prisma.AuthSessionScalarWhereWithAggregatesInput | Prisma.AuthSessionScalarWhereWithAggregatesInput[]
   id?: Prisma.IntWithAggregatesFilter<"AuthSession"> | number
   sid?: Prisma.StringWithAggregatesFilter<"AuthSession"> | string
+  userId?: Prisma.StringWithAggregatesFilter<"AuthSession"> | string
+  label?: Prisma.StringNullableWithAggregatesFilter<"AuthSession"> | string | null
   state?: Prisma.JsonWithAggregatesFilter<"AuthSession">
   version?: Prisma.IntWithAggregatesFilter<"AuthSession"> | number
   expiresAt?: Prisma.DateTimeWithAggregatesFilter<"AuthSession"> | Date | string
@@ -288,6 +312,8 @@ export type AuthSessionScalarWhereWithAggregatesInput = {
 
 export type AuthSessionCreateInput = {
   sid: string
+  userId: string
+  label?: string | null
   state: Prisma.JsonNullValueInput | runtime.InputJsonValue
   version?: number
   expiresAt: Date | string
@@ -298,6 +324,8 @@ export type AuthSessionCreateInput = {
 export type AuthSessionUncheckedCreateInput = {
   id?: number
   sid: string
+  userId: string
+  label?: string | null
   state: Prisma.JsonNullValueInput | runtime.InputJsonValue
   version?: number
   expiresAt: Date | string
@@ -307,6 +335,8 @@ export type AuthSessionUncheckedCreateInput = {
 
 export type AuthSessionUpdateInput = {
   sid?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   state?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   version?: Prisma.IntFieldUpdateOperationsInput | number
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -317,6 +347,8 @@ export type AuthSessionUpdateInput = {
 export type AuthSessionUncheckedUpdateInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   sid?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   state?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   version?: Prisma.IntFieldUpdateOperationsInput | number
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -327,6 +359,8 @@ export type AuthSessionUncheckedUpdateInput = {
 export type AuthSessionCreateManyInput = {
   id?: number
   sid: string
+  userId: string
+  label?: string | null
   state: Prisma.JsonNullValueInput | runtime.InputJsonValue
   version?: number
   expiresAt: Date | string
@@ -336,6 +370,8 @@ export type AuthSessionCreateManyInput = {
 
 export type AuthSessionUpdateManyMutationInput = {
   sid?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   state?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   version?: Prisma.IntFieldUpdateOperationsInput | number
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -346,6 +382,8 @@ export type AuthSessionUpdateManyMutationInput = {
 export type AuthSessionUncheckedUpdateManyInput = {
   id?: Prisma.IntFieldUpdateOperationsInput | number
   sid?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  label?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   state?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   version?: Prisma.IntFieldUpdateOperationsInput | number
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -362,6 +400,8 @@ export type AuthSessionOrderByRelevanceInput = {
 export type AuthSessionCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   sid?: Prisma.SortOrder
+  userId?: Prisma.SortOrder
+  label?: Prisma.SortOrder
   state?: Prisma.SortOrder
   version?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
@@ -377,6 +417,8 @@ export type AuthSessionAvgOrderByAggregateInput = {
 export type AuthSessionMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   sid?: Prisma.SortOrder
+  userId?: Prisma.SortOrder
+  label?: Prisma.SortOrder
   version?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -386,6 +428,8 @@ export type AuthSessionMaxOrderByAggregateInput = {
 export type AuthSessionMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   sid?: Prisma.SortOrder
+  userId?: Prisma.SortOrder
+  label?: Prisma.SortOrder
   version?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -402,6 +446,8 @@ export type AuthSessionSumOrderByAggregateInput = {
 export type AuthSessionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   sid?: boolean
+  userId?: boolean
+  label?: boolean
   state?: boolean
   version?: boolean
   expiresAt?: boolean
@@ -414,6 +460,8 @@ export type AuthSessionSelect<ExtArgs extends runtime.Types.Extensions.InternalA
 export type AuthSessionSelectScalar = {
   id?: boolean
   sid?: boolean
+  userId?: boolean
+  label?: boolean
   state?: boolean
   version?: boolean
   expiresAt?: boolean
@@ -421,7 +469,7 @@ export type AuthSessionSelectScalar = {
   createdAt?: boolean
 }
 
-export type AuthSessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "sid" | "state" | "version" | "expiresAt" | "updatedAt" | "createdAt", ExtArgs["result"]["authSession"]>
+export type AuthSessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "sid" | "userId" | "label" | "state" | "version" | "expiresAt" | "updatedAt" | "createdAt", ExtArgs["result"]["authSession"]>
 
 export type $AuthSessionPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "AuthSession"
@@ -429,6 +477,8 @@ export type $AuthSessionPayload<ExtArgs extends runtime.Types.Extensions.Interna
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: number
     sid: string
+    userId: string
+    label: string | null
     state: runtime.JsonValue
     version: number
     expiresAt: Date
@@ -808,6 +858,8 @@ export interface Prisma__AuthSessionClient<T, Null = never, ExtArgs extends runt
 export interface AuthSessionFieldRefs {
   readonly id: Prisma.FieldRef<"AuthSession", 'Int'>
   readonly sid: Prisma.FieldRef<"AuthSession", 'String'>
+  readonly userId: Prisma.FieldRef<"AuthSession", 'String'>
+  readonly label: Prisma.FieldRef<"AuthSession", 'String'>
   readonly state: Prisma.FieldRef<"AuthSession", 'Json'>
   readonly version: Prisma.FieldRef<"AuthSession", 'Int'>
   readonly expiresAt: Prisma.FieldRef<"AuthSession", 'DateTime'>

@@ -71,7 +71,8 @@ describe('auth-routes', () => {
         login: jest.fn().mockResolvedValue(tokens),
         generateAuthTokens: jest.fn().mockResolvedValue(tokens),
         refreshTokens: jest.fn().mockResolvedValue(tokens),
-        changePassword: jest.fn().mockResolvedValue(tokens)
+        changePassword: jest.fn().mockResolvedValue(tokens),
+        logout: jest.fn().mockResolvedValue(true)
       } as any,
       AuthService,
       'override'
@@ -189,6 +190,42 @@ describe('auth-routes', () => {
       expect(inject(AuthService).refreshTokens).toHaveBeenCalledWith(
         { id: 1 },
         undefined
+      );
+    });
+
+    test('logs the user out, removing the cookies of the tokens with the cookies enabled', async () => {
+      server = await createServer();
+
+      const response = await post('/logout');
+
+      expect(response.json()).toEqual({ success: true });
+      expect(inject(AuthService).logout).toHaveBeenCalledWith(1);
+      expect(response.headers['set-cookie']).toBeUndefined();
+
+      configOverrides.SECURITY_COOKIES_ENABLED = true;
+      const cleared = await post('/logout');
+      expect(cleared.headers['set-cookie']).toEqual([
+        expect.stringContaining('access_token=; Path=/; Max-Age=0'),
+        expect.stringContaining(
+          'refresh_token=; Path=/auth/refresh; Max-Age=0'
+        ),
+        expect.stringContaining('XSRF-TOKEN=; Path=/; Max-Age=0')
+      ]);
+    });
+
+    test('labels the session of a changed password with the user agent', async () => {
+      server = await createServer();
+
+      await post('/change-password', {
+        currentPassword: 'Old!Pass1word',
+        newPassword: 'New!Pass1word'
+      });
+
+      expect(inject(AuthService).changePassword).toHaveBeenCalledWith(
+        { id: 1 },
+        'Old!Pass1word',
+        'New!Pass1word',
+        'lightMyRequest'
       );
     });
 

@@ -115,4 +115,46 @@ export class AuthClient<Auth extends AuthType>
   public async me(options: RequestOptions = {}): Promise<Auth['identity']> {
     return this.sendRequest('get', `${this.basePath}/me`, options);
   }
+
+  /**
+   * Lists the sessions of the signed-in user, one for each sign-in whose refresh token is still valid.
+   *
+   * @param {RequestOptions} options - Additional request options.
+   * @return The sessions, the last used first, the one of the request marked as `current`.
+   */
+  public async listSessions(
+    options: RequestOptions = {}
+  ): Promise<Auth['authSessionsResponse']> {
+    return this.sendRequest('get', `${this.basePath}/sessions`, options);
+  }
+
+  /**
+   * Ends a session of the signed-in user, whose refresh token is refused from then on.
+   *
+   * @param {string} id - The id of the session, or `current` for the one of the request.
+   * @param {RequestOptions} options - Additional request options.
+   */
+  public async endSession(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<void> {
+    return this.sendRequest('delete', `${this.basePath}/sessions/{id}`, {
+      ...options,
+      params: {
+        ...(options.params ?? {}),
+        path: {
+          id
+        }
+      }
+    });
+  }
+
+  /**
+   * Ends every session of the signed-in user but the one of the request.
+   *
+   * @param {RequestOptions} options - Additional request options.
+   */
+  public async endOtherSessions(options: RequestOptions = {}): Promise<void> {
+    return this.sendRequest('delete', `${this.basePath}/sessions`, options);
+  }
 }

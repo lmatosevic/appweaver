@@ -219,9 +219,20 @@ export const jwtConfig = defineConfig(
     /** Access token lifetime, milliseconds or a duration string of whole seconds. Default: `'15m'`. */
     EXPIRES_IN: Duration({ default: '15m', minimum: 1000 }),
     /** Refresh token lifetime, milliseconds or a duration string of whole seconds. A refresh token is used once: the
-     * refresh answers a new one, and a refresh token used again (beyond a concurrent refresh within 15 seconds) signs
-     * the user out of every session. Default: `'30d'`. */
-    REFRESH_EXPIRES_IN: Duration({ default: '30d', minimum: 1000 })
+     * refresh answers a new one, and a refresh token used again (beyond `refreshReuseGrace`) signs the user out
+     * (`refreshReuseSignOut`). Default: `'30d'`. */
+    REFRESH_EXPIRES_IN: Duration({ default: '30d', minimum: 1000 }),
+    /** How long the refresh token a refresh replaced is still accepted, for the refreshes concurrent with its own
+     * (the tabs of a browser, a retry after a lost answer). Longer forgives slower clients and leaves a copied token
+     * usable for as long; `0` refuses a replaced token at once. Default: `'15s'`. */
+    REFRESH_REUSE_GRACE: Duration({ default: '15s' }),
+    /** What a replaced refresh token used again signs out: `all` for every session of the user, whose every token
+     * is refused at once, or `session` for the session of the token alone, whose access token is still accepted
+     * until it expires (`expiresIn`). Default: `'all'`. */
+    REFRESH_REUSE_SIGN_OUT: Type.Union(
+      [Type.Literal('all'), Type.Literal('session')],
+      { default: 'all' }
+    )
   },
   {
     transform: (values) => ({
@@ -231,6 +242,22 @@ export const jwtConfig = defineConfig(
     })
   }
 );
+
+export const authCookiesConfig = defineConfig('security.cookies', {
+  /** Let a browser keep the tokens in `HttpOnly` cookies instead of reading them: a request with the `x-auth-cookies`
+   * header gets the tokens it is answered as cookies, which authenticate the next requests, a changing one only with
+   * the CSRF token in its `x-csrf-token` header. The bearer tokens keep working. Default: `false`. */
+  ENABLED: Type.Boolean({ default: false }),
+  /** The `SameSite` attribute of the cookies: `lax` or `strict` for a frontend on the site of the API, `none` for one
+   * on another site, which takes `app.hostname` on HTTPS and its origin in `cors.origin`. Default: `'lax'`. */
+  SAME_SITE: Type.Union(
+    [Type.Literal('lax'), Type.Literal('strict'), Type.Literal('none')],
+    { default: 'lax' }
+  ),
+  /** The `Domain` attribute of the cookies, i.e. `example.com` to send them to every subdomain. Default: none, the
+   * cookies being sent to the host of the API only. */
+  DOMAIN: Type.Optional(Type.String())
+});
 
 export const oauth2Config = defineConfig('security.oauth2', {
   /** OAuth2 state parameter TTL, milliseconds or a duration string. Default: `600000` (10 min). */

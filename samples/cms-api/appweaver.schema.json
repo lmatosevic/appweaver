@@ -2040,6 +2040,35 @@
                 }
               }
             },
+            "cookies": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "sameSite": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "lax"
+                    },
+                    {
+                      "type": "string",
+                      "const": "strict"
+                    },
+                    {
+                      "type": "string",
+                      "const": "none"
+                    }
+                  ],
+                  "default": "lax"
+                },
+                "domain": {
+                  "type": "string"
+                }
+              }
+            },
             "jwt": {
               "type": "object",
               "properties": {
@@ -2088,6 +2117,33 @@
                   "unit": "duration",
                   "unitMinimum": 1000,
                   "default": "30d"
+                },
+                "refreshReuseGrace": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h|d|w)?\\s*$"
+                    }
+                  ],
+                  "unit": "duration",
+                  "default": "15s"
+                },
+                "refreshReuseSignOut": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "all"
+                    },
+                    {
+                      "type": "string",
+                      "const": "session"
+                    }
+                  ],
+                  "default": "all"
                 }
               }
             },

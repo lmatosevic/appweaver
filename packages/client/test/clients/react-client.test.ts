@@ -183,6 +183,7 @@ describe('react-client', () => {
       );
 
       expect(queries.sort()).toEqual([
+        'auth.listSessions',
         'auth.me',
         'health.check',
         'health.live',
@@ -273,6 +274,7 @@ describe('react-client', () => {
           ['querySeries', api.sensor.querySeries.queryOptions(1)],
           ['queryManySeries', api.sensor.queryManySeries.queryOptions({})],
           ['me', api.auth.me.queryOptions()],
+          ['listSessions', api.auth.listSessions.queryOptions()],
           ['listMethods', api.twoFactor.listMethods.queryOptions()],
           ['listDevices', api.twoFactor.listDevices.queryOptions()],
           ['check', api.health.check.queryOptions()],
@@ -738,7 +740,10 @@ describe('react-client', () => {
         ]);
         expect(Object.keys(api.auth).sort()).toEqual([
           'changePassword',
+          'endOtherSessions',
+          'endSession',
           'exchangeToken',
+          'listSessions',
           'login',
           'logout',
           'me',
