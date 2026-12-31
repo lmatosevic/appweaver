@@ -2166,6 +2166,10 @@
                   "unitMinimum": 1000,
                   "default": "15m"
                 },
+                "refreshEnabled": {
+                  "type": "boolean",
+                  "default": true
+                },
                 "refreshExpiresIn": {
                   "anyOf": [
                     {

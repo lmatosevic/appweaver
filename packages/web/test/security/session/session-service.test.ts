@@ -1,4 +1,9 @@
-import { AuthUser, ErrorCode, SessionStore } from '@appweaver/common';
+import {
+  AuthUser,
+  configOverrides,
+  ErrorCode,
+  SessionStore
+} from '@appweaver/common';
 import { define } from '@appweaver/core';
 import { resetContext } from '@appweaver/testing';
 import { SessionService } from '../../../security/session/session-service';
@@ -46,6 +51,14 @@ describe('session-service', () => {
       resetContext();
 
       expect(service.enabled()).toBe(false);
+    });
+
+    test('is disabled without refresh tokens, which the sessions track', () => {
+      configOverrides.SECURITY_JWT_REFRESH_ENABLED = false;
+
+      expect(service.enabled()).toBe(false);
+
+      delete configOverrides.SECURITY_JWT_REFRESH_ENABLED;
     });
   });
 

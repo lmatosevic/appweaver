@@ -239,6 +239,21 @@ describe('jwt-cookies', () => {
       expect(response.headers['x-csrf-token']).toBe('csrf-token');
     });
 
+    test('sets no cookie of a refresh token there is none of, the others living as long as the access token', () => {
+      const response = reply();
+
+      setAuthCookies(
+        response,
+        { ...tokens, refreshToken: '', refreshExpiresIn: 0 },
+        'csrf-token'
+      );
+
+      expect(response.headers['set-cookie']).toEqual([
+        'access_token=access; Path=/; Max-Age=900; HttpOnly; SameSite=Lax',
+        'XSRF-TOKEN=csrf-token; Path=/; Max-Age=900; SameSite=Lax'
+      ]);
+    });
+
     test('adds its cookies to the ones a route set, each of them once', async () => {
       const server = fastify();
       server.get('/', (_request, response) => {

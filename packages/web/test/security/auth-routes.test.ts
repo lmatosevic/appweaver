@@ -193,6 +193,17 @@ describe('auth-routes', () => {
       );
     });
 
+    test('leaves the refresh route out without refresh tokens', async () => {
+      configOverrides.SECURITY_JWT_REFRESH_ENABLED = false;
+      server = await createServer();
+
+      const response = await post('/refresh');
+
+      expect(response.statusCode).toBe(404);
+      expect(inject(AuthService).refreshTokens).not.toHaveBeenCalled();
+      expect((await login()).statusCode).toBe(200);
+    });
+
     test('logs the user out, removing the cookies of the tokens with the cookies enabled', async () => {
       server = await createServer();
 

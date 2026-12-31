@@ -57,8 +57,17 @@ describe('oauth-util', () => {
         token_endpoint: 'https://api.test/mcp-oauth/token',
         registration_endpoint: 'https://api.test/mcp-oauth/register',
         code_challenge_methods_supported: ['S256'],
-        token_endpoint_auth_methods_supported: ['none']
+        token_endpoint_auth_methods_supported: ['none'],
+        grant_types_supported: ['authorization_code', 'refresh_token']
       });
+    });
+
+    test('lists no refresh grant without refresh tokens', () => {
+      configOverrides.SECURITY_JWT_REFRESH_ENABLED = false;
+
+      expect(authorizationServerMetadata().grant_types_supported).toEqual([
+        'authorization_code'
+      ]);
     });
   });
 

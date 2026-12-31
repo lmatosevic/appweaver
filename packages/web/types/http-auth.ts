@@ -31,8 +31,10 @@ export type JwtPayload = {
 
 export type AuthTokens = {
   accessToken: string;
+  /** Empty without refresh tokens (`security.jwt.refreshEnabled`) */
   refreshToken: string;
   expiresIn: number;
+  /** `0` without refresh tokens */
   refreshExpiresIn: number;
   /** The 2FA methods the user verifies with, the first being the default, set on the tokens of the `twoFactor` scope. */
   twoFactorMethods?: `${TwoFactorMethodType}`[];

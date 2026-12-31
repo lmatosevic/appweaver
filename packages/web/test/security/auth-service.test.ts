@@ -185,6 +185,7 @@ describe('auth-service', () => {
   afterEach(() => {
     delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_FORCED;
     delete configOverrides.SECURITY_ACCOUNT_TWO_FACTOR_ENABLED;
+    delete configOverrides.SECURITY_JWT_REFRESH_ENABLED;
   });
 
   afterAll(() => {
@@ -927,6 +928,38 @@ describe('auth-service', () => {
       );
 
       expect(signedTokens[0].payload.source).toBe(AuthSource.OAuth2Google);
+    });
+
+    test('answers the access token alone, of no session, without refresh tokens', async () => {
+      configOverrides.SECURITY_JWT_REFRESH_ENABLED = false;
+      const store = { start: jest.fn() };
+      define(store as any, SessionStore);
+
+      const tokens = await service.generateAuthTokens(user());
+
+      expect(tokens).toEqual({
+        accessToken: 'token-1',
+        refreshToken: '',
+        expiresIn: jwtConfig.EXPIRES_IN / 1000,
+        refreshExpiresIn: 0
+      });
+      expect(signedTokens).toHaveLength(1);
+      expect(signedTokens[0].payload.scope).toBe(AuthScope.Auth);
+      expect(signedTokens[0].payload).not.toHaveProperty('sid');
+      expect(store.start).not.toHaveBeenCalled();
+    });
+
+    test('answers the token of a 2FA scope alone without refresh tokens', async () => {
+      configOverrides.SECURITY_JWT_REFRESH_ENABLED = false;
+
+      const tokens = await service.generateAuthTokens(
+        user(),
+        AuthScope.TwoFactor
+      );
+
+      expect(tokens.refreshToken).toBe('');
+      expect(tokens.refreshExpiresIn).toBe(0);
+      expect(signedTokens).toHaveLength(1);
     });
 
     test('names the signed-in user in the request scope, for the audit log', async () => {
@@ -1710,6 +1743,18 @@ describe('auth-service', () => {
           }
         }
       );
+    });
+
+    test('refuses every token without refresh tokens', async () => {
+      const payload = await signIn();
+      configOverrides.SECURITY_JWT_REFRESH_ENABLED = false;
+
+      await expect(
+        service.refreshTokens(user(), payload)
+      ).rejects.toMatchObject({
+        code: ErrorCode.AuthInvalidToken,
+        message: 'Refresh tokens are disabled'
+      });
     });
 
     test('refreshes without tracking the tokens without a session store', async () => {

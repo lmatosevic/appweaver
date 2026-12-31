@@ -6,6 +6,7 @@ import {
   SessionStore
 } from '@appweaver/common';
 import { inject } from '@appweaver/core';
+import { jwtConfig } from '../security-config';
 
 const logger = createLogger('security');
 
@@ -30,12 +31,15 @@ export type UserSession = {
  */
 export class SessionService {
   /**
-   * Whether the sessions are kept, which they are not with `security.sessionStore.provider: none`.
+   * Whether the sessions are kept, which they are not with `security.sessionStore.provider: none`, nor without
+   * refresh tokens (`security.jwt.refreshEnabled`).
    *
-   * @return {boolean} Whether a session store is provided.
+   * @return {boolean} Whether a session store is provided, and the refresh tokens it tracks are issued.
    */
   public enabled(): boolean {
-    return inject(SessionStore, false) !== undefined;
+    return (
+      jwtConfig.REFRESH_ENABLED && inject(SessionStore, false) !== undefined
+    );
   }
 
   /**

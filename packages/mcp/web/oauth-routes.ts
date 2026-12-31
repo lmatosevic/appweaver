@@ -21,7 +21,7 @@ import {
   startSignIn,
   verifyCodeChallenge
 } from '@appweaver/web';
-import { securityConfig } from '@appweaver/web/config';
+import { jwtConfig, securityConfig } from '@appweaver/web/config';
 import { mcpConfig, mcpOAuth2Config } from '../config';
 import {
   authorizationServerMetadata,
@@ -31,7 +31,8 @@ import {
   oauthIssuer,
   readClientId,
   resourceMetadata,
-  routePath
+  routePath,
+  supportedGrantTypes
 } from '../oauth/oauth-util';
 
 const logger = createLogger('mcp');
@@ -217,7 +218,7 @@ async function register(request: FastifyRequest, reply: FastifyReply) {
     client_id_issued_at: issuedAt,
     redirect_uris: uris,
     ...(name ? { client_name: name } : {}),
-    grant_types: ['authorization_code', 'refresh_token'],
+    grant_types: supportedGrantTypes(),
     response_types: ['code'],
     token_endpoint_auth_method: 'none'
   });
@@ -327,7 +328,7 @@ async function token(server: Server, body: Query = {}, reply: FastifyReply) {
       // The MCP client, in the list of the sessions of the user
       reply.request.headers['user-agent']
     );
-  } else if (body.grant_type === 'refresh_token') {
+  } else if (body.grant_type === 'refresh_token' && jwtConfig.REFRESH_ENABLED) {
     let payload: JwtPayload;
     try {
       payload = jwt(server).verify<JwtPayload>(body.refresh_token ?? '');
@@ -378,7 +379,9 @@ async function token(server: Server, body: Query = {}, reply: FastifyReply) {
   } else {
     throw new OAuthError(
       'unsupported_grant_type',
-      'Only the authorization_code and refresh_token grants are supported'
+      jwtConfig.REFRESH_ENABLED
+        ? 'Only the authorization_code and refresh_token grants are supported'
+        : 'Only the authorization_code grant is supported'
     );
   }
 
@@ -386,7 +389,8 @@ async function token(server: Server, body: Query = {}, reply: FastifyReply) {
     access_token: tokens.accessToken,
     token_type: 'Bearer',
     expires_in: tokens.expiresIn,
-    refresh_token: tokens.refreshToken
+    // None without refresh tokens: the client authorizes again when the access token expires
+    ...(tokens.refreshToken ? { refresh_token: tokens.refreshToken } : {})
   });
 }
 

@@ -72,7 +72,8 @@ if `SECURITY_JWT_SECRET` is set.
 
 ### Token lifetimes and refresh rotation
 
-The access token lives `SECURITY_JWT_EXPIRES_IN` (`15m`), the refresh token `SECURITY_JWT_REFRESH_EXPIRES_IN` (`30d`).
+The access token lives `SECURITY_JWT_EXPIRES_IN` (`15m`), the refresh token `SECURITY_JWT_REFRESH_EXPIRES_IN` (`30d`),
+unless the refresh tokens are turned off (see [without refresh tokens](#without-refresh-tokens)).
 A refresh token carries an ID (`jti`) and the session it belongs to (`sid`), and is used once: `POST /auth/refresh`
 answers a new pair, and the session store keeps the IDs of the current refresh tokens of every session for the
 refresh lifetime (see [session store](#session-store)). The token a refresh replaced is
@@ -109,8 +110,7 @@ token, with the ID of its user and the user agent of the sign-in:
   writes the session only over the version it read, and the `authSessions` maintenance job deletes the expired ones.
   The model is added to the schema only while this store may be selected (`auto` or `database`, or
   `database.keepTables` lists `AuthSession`) and the application has an auth model. It has no routes.
-- **`none`**: the refresh tokens are not tracked, so one is accepted until it expires, and the session routes are
-  left out.
+- **`none`**: no session is kept, see [without sessions](#without-sessions).
 
 `auto` is resolved in each environment, so a project on Redis in production and on the in-process memory in its tests
 keeps the `AuthSession` table for the latter: set `memory` to leave the table out. Switching the store adds or
@@ -119,6 +119,62 @@ stores: the users of the sessions left behind sign in again.
 
 After an upgrade to a version with this store, `weaver generate` adds the `AuthSession` model to a project with an
 auth model: create and apply its migration before the application starts, since a sign-in stores its session there.
+
+#### Without sessions
+
+`SECURITY_SESSION_STORE_PROVIDER=none` keeps no session, for an API that stores nothing for a sign-in. The tokens are
+signed and verified as before, and `POST /auth/refresh` still answers a new pair, but nothing is replaced or tracked:
+
+- A refresh token is accepted until it expires, however often it was used, and each use answers another one, so a
+  copied token renews itself for as long as it is used. A reuse is not detected (`AUTH_REFRESH_TOKEN_REUSED` is never
+  answered, `SECURITY_JWT_REFRESH_REUSE_GRACE` and `SECURITY_JWT_REFRESH_REUSE_SIGN_OUT` do nothing).
+- The session routes (`/auth/sessions`) are left out, so one device cannot be signed out alone.
+- `POST /auth/logout` and a password change still refuse every token of the user at once (`logoutAt`), which is the
+  only way to stop a copied token.
+
+Keep both tokens short to make up for it, around 5 minutes:
+
+```env
+SECURITY_SESSION_STORE_PROVIDER=none
+SECURITY_JWT_EXPIRES_IN=5m
+SECURITY_JWT_REFRESH_EXPIRES_IN=5m
+```
+
+A copied token nobody refreshes is then refused within 5 minutes, and a client stays signed in by refreshing before
+its tokens expire, signing in again after a longer pause. Nothing enforces these lifetimes, since the right ones
+depend on how the application is used and deployed: the default refresh lifetime (`30d`) applies until it is set. With
+`SECURITY_JWT_REFRESH_EXPIRES_IN` equal to `SECURITY_JWT_EXPIRES_IN` a refresh token lives no longer than the access
+token it came with. A longer refresh lifetime belongs with a session store, and an API whose clients never refresh
+turns the refresh tokens off (see [without refresh tokens](#without-refresh-tokens)).
+
+#### Without refresh tokens
+
+`SECURITY_JWT_REFRESH_ENABLED=false` issues access tokens only, for an API whose clients sign in again instead of
+refreshing (machine clients, short-lived tools, a gateway holding the session):
+
+```env
+SECURITY_JWT_REFRESH_ENABLED=false
+SECURITY_JWT_EXPIRES_IN=15m
+```
+
+- Every route answering the tokens (`POST /auth/login`, `/auth/exchange-token`, `/auth/change-password`, a wallet
+  sign-in, the 2FA verification) answers the access token with an empty `refreshToken` and a `refreshExpiresIn` of
+  `0`, so the shape of the answer stays the same.
+- `POST /auth/refresh` is left out, of the API, its OpenAPI document and the generated client (no
+  `client.auth.refresh`), and `AuthService.refreshTokens` refuses every token with `AUTH_INVALID_TOKEN`, a refresh
+  token issued before the option was turned off included.
+- No session is kept, whatever the session store: the session routes (`/auth/sessions`) are left out, an access token
+  carries no `sid`, and `SECURITY_JWT_REFRESH_EXPIRES_IN`, `SECURITY_JWT_REFRESH_REUSE_GRACE` and
+  `SECURITY_JWT_REFRESH_REUSE_SIGN_OUT` do nothing. Set `SECURITY_SESSION_STORE_PROVIDER=none` with it to leave the
+  `AuthSession` table out of the schema too.
+- A user is signed in for `SECURITY_JWT_EXPIRES_IN`, then signs in again, passing 2FA again unless the device is
+  trusted. The lifetime is the whole time a copied token is accepted, short of a logout or a password change
+  (`logoutAt`), so it is a trade between that time and how often the users sign in.
+- With the [cookies](#cookie-sessions) there is no cookie of a refresh token, and the others live as long as the
+  access token. A frontend that lost its CSRF token on a reload reads it from the `XSRF-TOKEN` cookie, or signs in
+  again.
+- The token endpoint of the [MCP](./mcp.md) OAuth sign-in answers no `refresh_token` and takes the
+  `authorization_code` grant only, so an MCP client authorizes again when its access token expires.
 
 #### Sessions of a user
 
@@ -259,7 +315,7 @@ The auth routes are at `security.routePrefix` (`/auth`) and the account routes a
 | Method   | Path                    | Auth                | Description                                                                                                 |
 | -------- | ----------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `POST`   | `/auth/login`           | Public              | Login with email and password. Returns access + refresh tokens. Rate limited: 12/min per IP, shared.        |
-| `POST`   | `/auth/refresh`         | JWT (Refresh scope) | Exchange a refresh token for a new access token. Rate limited: 12/window.                                   |
+| `POST`   | `/auth/refresh`         | JWT (Refresh scope) | Exchange a refresh token for a new access token. Rate limited: 12/window. Left out with `SECURITY_JWT_REFRESH_ENABLED=false`. |
 | `POST`   | `/auth/logout`          | JWT                 | Logout. Sets `logoutAt` timestamp to invalidate all existing tokens.                                        |
 | `GET`    | `/auth/me`              | JWT                 | Get the current authenticated user's profile.                                                               |
 | `GET`    | `/auth/sessions`        | JWT                 | List the sessions of the user, see [sessions of a user](#sessions-of-a-user).                               |

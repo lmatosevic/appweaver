@@ -436,6 +436,47 @@ describe('oauth-routes', () => {
       });
     });
 
+    test('answers no refresh token and refuses the refresh grant without refresh tokens', async () => {
+      configOverrides.SECURITY_JWT_REFRESH_ENABLED = false;
+      authService.generateAuthTokens.mockResolvedValueOnce({
+        accessToken: 'access',
+        refreshToken: '',
+        expiresIn: 3600
+      });
+      await start();
+      const registration = await server.inject({
+        method: 'POST',
+        url: '/oauth/register',
+        payload: { redirect_uris: [redirectUri] }
+      });
+      expect(registration.json().grant_types).toEqual(['authorization_code']);
+      const clientId = registration.json().client_id;
+
+      const back = await signIn(clientId);
+      const response = await token({
+        grant_type: 'authorization_code',
+        code: back.searchParams.get('code')!,
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        code_verifier: verifier
+      });
+
+      expect(response.json()).toEqual({
+        access_token: 'access',
+        token_type: 'Bearer',
+        expires_in: 3600
+      });
+      const refreshed = await token({
+        grant_type: 'refresh_token',
+        refresh_token: sign(AuthScope.Refresh)
+      });
+      expect(refreshed.json()).toEqual({
+        error: 'unsupported_grant_type',
+        error_description: 'Only the authorization_code grant is supported'
+      });
+      expect(authService.refreshTokens).not.toHaveBeenCalled();
+    });
+
     test('registers only clients of HTTPS or loopback redirect URIs', async () => {
       await start();
 
