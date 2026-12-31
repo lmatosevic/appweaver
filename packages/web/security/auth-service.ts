@@ -85,8 +85,6 @@ type RefreshBranch = {
   issuedAt: number;
   /** The ID of the token the current one replaced */
   previous?: string;
-  /** Set once a concurrent refresh with the previous token forked the chain, which it does once */
-  forked?: boolean;
 };
 
 /** The refresh tokens of a session, kept in the `SessionStore` under its `sid`. */
@@ -94,7 +92,7 @@ type RefreshSession = {
   branches: RefreshBranch[];
 };
 
-/** The time the replaced refresh token of a session is still accepted once, for a concurrent refresh. */
+/** The time the replaced refresh token of a session is still accepted, for the refreshes concurrent with its own. */
 const REFRESH_REUSE_GRACE = 15_000;
 
 /** The most chains a session keeps, the one rotated least recently dropped beyond them. */
@@ -753,7 +751,12 @@ export class AuthService {
       authUser,
       scope,
       payload.source,
-      { sid: payload.sid, tfa: payload.tfa, aud: payload.aud }
+      {
+        sid: payload.sid,
+        tfa: payload.tfa,
+        aud: payload.aud,
+        csrf: payload.csrf
+      }
     );
     await this.rotateRefreshSession(payload, session?.jti);
 
@@ -850,7 +853,7 @@ export class AuthService {
     authUser: AuthUser,
     scope: AuthScope,
     source: AuthSource,
-    refresh: { sid?: string; tfa?: boolean; aud?: string } = {}
+    refresh: { sid?: string; tfa?: boolean; aud?: string; csrf?: string } = {}
   ): { tokens: AuthTokens; session?: { sid: string; jti: string } } {
     const server = injectCreated<HttpServer>('HttpServer')?.instance;
     if (!server) {
@@ -867,9 +870,10 @@ export class AuthService {
       sub: authUser.id,
       iatMs: Date.now(),
       ...(refresh.aud ? { aud: refresh.aud } : {}),
-      // Of both tokens, so the one of a cookie is only accepted with it (see `acceptCookieToken`)
+      // Of both tokens, so the one of a cookie is only accepted with it (see `acceptCookieToken`), and of every
+      // token of a session, so a refresh in one tab of a browser leaves the token the others hold valid
       ...(authCookiesConfig.ENABLED
-        ? { csrf: randomBytes(18).toString('base64url') }
+        ? { csrf: refresh.csrf ?? randomBytes(18).toString('base64url') }
         : {})
     };
 
@@ -939,8 +943,9 @@ export class AuthService {
 
   /**
    * Uses the refresh token of a session, replacing it with the token of the given ID in its chain, or ending the
-   * session without one. A token its chain replaced is accepted once more within {@link REFRESH_REUSE_GRACE}, for a
-   * concurrent refresh, forking a chain of its own, so two clients holding the tokens of the two refreshes both go on.
+   * session without one. A token its chain replaced is still accepted within {@link REFRESH_REUSE_GRACE}, for the
+   * refreshes concurrent with its own (the tabs of a browser sharing a cookie), each forking a chain of its own, so
+   * the clients holding the tokens of those refreshes all go on.
    * Any other token of the session was copied, so the session ends and the user is signed out of every session. The
    * chains whose token expired are dropped, and the one rotated least recently beyond {@link REFRESH_MAX_BRANCHES}.
    * Without a `SessionStore` the tokens are not tracked.
@@ -976,12 +981,10 @@ export class AuthService {
           ? { jti: nextJti, issuedAt: now, previous: payload.jti }
           : undefined;
         const current = branches.findIndex(({ jti }) => jti === payload.jti);
-        // The chain the token was just replaced in, unless a concurrent refresh forked it already
-        const replacedIn = branches.findIndex(
-          ({ previous, forked, issuedAt }) =>
-            previous === payload.jti &&
-            !forked &&
-            now - issuedAt <= REFRESH_REUSE_GRACE
+        // Whether a chain just replaced the token
+        const replaced = branches.some(
+          ({ previous, issuedAt }) =>
+            previous === payload.jti && now - issuedAt <= REFRESH_REUSE_GRACE
         );
 
         let next: RefreshSession | undefined;
@@ -991,20 +994,15 @@ export class AuthService {
               index === current ? rotated : branch
             )
           };
-        } else if (replacedIn !== -1) {
+        } else if (replaced) {
           next = rotated && {
-            branches: [
-              ...branches.map((branch, index) =>
-                index === replacedIn ? { ...branch, forked: true } : branch
-              ),
-              { ...rotated, forked: true }
-            ]
+            branches: [...branches, rotated]
               .sort((a, b) => b.issuedAt - a.issuedAt)
               .slice(0, REFRESH_MAX_BRANCHES)
           };
         }
         // Of the last run, since the store runs the update again after a concurrent one
-        reused = current === -1 && replacedIn === -1;
+        reused = current === -1 && !replaced;
 
         return next;
       }

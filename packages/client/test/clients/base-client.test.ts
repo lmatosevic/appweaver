@@ -254,11 +254,14 @@ describe('base-client', () => {
     test('sends the CSRF token of the last tokens answered with a changing request', async () => {
       const requests: Request[] = [];
       const responses = [
-        jsonResponse({ accessToken: '', csrfToken: 'csrf-1' }),
+        new Response(JSON.stringify({ accessToken: '', csrfToken: 'body' }), {
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': 'csrf-1'
+          }
+        }),
         new Response('done', { headers: { 'Content-Type': 'text/plain' } }),
-        new Response('{', { headers: { 'Content-Type': 'application/json' } }),
-        jsonResponse({ ok: true }),
-        jsonResponse({ csrfToken: 'ignored' }, 400)
+        jsonResponse({ ok: true })
       ];
       const client = new TestClient({
         baseUrl: 'https://api.test',
@@ -274,13 +277,7 @@ describe('base-client', () => {
 
       // Kept over the answers that carry no token
       await client.sendRequestPromise('post', '/api/text', { parseAs: 'text' });
-      await client
-        .sendRequestPromise('post', '/api/broken', {})
-        .catch(() => undefined);
       await client.sendRequestPromise('post', '/api/posts', {});
-      await client
-        .sendRequestPromise('post', '/api/failing', {})
-        .catch(() => undefined);
       await client.auth.logout();
 
       for (const request of requests.slice(1)) {
@@ -297,6 +294,29 @@ describe('base-client', () => {
       await client.auth.logout();
 
       expect(lastRequest().headers.get('X-CSRF-Token')).toBe('from-cookie');
+    });
+
+    test('prefers the cookie, which another tab signing in again replaces, to the token answered before', async () => {
+      const requests: Request[] = [];
+      const client = new TestClient({
+        baseUrl: 'https://api.test',
+        auth: { cookies: true },
+        fetch: async (input) => {
+          requests.push(input as Request);
+          return new Response('{}', {
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': 'answered'
+            }
+          });
+        }
+      });
+      await client.auth.login({ username: 'a', password: 'b' });
+      (globalThis as any).document = { cookie: 'XSRF-TOKEN=from-cookie' };
+
+      await client.auth.logout();
+
+      expect(requests[1].headers.get('X-CSRF-Token')).toBe('from-cookie');
     });
 
     test('sends the configured CSRF token, a value or the one a function resolves', async () => {

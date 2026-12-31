@@ -89,7 +89,7 @@ describe('session-routes', () => {
 
   test('ends a session, or answers 404 for another', async () => {
     expect((await inject('DELETE', '/sid-2')).statusCode).toBe(204);
-    expect(sessions.end).toHaveBeenCalledWith(user, 'sid-2');
+    expect(sessions.end).toHaveBeenCalledWith(user, 'sid-2', 'sid-1');
 
     sessions.end.mockResolvedValue(false);
     const missing = await inject('DELETE', '/sid-3');
@@ -99,7 +99,14 @@ describe('session-routes', () => {
 
   test('ends the session of the request as current', async () => {
     expect((await inject('DELETE', '/current')).statusCode).toBe(204);
-    expect(sessions.end).toHaveBeenCalledWith(user, 'sid-1');
+    expect(sessions.end).toHaveBeenCalledWith(user, 'sid-1', 'sid-1');
+  });
+
+  test('answers 400 for an ID no session has', async () => {
+    for (const id of ['user:42', 'a'.repeat(65)]) {
+      expect((await inject('DELETE', `/${id}`)).statusCode).toBe(400);
+    }
+    expect(sessions.end).not.toHaveBeenCalled();
   });
 
   test('removes the cookies of the tokens with the session of the request alone', async () => {

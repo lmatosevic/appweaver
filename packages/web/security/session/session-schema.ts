@@ -47,7 +47,9 @@ export const AuthSessionParams = Type.Object(
   {
     id: Type.String({
       description:
-        'The id of the session, or `current` for the one of the request'
+        'The id of the session, or `current` for the one of the request',
+      maxLength: 64,
+      pattern: '^[A-Za-z0-9-]+$'
     })
   },
   { $id: 'AuthSessionParams' }

@@ -1,4 +1,4 @@
-import { AuthUser, SessionStore } from '@appweaver/common';
+import { AuthUser, ErrorCode, SessionStore } from '@appweaver/common';
 import { define } from '@appweaver/core';
 import { resetContext } from '@appweaver/testing';
 import { SessionService } from '../../../security/session/session-service';
@@ -79,7 +79,19 @@ describe('session-service', () => {
     test('lists nothing without a session store', async () => {
       resetContext();
 
-      await expect(service.list(user())).resolves.toEqual([]);
+      await expect(service.list(user(), 'sid-1')).resolves.toEqual([]);
+    });
+
+    test('refuses the tokens of a session that ended, or started before the last logout', async () => {
+      const ended = { code: ErrorCode.AuthInvalidToken };
+
+      await expect(service.list(user(), 'sid-9')).rejects.toMatchObject(ended);
+      await expect(
+        service.list(
+          user({ logoutAt: new Date('2026-12-02T00:00:00.000Z') }),
+          'sid-1'
+        )
+      ).rejects.toMatchObject(ended);
     });
   });
 
@@ -97,6 +109,14 @@ describe('session-service', () => {
       resetContext();
       await expect(service.end(user(), 'sid-1')).resolves.toBe(false);
     });
+
+    test('ends no session for the tokens of a session that ended', async () => {
+      await expect(service.end(user(), 'sid-1', 'sid-9')).rejects.toMatchObject(
+        { code: ErrorCode.AuthInvalidToken }
+      );
+
+      expect(store.end).not.toHaveBeenCalled();
+    });
   });
 
   describe('endOthers', () => {
@@ -112,6 +132,14 @@ describe('session-service', () => {
 
       resetContext();
       await expect(service.endOthers(user(), 'sid-1')).resolves.toBe(0);
+    });
+
+    test('ends no session for the tokens of a session that ended, which would keep none', async () => {
+      await expect(service.endOthers(user(), 'sid-9')).rejects.toMatchObject({
+        code: ErrorCode.AuthInvalidToken
+      });
+
+      expect(store.endAll).not.toHaveBeenCalled();
     });
   });
 });

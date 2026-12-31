@@ -1,3 +1,4 @@
+import fastify from 'fastify';
 import { AuthScope, configOverrides } from '@appweaver/common';
 import {
   acceptCookieToken,
@@ -17,11 +18,10 @@ describe('jwt-cookies', () => {
   ) => ({ headers, method, routeOptions: { url } }) as any;
 
   /** A reply keeping the headers set on it. */
-  const reply = (cookies?: string | string[]) => {
-    const headers: Record<string, unknown> = { 'set-cookie': cookies };
+  const reply = () => {
+    const headers: Record<string, unknown> = {};
     return {
       headers,
-      getHeader: (name: string) => headers[name],
       header: (name: string, value: unknown) => {
         headers[name] = value;
       }
@@ -88,10 +88,25 @@ describe('jwt-cookies', () => {
       expect(cookieToken(request({ cookie }))).toBeUndefined();
     });
 
+    test('reads nothing of a request with credentials of its own', () => {
+      for (const authorization of ['Bearer token', 'Basic dTpw']) {
+        expect(cookieToken(request({ cookie, authorization }))).toBeUndefined();
+      }
+    });
+
+    test('tells the refresh route of a route prefix written without its slashes', () => {
+      configOverrides.SECURITY_ROUTE_PREFIX = 'auth/';
+
+      expect(cookieToken(request({ cookie }, { url: '/auth/refresh' }))).toBe(
+        'refresh'
+      );
+    });
+
     test('reads the cookies of an application on HTTPS by their prefixed names', () => {
       configOverrides.APP_HOSTNAME = 'https://api.test';
       const secure =
-        '__Host-access_token=host; __Secure-access_token=domain; __Secure-refresh_token=refresh; access_token=plain';
+        '__Host-access_token=host; __Secure-access_token=domain; __Host-refresh_token=refresh; ' +
+        '__Secure-refresh_token=shared; access_token=plain';
 
       expect(cookieToken(request({ cookie: secure }))).toBe('host');
       expect(
@@ -100,6 +115,9 @@ describe('jwt-cookies', () => {
 
       configOverrides.SECURITY_COOKIES_DOMAIN = 'api.test';
       expect(cookieToken(request({ cookie: secure }))).toBe('domain');
+      expect(
+        cookieToken(request({ cookie: secure }, { url: '/auth/refresh' }))
+      ).toBe('shared');
     });
   });
 
@@ -217,20 +235,32 @@ describe('jwt-cookies', () => {
         'refresh_token=refresh; Path=/auth/refresh; Max-Age=3600; HttpOnly; SameSite=Lax',
         'XSRF-TOKEN=csrf-token; Path=/; Max-Age=3600; SameSite=Lax'
       ]);
+      // For a script of another origin, which reads no cookie of the API
+      expect(response.headers['x-csrf-token']).toBe('csrf-token');
     });
 
-    test('keeps the cookies already set on the reply', () => {
-      const one = reply('a=1');
-      setAuthCookies(one, tokens, 'csrf-token');
-      expect(one.headers['set-cookie']).toHaveLength(4);
-      expect(one.headers['set-cookie'][0]).toBe('a=1');
+    test('adds its cookies to the ones a route set, each of them once', async () => {
+      const server = fastify();
+      server.get('/', (_request, response) => {
+        response.header('set-cookie', ['a=1', 'b=2']);
+        setAuthCookies(response, tokens, 'csrf-token');
+        clearAuthCookies(response);
+        return response.send();
+      });
 
-      const many = reply(['a=1', 'b=2']);
-      setAuthCookies(many, tokens, 'csrf-token');
-      expect(many.headers['set-cookie'].slice(0, 2)).toEqual(['a=1', 'b=2']);
+      const response = await server.inject('/');
+
+      const cookies = [response.headers['set-cookie']].flat();
+      expect(cookies).toHaveLength(8);
+      expect(cookies.slice(0, 3)).toEqual([
+        'a=1',
+        'b=2',
+        'access_token=access; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax'
+      ]);
+      await server.close();
     });
 
-    test('binds the cookies of an application on HTTPS to it, under the path it is served at', () => {
+    test('binds the cookies of an application on HTTPS to its host alone, which takes them on every path', () => {
       configOverrides.APP_HOSTNAME = 'https://example.com/api/';
       configOverrides.SECURITY_COOKIES_SAME_SITE = 'none';
       const response = reply();
@@ -239,9 +269,21 @@ describe('jwt-cookies', () => {
 
       expect(response.headers['set-cookie']).toEqual([
         '__Host-access_token=access; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=None',
-        '__Secure-refresh_token=refresh; Path=/api/auth/refresh; Max-Age=3600; HttpOnly; Secure; SameSite=None',
+        '__Host-refresh_token=refresh; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=None',
         'XSRF-TOKEN=csrf-token; Path=/; Max-Age=3600; Secure; SameSite=None'
       ]);
+    });
+
+    test('sends the refresh token to the refresh route alone, under the path the application is served at', () => {
+      configOverrides.APP_HOSTNAME = 'http://example.com/api/';
+      configOverrides.SECURITY_ROUTE_PREFIX = 'auth';
+      const response = reply();
+
+      setAuthCookies(response, tokens, 'csrf-token');
+
+      expect(response.headers['set-cookie'][1]).toBe(
+        'refresh_token=refresh; Path=/api/auth/refresh; Max-Age=3600; HttpOnly; SameSite=Lax'
+      );
     });
 
     test('sends the cookies to the configured domain', () => {
@@ -252,9 +294,10 @@ describe('jwt-cookies', () => {
 
       setAuthCookies(response, tokens, 'csrf-token');
 
-      expect(response.headers['set-cookie'][0]).toBe(
-        '__Secure-access_token=access; Path=/; Max-Age=3600; Domain=example.com; HttpOnly; Secure; SameSite=Strict'
-      );
+      expect(response.headers['set-cookie'].slice(0, 2)).toEqual([
+        '__Secure-access_token=access; Path=/; Max-Age=3600; Domain=example.com; HttpOnly; Secure; SameSite=Strict',
+        '__Secure-refresh_token=refresh; Path=/auth/refresh; Max-Age=3600; Domain=example.com; HttpOnly; Secure; SameSite=Strict'
+      ]);
     });
 
     test('serves the refresh route at the root for a hostname that is no URL', () => {

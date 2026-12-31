@@ -118,10 +118,22 @@ export default fastifyPlugin((server: Server) => {
     // the request contains credentials matching its authentication flow; otherwise,
     // it is skipped. At least one handler must succeed for the request to be
     // authenticated; if all handlers are skipped, a 401 error is returned
-    for (const authType of authTypes ?? Object.values(AuthType)) {
+    const types = authTypes ?? Object.values(AuthType);
+    // A request with an API key is authenticated by it, never by the cookie its browser adds
+    const byApiKey = (req: FastifyRequest) =>
+      apiKeyConfig.ENABLED &&
+      types.includes(AuthType.ApiKey) &&
+      hasApiKey(req) &&
+      !req.headers.authorization;
+    for (const authType of types) {
       switch (authType) {
         case AuthType.Jwt:
-          authHandlers.push(optionalHandler(hasJwtAuth, authenticateJWT));
+          authHandlers.push(
+            optionalHandler(
+              (req) => hasJwtAuth(req) && !byApiKey(req),
+              authenticateJWT
+            )
+          );
           break;
         case AuthType.ApiKey:
           if (apiKeyConfig.ENABLED) {

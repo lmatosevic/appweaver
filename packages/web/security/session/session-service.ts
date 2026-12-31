@@ -1,4 +1,10 @@
-import { AuthUser, createLogger, SessionStore } from '@appweaver/common';
+import {
+  AuthError,
+  AuthUser,
+  createLogger,
+  ErrorCode,
+  SessionStore
+} from '@appweaver/common';
 import { inject } from '@appweaver/core';
 
 const logger = createLogger('security');
@@ -19,8 +25,8 @@ export type UserSession = {
 /**
  * The sessions of a user, one for each sign-in, kept in the `SessionStore` until their refresh token expires, is used
  * again, or the session is ended. Ending a session refuses its refresh token at once, while its access token is
- * accepted until it expires (`security.jwt.expiresIn`): a logout of the user (`AuthService.logout`) refuses every
- * token at once.
+ * accepted until it expires (`security.jwt.expiresIn`), except here, where an ended session neither sees nor ends the
+ * others: a logout of the user (`AuthService.logout`) refuses every token at once.
  */
 export class SessionService {
   /**
@@ -38,27 +44,38 @@ export class SessionService {
    * @param {AuthUser} authUser - The user.
    * @param {string} [currentId] - The ID of the session of the request, marked as the current one.
    * @return {Promise<UserSession[]>} The sessions.
+   * @throws {AuthError} `AUTH_INVALID_TOKEN` when the session of the request ended.
    */
   public async list(
     authUser: AuthUser,
     currentId?: string
   ): Promise<UserSession[]> {
-    const sessions =
-      (await inject(SessionStore, false)?.list(String(authUser.id))) ?? [];
+    const store = inject(SessionStore, false);
+    if (!store) {
+      return [];
+    }
+    const sessions = await store.list(String(authUser.id));
     // The tokens of a session started before the last logout are refused, whatever set it
     const logoutAt = authUser.logoutAt
       ? new Date(authUser.logoutAt).getTime()
       : 0;
-    return sessions
-      .filter(({ createdAt }) => createdAt.getTime() >= logoutAt)
-      .map(({ id, label, createdAt, usedAt, expiresAt }) => ({
-        id,
-        label,
-        createdAt,
-        usedAt,
-        expiresAt,
-        current: id === currentId
-      }));
+    const live = sessions.filter(
+      ({ createdAt }) => createdAt.getTime() >= logoutAt
+    );
+    if (currentId !== undefined && !live.some(({ id }) => id === currentId)) {
+      throw new AuthError(
+        ErrorCode.AuthInvalidToken,
+        'The session of the token ended'
+      );
+    }
+    return live.map(({ id, label, createdAt, usedAt, expiresAt }) => ({
+      id,
+      label,
+      createdAt,
+      usedAt,
+      expiresAt,
+      current: id === currentId
+    }));
   }
 
   /**
@@ -66,9 +83,16 @@ export class SessionService {
    *
    * @param {AuthUser} authUser - The user.
    * @param {string} id - The ID of the session.
+   * @param {string} [currentId] - The ID of the session of the request.
    * @return {Promise<boolean>} Whether the user had the session.
+   * @throws {AuthError} `AUTH_INVALID_TOKEN` when the session of the request ended.
    */
-  public async end(authUser: AuthUser, id: string): Promise<boolean> {
+  public async end(
+    authUser: AuthUser,
+    id: string,
+    currentId?: string
+  ): Promise<boolean> {
+    await this.list(authUser, currentId);
     const ended =
       (await inject(SessionStore, false)?.end(id, String(authUser.id))) ??
       false;
@@ -84,11 +108,13 @@ export class SessionService {
    * @param {AuthUser} authUser - The user.
    * @param {string} [currentId] - The ID of the session of the request, which is kept.
    * @return {Promise<number>} The number of sessions ended.
+   * @throws {AuthError} `AUTH_INVALID_TOKEN` when the session of the request ended.
    */
   public async endOthers(
     authUser: AuthUser,
     currentId?: string
   ): Promise<number> {
+    await this.list(authUser, currentId);
     const count =
       (await inject(SessionStore, false)?.endAll(
         String(authUser.id),

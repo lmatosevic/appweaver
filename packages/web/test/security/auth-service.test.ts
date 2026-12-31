@@ -1426,6 +1426,12 @@ describe('auth-service', () => {
       const [access, refresh] = signedTokens.slice(-2);
       expect(access.payload.csrf).toMatch(/^[\w-]{24}$/);
       expect(refresh.payload.csrf).toBe(access.payload.csrf);
+
+      // Kept by a refresh, so the other tabs of the browser go on with the token they hold
+      await service.refreshTokens(user(), refresh.payload);
+      expect(signedTokens.slice(-2).map(({ payload }) => payload.csrf)).toEqual(
+        [access.payload.csrf, access.payload.csrf]
+      );
       delete configOverrides.SECURITY_COOKIES_ENABLED;
     });
 
@@ -1501,20 +1507,28 @@ describe('auth-service', () => {
       );
     });
 
-    test('accepts the replaced token once more for a concurrent refresh', async () => {
+    test('accepts the replaced token for the refreshes concurrent with its own, as of the tabs of a browser', async () => {
       const first = await signIn();
+      const now = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
 
-      const [one, two] = await Promise.all([
+      const tokens = await Promise.all([
+        service.refreshTokens(user(), first),
         service.refreshTokens(user(), first),
         service.refreshTokens(user(), first)
       ]);
 
-      expect(one.refreshToken).not.toBe(two.refreshToken);
+      expect(new Set(tokens.map(({ refreshToken }) => refreshToken)).size).toBe(
+        3
+      );
       expect(authUserService.update).not.toHaveBeenCalled();
-      // Either new token continues the session
+      // Any new token continues the session
       await expect(
         service.refreshTokens(user(), refreshPayload())
       ).resolves.toBeDefined();
+
+      // Past the grace the replaced token was copied
+      clock.mockReturnValue(now + 15_001);
       await expect(service.refreshTokens(user(), first)).rejects.toMatchObject(
         reused
       );
@@ -1551,7 +1565,7 @@ describe('auth-service', () => {
       const now = Date.now();
       const spy = jest.spyOn(Date, 'now').mockReturnValue(now);
 
-      // Every refresh with a current token is forked once with the token it replaced
+      // Every refresh with a current token is forked with the token it replaced
       let current = first;
       for (let i = 0; i < 11; i++) {
         spy.mockReturnValue(now + i * 1000);

@@ -277,6 +277,32 @@ describe('auth', () => {
       expect(response.json().user).toEqual({ id: 2, via: 'apiKey' });
     });
 
+    test('authenticates a request with an API key by it, never by the cookie its browser adds', async () => {
+      configOverrides.SECURITY_API_KEY_ENABLED = true;
+      configOverrides.SECURITY_COOKIES_ENABLED = true;
+      await startServer();
+      const cookie = 'access_token=stale';
+
+      const response = await getMe({ 'x-api-key': 'valid', cookie });
+
+      expect(response.json().user).toEqual({ id: 2, via: 'apiKey' });
+      // The cookie alone is the token of the request
+      expect((await getMe({ cookie })).json().detail).toBe('Invalid JWT');
+    });
+
+    test('authenticates by the cookie on a route taking no API key', async () => {
+      configOverrides.SECURITY_API_KEY_ENABLED = true;
+      configOverrides.SECURITY_COOKIES_ENABLED = true;
+      await startServer([AuthType.Jwt]);
+
+      const response = await getMe({
+        'x-api-key': 'valid',
+        cookie: 'access_token=stale'
+      });
+
+      expect(response.json().detail).toBe('Invalid JWT');
+    });
+
     test('rejects a request when any presented credential is invalid', async () => {
       configOverrides.SECURITY_API_KEY_ENABLED = true;
       await startServer();

@@ -8,7 +8,8 @@ import {
   ErrorCode
 } from '@appweaver/common';
 import { AuthTokens, JwtPayload } from '../../types/http-auth';
-import { authCookiesConfig, securityConfig } from '../security-config';
+import { authPagePath } from '../pages/page-util';
+import { authCookiesConfig } from '../security-config';
 
 /** The header of a request asking for the tokens it is answered as cookies. */
 export const AUTH_COOKIES_HEADER = 'x-auth-cookies';
@@ -29,31 +30,35 @@ function isSecure(): boolean {
   return appConfig.HOSTNAME.startsWith('https:');
 }
 
-/** The path of the refresh route as a browser requests it, under the path of `app.hostname`. */
-function refreshPath(): string {
+/**
+ * The names of the cookies of the tokens. Over HTTPS a `__Host-` cookie is set by this host alone, so no other host
+ * of its domain plants tokens of its own in a browser. With `security.cookies.domain` the hosts of the domain share
+ * the cookies, which `__Secure-` keeps a plain HTTP response from setting.
+ */
+function cookieNames(): { access: string; refresh: string } {
+  const prefix = !isSecure()
+    ? ''
+    : authCookiesConfig.DOMAIN
+      ? '__Secure-'
+      : '__Host-';
+  return { access: `${prefix}access_token`, refresh: `${prefix}refresh_token` };
+}
+
+/**
+ * The path of the cookie of the refresh token: the refresh route as a browser requests it, under the path of
+ * `app.hostname`, so no other request carries the token. A `__Host-` cookie is only accepted on every path.
+ */
+function refreshCookiePath(): string {
+  if (isSecure() && !authCookiesConfig.DOMAIN) {
+    return '/';
+  }
   let base = '';
   try {
     base = new URL(appConfig.HOSTNAME).pathname.replace(/\/+$/, '');
   } catch {
     // Not a URL, so the application is served at the root
   }
-  return `${base}${securityConfig.ROUTE_PREFIX.replace(/\/$/, '')}/refresh`;
-}
-
-/**
- * The names of the cookies of the tokens. Over HTTPS the prefixes keep another host or a plain HTTP response from
- * setting them: `__Host-` for the cookie sent to this host alone on every path, `__Secure-` otherwise.
- */
-function cookieNames(): { access: string; refresh: string } {
-  if (!isSecure()) {
-    return { access: 'access_token', refresh: 'refresh_token' };
-  }
-  return {
-    access: authCookiesConfig.DOMAIN
-      ? '__Secure-access_token'
-      : '__Host-access_token',
-    refresh: '__Secure-refresh_token'
-  };
+  return `${base}${authPagePath('refresh')}`;
 }
 
 function readCookie(request: FastifyRequest, name: string): string | undefined {
@@ -85,14 +90,6 @@ function cookie(
   ].join('; ');
 }
 
-function appendCookies(reply: FastifyReply, cookies: string[]): void {
-  const current = reply.getHeader('set-cookie');
-  reply.header('set-cookie', [
-    ...(current === undefined ? [] : [current].flat().map(String)),
-    ...cookies
-  ]);
-}
-
 /**
  * Fails the startup with cookies no browser would keep: `SameSite=None` is only accepted on a `Secure` cookie.
  *
@@ -113,20 +110,24 @@ export function validateAuthCookies(): void {
 }
 
 /**
- * The token of the cookie of a request: the refresh token on the refresh route, otherwise the access token.
+ * The token of the cookie of a request: the refresh token on the refresh route, otherwise the access token. A request
+ * with an `Authorization` header is authenticated by it, never by the cookie its browser adds.
  *
  * @param {FastifyRequest} request - The request.
- * @return {string | undefined} The token, `undefined` without the cookie or while the cookies are disabled.
+ * @return {string | undefined} The token, `undefined` without the cookie, with an `Authorization` header or while
+ * the cookies are disabled.
  */
 export function cookieToken(request: FastifyRequest): string | undefined {
-  if (!authCookiesConfig.ENABLED) {
+  if (!authCookiesConfig.ENABLED || request.headers.authorization) {
     return undefined;
   }
   const names = cookieNames();
-  const refresh =
-    request.routeOptions.url ===
-    `${securityConfig.ROUTE_PREFIX.replace(/\/$/, '')}/refresh`;
-  return readCookie(request, refresh ? names.refresh : names.access);
+  return readCookie(
+    request,
+    request.routeOptions.url === authPagePath('refresh')
+      ? names.refresh
+      : names.access
+  );
 }
 
 /**
@@ -138,7 +139,7 @@ export function cookieToken(request: FastifyRequest): string | undefined {
  */
 export function requestToken(request: FastifyRequest): string | undefined {
   const { authorization } = request.headers;
-  // As `hasBearerAuth` tells a bearer token, so a request presenting one is never authenticated by its cookie
+  // As `hasBearerAuth` tells a bearer token
   if (authorization?.toLowerCase().startsWith('bearer')) {
     const parts = authorization.split(' ');
     return parts.length === 2 ? parts[1] : undefined;
@@ -199,9 +200,9 @@ export function wantsAuthCookies(request: FastifyRequest): boolean {
 }
 
 /**
- * Sets the tokens as cookies of a reply: the access token on every path, the refresh token on the refresh route
- * alone, both out of the reach of scripts, and the CSRF token for the scripts of the site of the API. The access
- * token cookie outlives its token, so an expired one is still answered `AUTH_TOKEN_EXPIRED` and refreshed.
+ * Sets the tokens as cookies of a reply, both out of the reach of scripts, and the CSRF token for the scripts of the
+ * site of the API, also in the `x-csrf-token` header for the ones of another origin. The access token cookie outlives
+ * its token, so an expired one is still answered `AUTH_TOKEN_EXPIRED` and refreshed.
  *
  * @param {FastifyReply} reply - The reply.
  * @param {AuthTokens} tokens - The tokens.
@@ -214,11 +215,19 @@ export function setAuthCookies(
 ): void {
   const names = cookieNames();
   const maxAge = tokens.refreshExpiresIn;
-  appendCookies(reply, [
+  // Added to the cookies a route set itself
+  reply.header('set-cookie', [
     cookie(names.access, tokens.accessToken, maxAge, '/', true),
-    cookie(names.refresh, tokens.refreshToken, maxAge, refreshPath(), true),
+    cookie(
+      names.refresh,
+      tokens.refreshToken,
+      maxAge,
+      refreshCookiePath(),
+      true
+    ),
     cookie(CSRF_COOKIE, csrf, maxAge, '/', false)
   ]);
+  reply.header(CSRF_HEADERS[0], csrf);
 }
 
 /**
@@ -232,9 +241,9 @@ export function clearAuthCookies(reply: FastifyReply): void {
     return;
   }
   const names = cookieNames();
-  appendCookies(reply, [
+  reply.header('set-cookie', [
     cookie(names.access, '', 0, '/', true),
-    cookie(names.refresh, '', 0, refreshPath(), true),
+    cookie(names.refresh, '', 0, refreshCookiePath(), true),
     cookie(CSRF_COOKIE, '', 0, '/', false)
   ]);
 }

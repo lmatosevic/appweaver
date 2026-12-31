@@ -49,27 +49,80 @@ describe('cors', () => {
       );
     });
 
-    test('allows the headers of the requests with cookies by name', async () => {
-      configOverrides.CORS_ORIGIN = ['https://app.test'];
-      configOverrides.SECURITY_COOKIES_ENABLED = true;
-      await start();
+    describe('with the cookies of the tokens', () => {
+      const preflight = (headers: string) =>
+        server.inject({
+          method: 'OPTIONS',
+          url: '/api/info',
+          headers: {
+            origin: 'https://app.test',
+            'access-control-request-method': 'DELETE',
+            'access-control-request-headers': headers
+          }
+        });
 
-      const preflight = await server.inject({
-        method: 'OPTIONS',
-        url: '/api/info',
-        headers: {
-          origin: 'https://app.test',
-          'access-control-request-method': 'POST',
-          'access-control-request-headers': 'x-csrf-token'
-        }
+      beforeEach(() => {
+        configOverrides.CORS_ORIGIN = ['https://app.test'];
+        configOverrides.SECURITY_COOKIES_ENABLED = true;
       });
 
-      expect(preflight.headers['access-control-allow-headers']).toBe(
-        '*, traceparent, tracestate, baggage, x-request-id, x-auth-cookies, x-csrf-token, x-xsrf-token, content-type'
-      );
-      expect(preflight.headers['access-control-allow-credentials']).toBe(
-        'true'
-      );
+      test('names the methods and allows back the headers asked for, in place of the * of a request with credentials', async () => {
+        await start();
+
+        const response = await preflight('x-csrf-token, x-tenant-id');
+
+        expect(response.headers['access-control-allow-origin']).toBe(
+          'https://app.test'
+        );
+        expect(response.headers['access-control-allow-credentials']).toBe(
+          'true'
+        );
+        expect(response.headers['access-control-allow-methods']).toBe(
+          'GET, HEAD, POST, PUT, PATCH, DELETE'
+        );
+        expect(response.headers['access-control-allow-headers']).toBe(
+          'x-csrf-token, x-tenant-id'
+        );
+      });
+
+      test('exposes by name the CSRF token and the headers a client reads, in place of the *', async () => {
+        await start();
+        const exposed = async () =>
+          (
+            await server.inject({
+              url: '/api/info',
+              headers: { origin: 'https://app.test' }
+            })
+          ).headers['access-control-expose-headers'];
+
+        expect(await exposed()).toBe(
+          '*, traceresponse, x-request-id, x-csrf-token, content-disposition, etag, retry-after, ' +
+            'x-ratelimit-limit, x-ratelimit-remaining, x-ratelimit-reset'
+        );
+
+        await server.close();
+        configOverrides.CORS_EXPOSED_HEADERS = ['x-total'];
+        await start();
+
+        expect(await exposed()).toBe(
+          'x-total, traceresponse, x-request-id, x-csrf-token'
+        );
+      });
+
+      test('adds the headers of the cookies to the listed ones, keeping the listed methods', async () => {
+        configOverrides.CORS_ALLOWED_HEADERS = ['content-type'];
+        configOverrides.CORS_METHODS = ['GET', 'POST'];
+        await start();
+
+        const response = await preflight('x-csrf-token');
+
+        expect(response.headers['access-control-allow-methods']).toBe(
+          'GET, POST'
+        );
+        expect(response.headers['access-control-allow-headers']).toBe(
+          'content-type, traceparent, tracestate, baggage, x-request-id, x-auth-cookies, x-csrf-token, x-xsrf-token'
+        );
+      });
     });
 
     test('warns of any origin allowed outside of development', async () => {

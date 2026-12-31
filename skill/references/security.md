@@ -76,10 +76,10 @@ The access token lives `SECURITY_JWT_EXPIRES_IN` (`15m`), the refresh token `SEC
 A refresh token carries an ID (`jti`) and the session it belongs to (`sid`), and is used once: `POST /auth/refresh`
 answers a new pair, and the session store keeps the IDs of the current refresh tokens of every session for the
 refresh lifetime (see [session store](#session-store)). The token a refresh replaced is
-accepted once more within 15 seconds, for a concurrent refresh (two tabs): it forks the session into two chains, and
-each new token goes on with its own, so both clients keep refreshing. A session keeps at most 10 chains, dropping the
-one refreshed least recently, and the chains whose token expired. Any other use of a replaced token means it was
-copied: the session ends, the user is signed out of every session
+still accepted for 15 seconds, for the refreshes concurrent with its own (the tabs of a browser sharing a cookie):
+each forks the session into a chain of its own, and each new token goes on with its chain, so every client keeps
+refreshing. A session keeps at most 10 chains, dropping the one refreshed least recently, and the chains whose token
+expired. Any later use of a replaced token means it was copied: the session ends, the user is signed out of every session
 (`logoutAt`) and the refresh answers `401 AUTH_REFRESH_TOKEN_REUSED`. A token of a session the store no longer
 holds (expired, evicted, or without `sid`) answers `401 AUTH_INVALID_TOKEN`, without a sign-out. A
 client keeps the last refresh token it received, and refreshes once at a time.
@@ -128,13 +128,16 @@ DELETE /auth/sessions        -> 204, ends every session but the one of the reque
 
 `label` is the user agent of the sign-in, `usedAt` the last refresh, and `current` marks the session of the request,
 read from the `sid` of its access token. Ending a session refuses its refresh token at once, while its access token
-is accepted until it expires (`SECURITY_JWT_EXPIRES_IN`, `15m`): no request reads the session store but a refresh.
+is accepted until it expires (`SECURITY_JWT_EXPIRES_IN`, `15m`): no request reads the session store but a refresh
+and these three routes, which answer the token of an ended session `401 AUTH_INVALID_TOKEN`, so it neither sees nor
+ends the others.
 `POST /auth/logout` signs the user out of every session, refusing every token at once (`logoutAt`), so a "sign out
 on this device" is `DELETE /auth/sessions/current` and a client dropping its tokens. A session started before
 the routes existed (a `memory` store upgraded in place) has no owner: it keeps refreshing and is not listed.
 
-In code, `SessionService` (`@appweaver/web`) has `list(authUser, currentId?)`, `end(authUser, id)` and
-`endOthers(authUser, currentId?)`, i.e. for an admin route ending the sessions of another user, and
+In code, `SessionService` (`@appweaver/web`) has `list(authUser, currentId?)`, `end(authUser, id, currentId?)` and
+`endOthers(authUser, currentId?)`, i.e. for an admin route ending the sessions of another user (without a
+`currentId`, which is the session the request must still have), and
 `AuthService.logout(id)` ends them all.
 
 ### Cookie sessions
@@ -150,15 +153,16 @@ SECURITY_COOKIES_ENABLED=true
 1. **Sign in** with the `x-auth-cookies: true` header on the request answering the tokens (`POST /auth/login`,
    `/auth/exchange-token`, a wallet sign-in, any route answering the tokens of `AuthService`). The response sets the
    cookies and its body carries no token: `accessToken` and `refreshToken` are empty strings, and `csrfToken` is set.
-2. **Send the cookies** with every request (`credentials: 'include'` of `fetch`). A request without a bearer token is
-   authenticated by the cookie of the access token.
+2. **Send the cookies** with every request (`credentials: 'include'` of `fetch`). A request without credentials of
+   its own is authenticated by the cookie of the access token: an `Authorization` header, or an API key on a route
+   taking one, authenticates the request alone, whatever cookie the browser adds.
 3. **Send the CSRF token** in the `x-csrf-token` header (or `x-xsrf-token`) of every request that is not a `GET`,
    `HEAD` or `OPTIONS`. Without it the request answers `403 AUTH_CSRF_INVALID`. The token is the `csrfToken` of the
-   last tokens answered, also readable from the `XSRF-TOKEN` cookie by a script on the site of the API (the default
-   of axios and Angular).
+   tokens answered, also in their `x-csrf-token` response header and readable from the `XSRF-TOKEN` cookie by a
+   script on the site of the API (the default of axios and Angular).
 4. **Refresh** with `POST /auth/refresh` and no header: the cookie of the refresh token authenticates it, and the
-   response replaces the cookies and answers the new `csrfToken`. It takes no CSRF token, so a frontend that lost
-   its CSRF token on a reload gets a new one by refreshing.
+   response replaces the cookies and answers the `csrfToken` of the session again. It takes no CSRF token, so a
+   frontend that lost its CSRF token on a reload gets it by refreshing.
 5. **Sign out** with `POST /auth/logout` (every session) or `DELETE /auth/sessions/current` (this one), which remove
    the cookies.
 
@@ -168,15 +172,18 @@ SECURITY_COOKIES_ENABLED=true
 | `refresh_token` | Refresh token | `HttpOnly`, `Path=<security.routePrefix>/refresh`   |
 | `XSRF-TOKEN`    | CSRF token    | Readable by scripts, `Path=/`                       |
 
-With `APP_HOSTNAME` on HTTPS the cookies are `Secure` and prefixed, so neither another host nor a plain HTTP response
-can set them: `__Host-access_token` (`__Secure-access_token` with `SECURITY_COOKIES_DOMAIN`) and
-`__Secure-refresh_token`. The path of the refresh cookie follows the path of `APP_HOSTNAME`
+With `APP_HOSTNAME` on HTTPS the cookies are `Secure` and prefixed `__Host-` (`__Host-access_token`,
+`__Host-refresh_token`), which a browser takes from this host alone: no other host of the domain and no plain HTTP
+response plants tokens of its own, i.e. to have a user work in the account of someone else. A `__Host-` cookie is
+sent on every path, so the refresh cookie has `Path=/` there and is read on the refresh route alone. With
+`SECURITY_COOKIES_DOMAIN` the hosts of the domain share the cookies, and are trusted to set them: the prefix is
+`__Secure-`, and the refresh cookie keeps the path of its route. That path follows the path of `APP_HOSTNAME`
 (`https://example.com/api` gives `/api/auth/refresh`), for an API a proxy serves under a prefix.
 
-**CSRF**: the CSRF token is a claim of both tokens (`csrf`), new with every sign-in and refresh, and the header is
-compared with the claim of the token of the cookie, never with a cookie, so a sibling subdomain setting a cookie
-gains nothing. A request with a bearer token needs no CSRF token: another site cannot set the `Authorization`
-header.
+**CSRF**: the CSRF token is a claim of both tokens (`csrf`), new with every sign-in and kept by the refreshes of its
+session, so the tabs of a browser go on with the one they hold. The header is compared with the claim of the token
+of the cookie, never with a cookie, so a sibling subdomain setting a cookie gains nothing. A request with a bearer
+token needs no CSRF token: another site cannot set the `Authorization` header.
 
 **Where the frontend is**:
 
@@ -187,8 +194,12 @@ header.
 | Another site                                     | `SECURITY_COOKIES_SAME_SITE=none`, `APP_HOSTNAME` on HTTPS, its origin in `CORS_ORIGIN` |
 
 A frontend on another origin needs its origin listed in `CORS_ORIGIN`: a browser refuses the answer of a request
-with cookies to an API allowing any origin (`*`). The headers of the cookie requests (`x-auth-cookies`,
-`x-csrf-token`, `x-xsrf-token`, `content-type`) are allowed by name once the cookies are enabled. The application
+with cookies to an API allowing any origin (`*`). A `*` stands for no method and no header of such a request either,
+so once the cookies are enabled the API answers what the `*` of `CORS_METHODS`, `CORS_ALLOWED_HEADERS` and
+`CORS_EXPOSED_HEADERS` means by name: the methods, the headers a preflight asks for, and the response headers a
+client reads (`x-csrf-token`, `content-disposition`, `etag`, `retry-after`, `x-ratelimit-*`). A list configured
+instead is kept, with `x-auth-cookies`, `x-csrf-token` and `x-xsrf-token` allowed beside it; a response header of
+your own read by the frontend goes into `CORS_EXPOSED_HEADERS`. The application
 fails to start with `SECURITY_COOKIES_SAME_SITE=none` while `APP_HOSTNAME` is not on HTTPS.
 
 The realtime connections need nothing more: `POST /realtime/ticket` and the action calls over HTTP are authenticated

@@ -48,7 +48,7 @@ export async function sessionRoutes(server: Server): Promise<void> {
     async (request, reply) => {
       const current = currentId(request.user);
       const id = request.params.id === 'current' ? current : request.params.id;
-      if (!id || !(await sessions.end(currentUser(), id))) {
+      if (!id || !(await sessions.end(currentUser(), id, current))) {
         throw new ResourceError(
           ErrorCode.ResourceNotFound,
           'Session not found',

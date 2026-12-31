@@ -284,8 +284,8 @@ describe('Edge cases', () => {
       );
     });
 
-    // A replaced refresh token is accepted once more within 15 seconds, for a concurrent refresh
-    test('rejects a refresh token used a third time', async () => {
+    // A replaced refresh token is still accepted for 15 seconds, for the refreshes concurrent with its own
+    test('rejects a refresh token used again after its concurrent refreshes', async () => {
       const { tokens } = await signIn('edge-refresh@example.com');
       const refresh = () =>
         request('POST', '/auth/refresh', undefined, {
@@ -294,7 +294,11 @@ describe('Edge cases', () => {
 
       expect((await refresh()).status).toBe(200);
       expect((await refresh()).status).toBe(200);
+      const clock = jest
+        .spyOn(Date, 'now')
+        .mockReturnValue(Date.now() + 16_000);
       const reused = await refresh();
+      clock.mockRestore();
       expect(reused.status).toBe(401);
       expect(reused.body.code).toBe('AUTH_REFRESH_TOKEN_REUSED');
     });

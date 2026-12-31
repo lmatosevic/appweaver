@@ -110,8 +110,8 @@ export type BasicAuthConfig = {
 
 /** Configuration for the authentication by the `HttpOnly` cookies of the API (`security.cookies`). */
 export type CookieAuthConfig = {
-  /** The CSRF token sent with the requests changing something. Default: the `csrfToken` of the last tokens the API
-   * answered this client, then the `XSRF-TOKEN` cookie, which a browser on the site of the API can read. */
+  /** The CSRF token sent with the requests changing something. Default: the `XSRF-TOKEN` cookie, which a browser on
+   * the site of the API can read, then the `X-CSRF-Token` header of the last tokens the API answered this client. */
   csrfToken?: string | AuthFn<string | undefined>;
 };
 
@@ -267,29 +267,19 @@ export abstract class BaseClient<
               (typeof csrfToken === 'function'
                 ? await csrfToken(request)
                 : csrfToken) ??
-              this._csrfToken ??
-              csrfCookie();
+              csrfCookie() ??
+              this._csrfToken;
             if (csrf) {
               headers.set('X-CSRF-Token', csrf);
             }
           }
           return new Request(request, { headers, credentials: 'include' });
         },
-        // A script of another origin cannot read the cookie of the CSRF token, so the one answered is kept
-        onResponse: async ({ request, response }) => {
-          if (
-            request.method === 'POST' &&
-            response.ok &&
-            response.headers.get('content-type')?.includes('json')
-          ) {
-            const body = await response
-              .clone()
-              .json()
-              .catch(() => undefined);
-            if (typeof body?.csrfToken === 'string') {
-              this._csrfToken = body.csrfToken;
-            }
-          }
+        // A script of another origin cannot read the cookie of the CSRF token, so the one answered with the tokens
+        // is kept
+        onResponse: async ({ response }) => {
+          this._csrfToken =
+            response.headers.get('X-CSRF-Token') ?? this._csrfToken;
           return undefined;
         }
       });

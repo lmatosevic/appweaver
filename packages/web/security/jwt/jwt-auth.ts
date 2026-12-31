@@ -94,8 +94,8 @@ export const jwtAuth = fastifyPlugin(async (server: Server) => {
     let payload: JwtPayload;
     let authUser: AuthUser | null;
 
-    const byCookie =
-      !hasBearerAuth(request) && cookieToken(request) !== undefined;
+    const byCookie = cookieToken(request) !== undefined;
+    // With the cookies the token is read by `requestToken`, which finds none here
     if (authCookiesConfig.ENABLED && !byCookie && !hasBearerAuth(request)) {
       throw new AuthError(ErrorCode.AuthUnauthorized, 'Authentication error');
     }

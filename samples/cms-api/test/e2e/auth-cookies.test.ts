@@ -148,7 +148,8 @@ describe('Auth cookies', () => {
 
     expect(refreshed.status).toBe(200);
     expect(refreshed.body).toMatchObject({ accessToken: '', refreshToken: '' });
-    expect(refreshed.body.csrfToken).not.toBe(first.csrf);
+    // The CSRF token of the session, so another tab goes on with the one it holds
+    expect(refreshed.body.csrfToken).toBe(first.csrf);
     const cookie = cookieHeader(refreshed.setCookie);
     expect(cookie).not.toBe(first.cookie);
     expect((await request('GET', '/auth/me', { cookie })).status).toBe(200);
@@ -157,6 +158,45 @@ describe('Auth cookies', () => {
     expect(
       sessions.body.sessions.filter((session: any) => session.current)
     ).toHaveLength(1);
+  });
+
+  test('refreshes every tab of a browser waking up with the same cookie', async () => {
+    const first = await login();
+
+    const refreshed = await Promise.all(
+      [1, 2, 3].map(() =>
+        request('POST', '/auth/refresh', { cookie: first.cookie })
+      )
+    );
+
+    expect(refreshed.map(({ status }) => status)).toEqual([200, 200, 200]);
+    const cookie = cookieHeader(refreshed[2].setCookie);
+    expect((await request('GET', '/auth/me', { cookie })).status).toBe(200);
+  });
+
+  test('refuses the sessions of the user to a session that was ended', async () => {
+    const one = await login();
+    const two = await login();
+    const ended = (
+      await request('GET', '/auth/sessions', { cookie: two.cookie })
+    ).body.sessions.find((session: any) => session.current);
+
+    const end = await request('DELETE', `/auth/sessions/${ended.id}`, {
+      cookie: one.cookie,
+      'x-csrf-token': one.csrf
+    });
+    expect(end.status).toBe(204);
+
+    // Its access token is still accepted elsewhere, but ends no other session
+    const refused = await request('DELETE', '/auth/sessions', {
+      cookie: two.cookie,
+      'x-csrf-token': two.csrf
+    });
+    expect(refused.status).toBe(401);
+    expect(refused.body.code).toBe('AUTH_INVALID_TOKEN');
+    expect(
+      (await request('GET', '/auth/sessions', { cookie: one.cookie })).status
+    ).toBe(200);
   });
 
   test('signs out, removing the cookies', async () => {
