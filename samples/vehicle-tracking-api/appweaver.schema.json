@@ -1851,6 +1851,19 @@
                   ],
                   "unit": "duration",
                   "default": "15s"
+                },
+                "refreshReuseSignOut": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "all"
+                    },
+                    {
+                      "type": "string",
+                      "const": "session"
+                    }
+                  ],
+                  "default": "all"
                 }
               }
             },

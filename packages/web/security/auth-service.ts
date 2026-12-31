@@ -943,7 +943,8 @@ export class AuthService {
    * session without one. A token its chain replaced is still accepted within `security.jwt.refreshReuseGrace`, for the
    * refreshes concurrent with its own (the tabs of a browser sharing a cookie), each forking a chain of its own, so
    * the clients holding the tokens of those refreshes all go on.
-   * Any other token of the session was copied, so the session ends and the user is signed out of every session. The
+   * Any other token of the session was copied, so the session ends, and the user is signed out of every session
+   * unless `security.jwt.refreshReuseSignOut` is `session`. The
    * chains whose token expired are dropped, and the one rotated least recently beyond {@link REFRESH_MAX_BRANCHES}.
    * Without a `SessionStore` the tokens are not tracked.
    *
@@ -1007,11 +1008,17 @@ export class AuthService {
     );
 
     if (reused) {
+      // The update ended the session of the token already
+      const all = jwtConfig.REFRESH_REUSE_SIGN_OUT === 'all';
       logger.warn(
         { id: payload.sub },
-        'A refresh token was used again, the sessions of the user are signed out'
+        all
+          ? 'A refresh token was used again, the sessions of the user are signed out'
+          : 'A refresh token was used again, its session is ended'
       );
-      await this.logout(payload.sub);
+      if (all) {
+        await this.logout(payload.sub);
+      }
       throw new AuthError(
         ErrorCode.AuthRefreshTokenReused,
         'The refresh token was used already'

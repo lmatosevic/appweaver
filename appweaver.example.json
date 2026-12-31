@@ -234,7 +234,8 @@
         "autoGenerateKeys": false,
         "expiresIn": "15m",
         "refreshExpiresIn": "30d",
-        "refreshReuseGrace": "15s"
+        "refreshReuseGrace": "15s",
+        "refreshReuseSignOut": "all"
       },
       "cookies": {
         "enabled": false,

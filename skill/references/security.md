@@ -80,8 +80,11 @@ still accepted for `SECURITY_JWT_REFRESH_REUSE_GRACE` (`15s`), for the refreshes
 a browser sharing a cookie, a retry after a lost answer):
 each forks the session into a chain of its own, and each new token goes on with its chain, so every client keeps
 refreshing. A session keeps at most 10 chains, dropping the one refreshed least recently, and the chains whose token
-expired. Any later use of a replaced token means it was copied: the session ends, the user is signed out of every session
-(`logoutAt`) and the refresh answers `401 AUTH_REFRESH_TOKEN_REUSED`. A token of a session the store no longer
+expired. Any later use of a replaced token means it was copied, by a thief or by the user, and the store cannot tell
+which of the two holds the current token: the session ends, the user is signed out of every session (`logoutAt`) and
+the refresh answers `401 AUTH_REFRESH_TOKEN_REUSED`. With `SECURITY_JWT_REFRESH_REUSE_SIGN_OUT=session` only the
+session of the token ends and the other devices of the user stay signed in, while the access token of the ended
+session, the one of a thief included, is accepted until it expires (`SECURITY_JWT_EXPIRES_IN`). A token of a session the store no longer
 holds (expired, evicted, or without `sid`) answers `401 AUTH_INVALID_TOKEN`, without a sign-out. A
 client keeps the last refresh token it received, and refreshes once at a time.
 

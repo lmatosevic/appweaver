@@ -1534,6 +1534,29 @@ describe('auth-service', () => {
       );
     });
 
+    test('ends the session of a reused token alone when configured, the other sessions of the user going on', async () => {
+      configOverrides.SECURITY_JWT_REFRESH_REUSE_SIGN_OUT = 'session';
+      const other = await signIn();
+      const first = await signIn();
+      const now = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+      await service.refreshTokens(user(), first);
+      const second = refreshPayload();
+
+      clock.mockReturnValue(now + 16_000);
+      await expect(service.refreshTokens(user(), first)).rejects.toMatchObject(
+        reused
+      );
+
+      expect(authUserService.update).not.toHaveBeenCalled();
+      await expect(memory.has(`refresh:${first.sid}`)).resolves.toBe(false);
+      await expect(service.refreshTokens(user(), second)).rejects.toMatchObject(
+        { code: ErrorCode.AuthInvalidToken }
+      );
+      await expect(service.refreshTokens(user(), other)).resolves.toBeDefined();
+      delete configOverrides.SECURITY_JWT_REFRESH_REUSE_SIGN_OUT;
+    });
+
     test('accepts the replaced token for the configured time, and not at all with none', async () => {
       const now = Date.now();
       const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
