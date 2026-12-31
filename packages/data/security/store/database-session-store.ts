@@ -1,6 +1,15 @@
-import { Database, SessionStore } from '@appweaver/common';
+import {
+  Database,
+  ErrorCode,
+  LockError,
+  SessionStore
+} from '@appweaver/common';
 import { inject } from '@appweaver/core';
 import { PrismaDatabase } from '../../database';
+import { deleteExpired } from './delete-expired';
+
+/** The most times an update is run again over the state a concurrent one wrote. */
+const UPDATE_ATTEMPTS = 20;
 
 export class DatabaseSessionStore extends SessionStore {
   /** @internal */
@@ -29,8 +38,9 @@ export class DatabaseSessionStore extends SessionStore {
     const authSessions = this._db.client().authSession;
 
     // A state is written only over the version it was read from: a write fails only when another one succeeded, so
-    // the retries end, each reading what the update before it left
-    for (;;) {
+    // each retry reads what the update before it left. They are counted for a transaction reading its snapshot again
+    // (REPEATABLE READ), which never sees that write
+    for (let attempt = 0; attempt < UPDATE_ATTEMPTS; attempt++) {
       const session = await authSessions.findUnique({ where: { sid: id } });
       const expired =
         session === null || session.expiresAt.getTime() < Date.now();
@@ -56,6 +66,10 @@ export class DatabaseSessionStore extends SessionStore {
         return;
       }
     }
+    throw new LockError(
+      ErrorCode.LockNotAcquired,
+      'Unable to update the session over its concurrent updates'
+    );
   }
 
   /**
@@ -69,25 +83,6 @@ export class DatabaseSessionStore extends SessionStore {
     now: Date = new Date(),
     batchSize: number = 1000
   ): Promise<number> {
-    const authSessions = this._db.client().authSession;
-    let count = 0;
-    for (;;) {
-      const expired: { id: number }[] = await authSessions.findMany({
-        where: { expiresAt: { lt: now } },
-        select: { id: true },
-        take: batchSize
-      });
-      if (expired.length === 0) {
-        break;
-      }
-      const deleted = await authSessions.deleteMany({
-        where: { id: { in: expired.map(({ id }) => id) } }
-      });
-      count += deleted.count;
-      if (expired.length < batchSize) {
-        break;
-      }
-    }
-    return count;
+    return deleteExpired(this._db.client().authSession, now, batchSize);
   }
 }
