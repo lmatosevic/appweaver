@@ -2,6 +2,7 @@ import {
   Database,
   MaintenanceJob,
   SecurityStore,
+  SessionStore,
   TimeSeries
 } from '@appweaver/common';
 import { define, maintenanceJobs } from '@appweaver/core';
@@ -28,6 +29,7 @@ describe('maintenance-jobs', () => {
     test('registers the jobs of the data module', () => {
       expect(Object.keys(jobs)).toEqual([
         'auditRetention',
+        'authSessions',
         'fileProcessing',
         'fileVersionsPrune',
         'oneTimeTokens',
@@ -102,6 +104,32 @@ describe('maintenance-jobs', () => {
       define({ deleteExpiredTokens: jest.fn() }, SecurityStore);
 
       expect(jobs.oneTimeTokens.applies!()).toBe(false);
+    });
+
+    test('deletes the expired sessions of the store keeping them in the database', async () => {
+      const sessions = { deleteExpiredSessions: jest.fn(async () => 6) };
+      define(sessions, SessionStore);
+      createModel({ name: 'AuthSession' });
+
+      expect(jobs.authSessions.applies!()).toBe(true);
+      await expect(jobs.authSessions.run(context)).resolves.toBe(6);
+      expect(sessions.deleteExpiredSessions).toHaveBeenCalledWith(now, 2);
+    });
+
+    test('skips the sessions of an application without their model, or kept in the memory', () => {
+      define({ deleteExpiredSessions: jest.fn() }, SessionStore);
+
+      expect(jobs.authSessions.applies!()).toBe(false);
+
+      resetContext();
+      defineDataMaintenanceJobs();
+      define({ start: jest.fn(), update: jest.fn() }, SessionStore);
+      createModel({ name: 'AuthSession' });
+
+      expect(
+        maintenanceJobs().find(({ name }) => name === 'authSessions')!
+          .applies!()
+      ).toBe(false);
     });
 
     test('removes the records soft deleted before the purgeAfter of their model, in batches', async () => {

@@ -4,6 +4,7 @@ import {
   defineModule,
   ImageProcessor,
   SecurityStore,
+  SessionStore,
   Storage,
   TimeSeries,
   VideoProcessor
@@ -88,6 +89,12 @@ export default defineModule({
       name: 'database',
       load: () => import('./security/store/database-security-store'),
       auto: 'fallback'
+    },
+    // Selected by `auto` before the `memory` store of core, unless the instances share a memory
+    {
+      contract: SessionStore,
+      name: 'database',
+      load: () => import('./security/store/database-session-store')
     },
     {
       contract: TimeSeries,

@@ -53,6 +53,7 @@ export const AnyNull = runtime.AnyNull
 export const ModelName = {
   Entry: 'Entry',
   User: 'User',
+  AuthSession: 'AuthSession',
   OneTimeToken: 'OneTimeToken',
   Role: 'Role',
   Permission: 'Permission',
@@ -115,6 +116,19 @@ export const UserScalarFieldEnum = {
 } as const
 
 export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
+
+
+export const AuthSessionScalarFieldEnum = {
+  id: 'id',
+  sid: 'sid',
+  state: 'state',
+  version: 'version',
+  expiresAt: 'expiresAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type AuthSessionScalarFieldEnum = (typeof AuthSessionScalarFieldEnum)[keyof typeof AuthSessionScalarFieldEnum]
 
 
 export const OneTimeTokenScalarFieldEnum = {

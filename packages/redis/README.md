@@ -23,7 +23,8 @@ It is a module enabled by installing it, which provides two providers, each sele
 installed:
 
 - the `redis` **`Memory`** (`memory.provider`): the key-value store and the locks of the application, which the cache,
-  the rate limit (`rateLimit.store` `auto`) and the BullMQ queue use
+  the rate limit (`rateLimit.store` `auto`), the refresh token sessions (`security.sessionStore.provider` `auto`) and
+  the BullMQ queue use
 - the `redis` **`PubSub`** (`pubsub.provider`): the messages between the instances, i.e. the realtime events of
   `@appweaver/realtime` and the results of the queued jobs
 

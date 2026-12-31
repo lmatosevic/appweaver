@@ -314,6 +314,20 @@ model Position {
   @@index([createdById])
 }
 
+model AuthSession {
+  id        Int      @id @default(autoincrement())
+  sid       String   @unique @db.NVarChar(64)
+  state     String   @db.NVarChar(Max)
+  version   Int      @default(0)
+  expiresAt DateTime
+
+  /// Audit columns
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
 model OneTimeToken {
   id        Int      @id @default(autoincrement())
   tokenHash String   @unique @db.NVarChar(128)

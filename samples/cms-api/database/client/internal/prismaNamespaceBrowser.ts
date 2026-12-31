@@ -58,6 +58,7 @@ export const ModelName = {
   Tag: 'Tag',
   User: 'User',
   ApiKey: 'ApiKey',
+  AuthSession: 'AuthSession',
   ConnectedAccount: 'ConnectedAccount',
   OneTimeToken: 'OneTimeToken',
   TwoFactorMethod: 'TwoFactorMethod',
@@ -217,6 +218,19 @@ export const ApiKeyScalarFieldEnum = {
 } as const
 
 export type ApiKeyScalarFieldEnum = (typeof ApiKeyScalarFieldEnum)[keyof typeof ApiKeyScalarFieldEnum]
+
+
+export const AuthSessionScalarFieldEnum = {
+  id: 'id',
+  sid: 'sid',
+  state: 'state',
+  version: 'version',
+  expiresAt: 'expiresAt',
+  updatedAt: 'updatedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type AuthSessionScalarFieldEnum = (typeof AuthSessionScalarFieldEnum)[keyof typeof AuthSessionScalarFieldEnum]
 
 
 export const ConnectedAccountScalarFieldEnum = {

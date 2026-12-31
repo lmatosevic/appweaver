@@ -3,6 +3,7 @@ import {
   ResourceId,
   ResourceModel,
   SecurityStore,
+  SessionStore,
   softDeletePurgeAfter,
   TimeSeries,
   uncapitalize
@@ -21,11 +22,14 @@ type RetentionStore = {
 type TokenStore = {
   deleteExpiredTokens(now: Date, batchSize: number): Promise<number>;
 };
+type ExpiringSessionStore = {
+  deleteExpiredSessions(now: Date, batchSize: number): Promise<number>;
+};
 
 /**
  * Registers the maintenance jobs of the data module: the retention deletes of the audit log and the time series, the
- * expired file versions and one-time tokens, the files whose background processing did not complete, and the purge of
- * the soft deleted records past their `purgeAfter`.
+ * expired file versions, one-time tokens and sessions, the files whose background processing did not complete, and the
+ * purge of the soft deleted records past their `purgeAfter`.
  */
 export function defineDataMaintenanceJobs(): void {
   defineMaintenanceJob({
@@ -83,6 +87,19 @@ export function defineDataMaintenanceJobs(): void {
   });
 
   defineMaintenanceJob({
+    name: 'authSessions',
+    description:
+      'Deletes the expired sessions of the refresh tokens of the database.',
+    schedule: '1h',
+    // An application without an auth model has no table of the sessions
+    applies: () =>
+      context.resource.models.has('AuthSession') &&
+      sessionStore() !== undefined,
+    run: ({ now, batchSize }) =>
+      sessionStore()!.deleteExpiredSessions(now, batchSize)
+  });
+
+  defineMaintenanceJob({
     name: 'softDeletePurge',
     description:
       'Removes the soft deleted records of the models with a softDelete.purgeAfter, once deleted for it.',
@@ -113,6 +130,16 @@ function tokenStore(): TokenStore | undefined {
   const store = inject(SecurityStore, false) as Partial<TokenStore> | undefined;
   return typeof store?.deleteExpiredTokens === 'function'
     ? (store as TokenStore)
+    : undefined;
+}
+
+/** The session store when it keeps the sessions in the database. */
+function sessionStore(): ExpiringSessionStore | undefined {
+  const store = inject(SessionStore, false) as
+    | Partial<ExpiringSessionStore>
+    | undefined;
+  return typeof store?.deleteExpiredSessions === 'function'
+    ? (store as ExpiringSessionStore)
     : undefined;
 }
 

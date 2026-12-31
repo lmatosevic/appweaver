@@ -244,6 +244,20 @@ model ApiKey {
   @@index([createdById])
 }
 
+model AuthSession {
+  id        Int      @id @default(autoincrement())
+  sid       String   @unique @db.VarChar(64)
+  state     Json
+  version   Int      @default(0)
+  expiresAt DateTime
+
+  /// Audit columns
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
 model OneTimeToken {
   id        Int      @id @default(autoincrement())
   tokenHash String   @unique @db.VarChar(128)

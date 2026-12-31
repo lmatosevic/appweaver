@@ -951,6 +951,10 @@
                   },
                   {
                     "type": "string",
+                    "const": "AuthSession"
+                  },
+                  {
+                    "type": "string",
                     "const": "ConnectedAccount"
                   },
                   {
@@ -2832,6 +2836,15 @@
                 "verifyUrl": {
                   "type": "string",
                   "default": "https://www.google.com/recaptcha/api/siteverify"
+                }
+              }
+            },
+            "sessionStore": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "default": "auto"
                 }
               }
             },

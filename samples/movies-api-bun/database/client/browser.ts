@@ -53,6 +53,11 @@ export type User = Prisma.UserModel
  */
 export type WatchlistEntry = Prisma.WatchlistEntryModel
 /**
+ * Model AuthSession
+ * 
+ */
+export type AuthSession = Prisma.AuthSessionModel
+/**
  * Model ConnectedAccount
  * 
  */

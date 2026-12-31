@@ -327,6 +327,7 @@ Every `*_PROVIDER` key (`config.<section>.provider`) selects the implementation 
 | `PubSub`         | `PUBSUB_PROVIDER`         | `memory`, `redis`                 | `redis` with `@appweaver/redis`, otherwise `memory`                                                                           |
 | `Storage`        | `STORAGE_PROVIDER`        | `local`, `s3`                     | `s3` with `@appweaver/s3`, otherwise `local`                                                                                  |
 | `SecurityStore`  | `SECURITY_STORE_PROVIDER` | `database`, `memory`              | `database` with the `@appweaver/data` module, otherwise none; `memory` only by its name                                       |
+| `SessionStore`   | `SECURITY_SESSION_STORE_PROVIDER` | `memory`, `database`      | `memory` with a shared `Memory` (`redis`), otherwise `database` with `@appweaver/data`, otherwise `memory`                    |
 | `Queue`          | `QUEUE_PROVIDER`          | `memory`, `bullmq`                | `bullmq` with `@appweaver/bullmq` (it requires `@appweaver/redis`), otherwise `memory`                                        |
 | `Mailer`         | `MAILER_PROVIDER`         | `smtp`, `json`                    | `smtp` with `@appweaver/nodemailer`, otherwise none; `json` only by its name                                                  |
 | `SmsSender`      | `SMS_PROVIDER`            | `twilio`, `json`                  | `twilio` with `@appweaver/twilio`, otherwise none; `json` only by its name                                                    |
@@ -612,13 +613,14 @@ beside an application listening on the port.
 
 #### General
 
-| Property                          | Type      | Default                | Description                                                                                |
-| --------------------------------- | --------- | ---------------------- | ------------------------------------------------------------------------------------------ |
-| `SECURITY_ROUTE_PREFIX`           | string    | `'/auth'`              | Base path for authentication routes.                                                       |
-| `SECURITY_CACHE_TTL`              | duration  | `300000`               | Security cache TTL, milliseconds or a duration string.                                     |
-| `SECURITY_EXCHANGE_TOKEN_TTL`     | duration  | `120000`               | One-time token TTL for authentication, milliseconds or a duration string.                  |
-| `SECURITY_ALLOWED_REDIRECT_HOSTS` | string[]? | host of `APP_HOSTNAME` | The hosts the redirects of the authentication and account routes may lead to, `*` for any. |
-| `SECURITY_STORE_PROVIDER`         | string    | `'auto'`               | `auto` (`database` with a database), `database`, `memory`, `none`, or a module path.       |
+| Property                          | Type      | Default                | Description                                                                                                                                                                                                                                              |
+| --------------------------------- | --------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SECURITY_ROUTE_PREFIX`           | string    | `'/auth'`              | Base path for authentication routes.                                                                                                                                                                                                                     |
+| `SECURITY_CACHE_TTL`              | duration  | `300000`               | Security cache TTL, milliseconds or a duration string.                                                                                                                                                                                                   |
+| `SECURITY_EXCHANGE_TOKEN_TTL`     | duration  | `120000`               | One-time token TTL for authentication, milliseconds or a duration string.                                                                                                                                                                                |
+| `SECURITY_ALLOWED_REDIRECT_HOSTS` | string[]? | host of `APP_HOSTNAME` | The hosts the redirects of the authentication and account routes may lead to, `*` for any.                                                                                                                                                               |
+| `SECURITY_STORE_PROVIDER`         | string    | `'auto'`               | `auto` (`database` with a database), `database`, `memory`, `none`, or a module path.                                                                                                                                                                     |
+| `SECURITY_SESSION_STORE_PROVIDER` | string    | `'auto'`               | Store of the refresh token sessions: `auto` (`memory` with a `Memory` the instances share, i.e. `redis`, otherwise `database` with a database, otherwise `memory`), `memory`, `database`, `none` (the refresh tokens are not tracked), or a module path. |
 
 #### Password policy
 
@@ -856,7 +858,7 @@ you generated yourself, or provide the team ID, key ID and `.p8` private key and
 | `DATABASE_MIGRATION_URL`                | string   | `''`                         | Connection URL/DSN of the migrations and the `weaver migrate` setup, `''` for the URL.                                                                                              |
 | `DATABASE_MANAGED`                      | boolean  | `true`                       | Whether the application manages the database: `false` when another application migrates and seeds it ([database.md](./database.md#a-database-another-application-manages)).         |
 | `DATABASE_SCHEMA_SOURCE`                | enum     | `'models'`                   | Where `weaver generate` takes the Prisma schema from: `models`, or `database` to read the one of another system, never managed.                                                     |
-| `DATABASE_KEEP_TABLES`                  | enum[]   | `[]`                         | Framework tables kept while their feature is off: `ApiKey`, `OneTimeToken`, `ConnectedAccount`, `TwoFactorMethod`, `AuditLog`.                                                      |
+| `DATABASE_KEEP_TABLES`                  | enum[]   | `[]`                         | Framework tables kept while their feature is off: `ApiKey`, `OneTimeToken`, `AuthSession`, `ConnectedAccount`, `TwoFactorMethod`, `AuditLog`.                                       |
 | `DATABASE_SCHEMA_PATH`                  | string   | `'./database/schema.prisma'` | Path to Prisma schema file.                                                                                                                                                         |
 | `DATABASE_MIGRATIONS_DIR_PATH`          | string   | `'./database/migrations'`    | Path to database migrations directory.                                                                                                                                              |
 | `DATABASE_SEEDERS_DIR_PATH`             | string   | `'./database/seeders'`       | Path to database seeders directory.                                                                                                                                                 |
@@ -972,8 +974,8 @@ start when one of them cannot be run, never one leaving them all to a worker ins
 
 ### Memory (MEMORY\_\*)
 
-The key-value store with locks behind the cache, the rate limit, the memory security store and the BullMQ queue: kept
-in the process (`memory`) or in Redis (`redis`).
+The key-value store with locks behind the cache, the rate limit, the memory security and session stores and the BullMQ
+queue: kept in the process (`memory`) or in Redis (`redis`).
 
 | Property                                 | Type     | Default                      | Description                                                                                                        |
 | ---------------------------------------- | -------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |

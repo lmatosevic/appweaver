@@ -167,6 +167,19 @@ CREATE TABLE [dbo].[Position] (
 );
 
 -- CreateTable
+CREATE TABLE [dbo].[AuthSession] (
+    [id] INT NOT NULL IDENTITY(1,1),
+    [sid] NVARCHAR(64) NOT NULL,
+    [state] NVARCHAR(max) NOT NULL,
+    [version] INT NOT NULL CONSTRAINT [AuthSession_version_df] DEFAULT 0,
+    [expiresAt] DATETIME2 NOT NULL,
+    [updatedAt] DATETIME2 NOT NULL,
+    [createdAt] DATETIME2 NOT NULL CONSTRAINT [AuthSession_createdAt_df] DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT [AuthSession_pkey] PRIMARY KEY CLUSTERED ([id]),
+    CONSTRAINT [AuthSession_sid_key] UNIQUE NONCLUSTERED ([sid])
+);
+
+-- CreateTable
 CREATE TABLE [dbo].[OneTimeToken] (
     [id] INT NOT NULL IDENTITY(1,1),
     [tokenHash] NVARCHAR(128) NOT NULL,
@@ -374,6 +387,9 @@ CREATE NONCLUSTERED INDEX [Position_tenantId_idx] ON [dbo].[Position]([tenantId]
 
 -- CreateIndex
 CREATE NONCLUSTERED INDEX [Position_createdById_idx] ON [dbo].[Position]([createdById]);
+
+-- CreateIndex
+CREATE NONCLUSTERED INDEX [AuthSession_expiresAt_idx] ON [dbo].[AuthSession]([expiresAt]);
 
 -- CreateIndex
 CREATE NONCLUSTERED INDEX [OneTimeToken_expiresAt_idx] ON [dbo].[OneTimeToken]([expiresAt]);

@@ -28,8 +28,8 @@ weaver generate --config-schema   # appweaver.schema.json only, no @appweaver/da
 weaver generate --no-prune        # keep the framework models the project does not use
 ```
 
-The framework models are generated only when used: `Role`, `Permission`, `ApiKey`, `OneTimeToken` and
-`ConnectedAccount` with an auth model, `File` when a model declares `files`, `Seeder` when the seeders directory exists.
+The framework models are generated only when used: `Role`, `Permission`, `ApiKey`, `OneTimeToken`,
+`AuthSession` and `ConnectedAccount` with an auth model, `File` when a model declares `files`, `Seeder` when the seeders directory exists.
 
 ## Run database migrations
 

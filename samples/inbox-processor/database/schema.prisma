@@ -74,6 +74,20 @@ model User {
   @@index([createdById])
 }
 
+model AuthSession {
+  id        Int      @id @default(autoincrement())
+  sid       String   @unique
+  state     Json
+  version   Int      @default(0)
+  expiresAt DateTime
+
+  /// Audit columns
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
 model OneTimeToken {
   id        Int      @id @default(autoincrement())
   tokenHash String   @unique

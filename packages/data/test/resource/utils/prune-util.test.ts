@@ -24,6 +24,7 @@ const withFrameworkModels = (...models: ResourceModel[]) =>
       model('Permission'),
       model('ApiKey'),
       model('OneTimeToken'),
+      model('AuthSession'),
       model('TwoFactorMethod'),
       model('TwoFactorRecoveryCode'),
       model('File'),
@@ -63,6 +64,7 @@ describe('prune-util', () => {
           'Permission',
           'ApiKey',
           'OneTimeToken',
+          'AuthSession',
           'TwoFactorMethod',
           'TwoFactorRecoveryCode'
         ])

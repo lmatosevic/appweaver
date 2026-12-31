@@ -517,6 +517,10 @@
                   },
                   {
                     "type": "string",
+                    "const": "AuthSession"
+                  },
+                  {
+                    "type": "string",
                     "const": "ConnectedAccount"
                   },
                   {
@@ -1296,6 +1300,15 @@
                 "special": {
                   "type": "boolean",
                   "default": true
+                }
+              }
+            },
+            "sessionStore": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "default": "auto"
                 }
               }
             },

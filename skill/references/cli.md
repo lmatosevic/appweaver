@@ -254,8 +254,8 @@ default on PostgreSQL) its PostGIS geometry column, a GiST index and the `postgi
 `timescaledb` beside it for series on the `timescale` provider (see [spatial](./spatial.md)). The types use the geometry types of `@appweaver/common`, i.e. `GeoPoint`.
 
 The models come from the project and from the `resources` of the enabled modules (see [modules](./modules.md)). The
-framework models reach the schema only when the project uses them: `Role`, `Permission`, `ApiKey`, `OneTimeToken` and
-`ConnectedAccount` with an auth model, `File` when a model declares `files`, and `Seeder` when the seeders directory
+framework models reach the schema only when the project uses them: `Role`, `Permission`, `ApiKey`, `OneTimeToken`,
+`AuthSession` and `ConnectedAccount` with an auth model, `File` when a model declares `files`, and `Seeder` when the seeders directory
 exists (or an enabled module declares `seeders`). `--no-prune` keeps all of them.
 
 A model file that fails to load (a syntax error, an error thrown on import, a model defined twice) fails the command

@@ -1,4 +1,5 @@
 export { default as apiKey } from './security/resources/api-key/model';
+export { default as authSession } from './security/resources/auth-session/model';
 export { default as connectedAccount } from './security/resources/connected-account/model';
 export { default as oneTimeToken } from './security/resources/one-time-token/model';
 export { default as twoFactorMethod } from './security/resources/two-factor-method/model';
