@@ -9,7 +9,7 @@ import { inject } from '../../context';
 const SESSION_KEY = 'refresh';
 const USER_KEY = 'refresh:user';
 
-const LOCK_OPTIONS = { expireMs: 5000, retryCount: 50, retryDelay: 20 };
+const LOCK_OPTIONS = { expireMs: 5000, retryCount: 200, retryDelay: 15 };
 
 /**
  * A stored session, the times in milliseconds. A value without an owner is the bare state of a session started
@@ -22,9 +22,14 @@ type StoredSession<T> = {
   createdAt: number;
   usedAt: number;
   expiresAt: number;
+  /** Until when the sessions of its user list it, past its expiration, so most refreshes leave the list alone */
+  listedUntil?: number;
 };
 
-/** The sessions of a user, each ID with its expiration in milliseconds, kept under `refresh:user:<userId>`. */
+/**
+ * The sessions of a user, each ID with the time it is listed until in milliseconds, kept under
+ * `refresh:user:<userId>`. A session is listed for twice its lifetime, and again once half of that is left.
+ */
 type UserSessions = Record<string, number>;
 
 export class MemorySessionStore extends SessionStore {
@@ -38,6 +43,7 @@ export class MemorySessionStore extends SessionStore {
     owner: SessionOwner
   ): Promise<void> {
     const now = Date.now();
+    const listedUntil = now + 2 * ttl;
     await this._memory.set(
       this.sessionKey(id),
       {
@@ -46,13 +52,14 @@ export class MemorySessionStore extends SessionStore {
         label: owner.label ?? null,
         createdAt: now,
         usedAt: now,
-        expiresAt: now + ttl
+        expiresAt: now + ttl,
+        listedUntil
       } satisfies StoredSession<T>,
       ttl
     );
     await this.updateUserSessions(owner.userId, (sessions) => ({
       ...sessions,
-      [id]: now + ttl
+      [id]: listedUntil
     }));
   }
 
@@ -62,8 +69,6 @@ export class MemorySessionStore extends SessionStore {
     update: (state: T | null) => T | undefined
   ): Promise<void> {
     const key = this.sessionKey(id);
-    let owner: string | undefined;
-    let expiresAt = 0;
     // The read and the write of the session, never interleaved with a concurrent update
     const lock = await this._memory.lock(key, LOCK_OPTIONS);
     try {
@@ -78,22 +83,22 @@ export class MemorySessionStore extends SessionStore {
         return;
       }
       const now = Date.now();
-      expiresAt = now + ttl;
-      owner = stored?.userId;
+      const expiresAt = now + ttl;
       await this._memory.set(
         key,
-        stored ? { ...stored, state: next, usedAt: now, expiresAt } : next,
+        stored
+          ? {
+              ...stored,
+              state: next,
+              usedAt: now,
+              expiresAt,
+              listedUntil: await this.listedUntil(id, stored, expiresAt, ttl)
+            }
+          : next,
         ttl
       );
     } finally {
       await lock.release();
-    }
-
-    if (owner !== undefined) {
-      await this.updateUserSessions(owner, (sessions) => ({
-        ...sessions,
-        [id]: expiresAt
-      }));
     }
   }
 
@@ -101,12 +106,15 @@ export class MemorySessionStore extends SessionStore {
     const ids = Object.keys(
       (await this._memory.get<UserSessions>(this.userKey(userId))) ?? {}
     );
+    const values = await Promise.all(
+      ids.map((id) =>
+        this._memory.get<StoredSession<unknown>>(this.sessionKey(id))
+      )
+    );
     const sessions: SessionInfo[] = [];
     const ended: string[] = [];
-    for (const id of ids) {
-      const value = await this._memory.get<StoredSession<unknown>>(
-        this.sessionKey(id)
-      );
+    for (const [index, id] of ids.entries()) {
+      const value = values[index];
       if (isStored(value) && value.userId === userId) {
         sessions.push({
           id,
@@ -138,16 +146,11 @@ export class MemorySessionStore extends SessionStore {
     const ids = Object.keys(
       (await this._memory.get<UserSessions>(this.userKey(userId))) ?? {}
     ).filter((id) => id !== exceptId);
-    let count = 0;
-    for (const id of ids) {
-      if (await this.remove(id, userId)) {
-        count++;
-      }
-    }
+    const removed = await Promise.all(ids.map((id) => this.remove(id, userId)));
     if (ids.length > 0) {
       await this.forgetUserSessions(userId, ids);
     }
-    return count;
+    return removed.filter(Boolean).length;
   }
 
   /**
@@ -168,6 +171,39 @@ export class MemorySessionStore extends SessionStore {
     }
   }
 
+  /**
+   * Lists a session again once it would soon outlive its entry, which the many refreshes of a user then seldom wait
+   * for. A list that cannot be written is left for the next refresh: the update of the session itself never fails
+   * for it.
+   *
+   * @internal
+   */
+  private async listedUntil(
+    id: string,
+    stored: StoredSession<unknown>,
+    expiresAt: number,
+    ttl: number
+  ): Promise<number | undefined> {
+    if (
+      stored.listedUntil !== undefined &&
+      stored.listedUntil - expiresAt >= ttl / 2
+    ) {
+      return stored.listedUntil;
+    }
+    const listedUntil = expiresAt + ttl;
+    try {
+      // Waited for briefly, under the lock of the session
+      await this.updateUserSessions(
+        stored.userId,
+        (sessions) => ({ ...sessions, [id]: listedUntil }),
+        { ...LOCK_OPTIONS, retryCount: 20 }
+      );
+      return listedUntil;
+    } catch {
+      return stored.listedUntil;
+    }
+  }
+
   /** @internal */
   private forgetUserSessions(userId: string, ids: string[]): Promise<void> {
     return this.updateUserSessions(userId, (sessions) =>
@@ -178,22 +214,24 @@ export class MemorySessionStore extends SessionStore {
   }
 
   /**
-   * Changes the sessions listed for a user, dropping the expired ones, and keeps the list until the last one expires.
+   * Changes the sessions listed for a user, dropping the ones no longer listed, and keeps the list as long as its
+   * last one.
    *
    * @internal
    */
   private async updateUserSessions(
     userId: string,
-    change: (sessions: UserSessions) => UserSessions
+    change: (sessions: UserSessions) => UserSessions,
+    lockOptions = LOCK_OPTIONS
   ): Promise<void> {
     const key = this.userKey(userId);
-    const lock = await this._memory.lock(key, LOCK_OPTIONS);
+    const lock = await this._memory.lock(key, lockOptions);
     try {
       const now = Date.now();
       const sessions = Object.fromEntries(
         Object.entries(
           change((await this._memory.get<UserSessions>(key)) ?? {})
-        ).filter(([, expiresAt]) => expiresAt > now)
+        ).filter(([, listedUntil]) => listedUntil > now)
       );
       const expirations = Object.values(sessions);
       if (expirations.length === 0) {

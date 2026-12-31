@@ -40,17 +40,19 @@ describe('memory-session-store', () => {
         label: 'Firefox',
         createdAt: expect.any(Number),
         usedAt: expect.any(Number),
-        expiresAt: expect.any(Number)
+        expiresAt: expect.any(Number),
+        listedUntil: expect.any(Number)
       });
+      // Listed for twice its lifetime, so its first refreshes leave the list alone
       const sessions =
         await memory.get<Record<string, number>>('refresh:user:7');
-      expect(sessions!['sid-1']).toBeGreaterThanOrEqual(before + 1000);
+      expect(sessions!['sid-1']).toBeGreaterThanOrEqual(before + 2000);
     });
 
-    test('expires the session and the list of its user after the given ttl', async () => {
+    test('expires the session after the given ttl, and the list of its user after twice that', async () => {
       await store.start('sid-1', { count: 1 }, 20, { userId: '7' });
 
-      await wait(40);
+      await wait(60);
 
       await expect(memory.has('refresh:sid-1')).resolves.toBe(false);
       await expect(memory.has('refresh:user:7')).resolves.toBe(false);
@@ -76,6 +78,61 @@ describe('memory-session-store', () => {
 
       await expect(memory.has('refresh:sid-1')).resolves.toBe(true);
       await expect(store.list('7')).resolves.toHaveLength(1);
+    });
+
+    test('leaves the list of the user alone until half the time the session is listed for is left', async () => {
+      const now = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+      await store.start('sid-1', { count: 1 }, 1000, owner);
+      const lock = jest.spyOn(memory, 'lock');
+      const listed = async () =>
+        (await memory.get<Record<string, number>>('refresh:user:7'))!['sid-1'];
+
+      clock.mockReturnValue(now + 500);
+      await store.update('sid-1', 1000, (state) => state);
+
+      expect(lock.mock.calls.map(([key]) => key)).toEqual(['refresh:sid-1']);
+      await expect(listed()).resolves.toBe(now + 2000);
+
+      clock.mockReturnValue(now + 501);
+      await store.update('sid-1', 1000, (state) => state);
+
+      expect(lock.mock.calls.map(([key]) => key)).toEqual([
+        'refresh:sid-1',
+        'refresh:sid-1',
+        'refresh:user:7'
+      ]);
+      await expect(listed()).resolves.toBe(now + 2501);
+      clock.mockRestore();
+    });
+
+    test('updates the session while the list of its user cannot be written, listing it with a later update', async () => {
+      const now = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+      await store.start('sid-1', { count: 1 }, 1000, owner);
+      const lock = memory.lock.bind(memory);
+      const locked = jest
+        .spyOn(memory, 'lock')
+        .mockImplementation(async (key, options) => {
+          if (key === 'refresh:user:7') {
+            throw new Error('Locked');
+          }
+          return lock(key, options);
+        });
+      const listed = async () =>
+        (await memory.get<Record<string, number>>('refresh:user:7'))!['sid-1'];
+
+      clock.mockReturnValue(now + 900);
+      await store.update('sid-1', 1000, () => ({ count: 2 }));
+
+      await expect(stateOf('sid-1')).resolves.toEqual({ count: 2 });
+      await expect(listed()).resolves.toBe(now + 2000);
+
+      locked.mockRestore();
+      await store.update('sid-1', 1000, () => ({ count: 3 }));
+
+      await expect(listed()).resolves.toBe(now + 2900);
+      clock.mockRestore();
     });
 
     test('ends the session when no state is returned', async () => {
