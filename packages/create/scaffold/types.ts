@@ -20,7 +20,8 @@ export const moduleNames = [
   'ai',
   'mcp',
   'docker',
-  'kubernetes'
+  'kubernetes',
+  'release'
 ] as const;
 
 /** An optional module of a project, listed in the order the modules are applied. */
@@ -73,6 +74,28 @@ export function parseRuntime(value: string): Runtime {
   return runtime;
 }
 
+export const releasePlatforms = ['github', 'gitlab', 'none'] as const;
+
+/** The platform whose pipeline releases a project, `none` for a pipeline of its own. */
+export type ReleasePlatform = (typeof releasePlatforms)[number];
+
+/**
+ * Parses the `--release-platform` option of `create-appweaver` and `weaver module add`, a Commander argument parser.
+ *
+ * @param {string} value - The option value, in any case.
+ * @return {ReleasePlatform} The platform.
+ * @throws {InvalidOptionArgumentError} When the value is not a platform.
+ */
+export function parseReleasePlatform(value: string): ReleasePlatform {
+  const platform = value.toLowerCase() as ReleasePlatform;
+  if (!releasePlatforms.includes(platform)) {
+    throw new InvalidOptionArgumentError(
+      `Must be one of following: ${releasePlatforms.join(', ')}.`
+    );
+  }
+  return platform;
+}
+
 /** The properties of a project the module files are generated with. */
 export type ProjectContext = {
   /** The package name of the project, naming its containers. */
@@ -86,6 +109,8 @@ export type ProjectContext = {
   host?: string;
   /** The config file of the project, i.e. `appweaver.yml`. Default: `'appweaver.json'`. */
   configFile?: string;
+  /** The platform of the release module. Default: `'github'`. */
+  releasePlatform?: ReleasePlatform;
 };
 
 /** Thrown for a module selection or a project that cannot be scaffolded. */

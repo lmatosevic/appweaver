@@ -24,13 +24,19 @@ import { ConfigEntry, ModuleDefinition, modules, sortModules } from './modules';
 import { packageVersion } from './package-versions';
 import { ProjectFiles } from './project-files';
 import {
+  defaultReleasePlatform,
+  releaseGuidelines,
+  releasePipelineFiles,
+  releaseVariables
+} from './release-config';
+import {
   collectTemplateFiles,
   readTemplateSource,
   readTemplateText,
   TemplateFile,
   templatesDir
 } from './template-files';
-import { ModuleName, ProjectContext, Runtime } from './types';
+import { ModuleName, ProjectContext, ReleasePlatform, Runtime } from './types';
 
 /** The outcome of adding or removing modules. */
 export type ModuleChangeResult = {
@@ -140,6 +146,9 @@ const messagingEnv =
 const webEnv =
   '\n# The secret signing the tokens, required in production: 32 characters or more, i.e. openssl rand -base64 48\nSECURITY_JWT_SECRET=\n' +
   '\n# Admin account of the first seeding, an address of your own: its password resets are sent there\nSYSTEM_ADMIN_INITIAL_EMAIL=admin@example.com\n';
+
+/** The guidelines files of the AI agents, the first one a project has holding its own instructions. */
+const guidelinesFiles = ['AGENTS.md', 'CLAUDE.md'];
 
 /** The modules the values of the Helm chart follow, each with the templates of its `<module>+kubernetes` directory. */
 const chartModules: ModuleName[] = [
@@ -394,6 +403,25 @@ const integrations: ModuleIntegration[] = [
       editFile(scaffold, 'docker-compose.yml', (content) =>
         setPostgresImage(content, false)
       )
+  },
+  // The commit messages the releases are worked out from, in the guidelines of the AI agents
+  {
+    modules: ['release'],
+    enable: (scaffold) => {
+      const file = guidelinesFiles.find((name) => scaffold.files.exists(name));
+      if (file) {
+        addText(scaffold, file, releaseGuidelines(releasePlatform(scaffold)));
+      }
+    },
+    disable: (scaffold) => {
+      for (const file of guidelinesFiles) {
+        removeText(
+          scaffold,
+          file,
+          releaseGuidelines(releasePlatform(scaffold))
+        );
+      }
+    }
   },
   // The account email templates, copied by the generic file handling, replace the placeholder of the empty directory
   {
@@ -672,7 +700,12 @@ function isIntegrationOf(
   );
 }
 
-/** Lists the files of a module or integration directory, for the project's runtime and database. */
+/** The platform the project is released on. */
+function releasePlatform(scaffold: ModuleScaffold): ReleasePlatform {
+  return scaffold.context.releasePlatform ?? defaultReleasePlatform;
+}
+
+/** Lists the files of a module or integration directory, for the project's runtime, database and release platform. */
 function collectModuleFiles(
   unit: string,
   context: ProjectContext
@@ -682,8 +715,11 @@ function collectModuleFiles(
     context.runtime
   ).filter(
     (file) =>
-      !(file.path in databaseFiles) ||
-      databaseFiles[file.path] === context.database
+      (!(file.path in databaseFiles) ||
+        databaseFiles[file.path] === context.database) &&
+      (!(file.path in releasePipelineFiles) ||
+        releasePipelineFiles[file.path] ===
+          (context.releasePlatform ?? defaultReleasePlatform))
   );
 }
 
@@ -729,13 +765,21 @@ function copyFiles(scaffold: ModuleScaffold, unit: string): void {
   }
 }
 
-/** The directories of the code written in the project, whose scaffolded files are kept once changed. */
-const sourceDirs = ['src', 'database/seeders'];
+/**
+ * The directories of the code written in the project, and the files a project shares with a module (its own git
+ * attributes, the other jobs of its pipeline), whose scaffolded files are kept once changed.
+ */
+const keptWhenChanged = [
+  'src',
+  'database/seeders',
+  '.gitattributes',
+  '.gitlab-ci.yml'
+];
 
 /**
  * Deletes the files of a module or integration directory from the project, restoring the files of the base project
- * they replaced. The source files, seeders and replaced base files changed in the project are kept, unless the
- * directory of a module removed with it deletes them.
+ * they replaced. The source files, seeders, shared files and replaced base files changed in the project are kept,
+ * unless the directory of a module removed with it deletes them.
  */
 function removeFiles(scaffold: ModuleScaffold, unit: string): void {
   const { files, context } = scaffold;
@@ -743,10 +787,7 @@ function removeFiles(scaffold: ModuleScaffold, unit: string): void {
   const baseFiles = collectBaseFiles(context.runtime);
   const owned = (modules as Record<string, ModuleDefinition>)[unit]
     ?.directories;
-  for (const file of collectTemplateFiles(
-    path.join(templatesDir, 'modules', unit),
-    context.runtime
-  )) {
+  for (const file of collectModuleFiles(unit, context)) {
     // Deleted whatever its contents with the directories of the module
     if (owned?.some((dir) => isInside(file.path, dir))) {
       continue;
@@ -758,7 +799,8 @@ function removeFiles(scaffold: ModuleScaffold, unit: string): void {
     const base = readBaseFile(baseFiles, file.path);
     if (
       changed &&
-      (base !== undefined || sourceDirs.some((dir) => isInside(file.path, dir)))
+      (base !== undefined ||
+        keptWhenChanged.some((dir) => isInside(file.path, dir)))
     ) {
       if (!isDeletedWithDirectory(scaffold, file.path)) {
         scaffold.warnings.push(`Kept the changed file ${file.path}`);
@@ -812,7 +854,10 @@ function isInside(file: string, dir: string): boolean {
 
 /** The variables of the module templates. */
 function templateVariables(context: ProjectContext): Record<string, string> {
-  return { LOWER_NAME: context.name };
+  return {
+    LOWER_NAME: context.name,
+    ...releaseVariables(context.releasePlatform ?? defaultReleasePlatform)
+  };
 }
 
 /** The files of the base project template, by their path, collected once per runtime. */

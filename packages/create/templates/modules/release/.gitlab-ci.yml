@@ -1,0 +1,40 @@
+# Releases the application on every push to the default branch, with semantic-release (.releaserc.yml):
+#
+#   1. the next version is worked out from the commit messages since the last v* tag,
+#   2. the Docker image of that version is built and pushed to the container registry of the project,
+#   3. the commit is tagged v<version>, with a GitLab release holding the release notes.
+#
+# A push without a fix: or feat: commit releases nothing.
+#
+# The tag is pushed with the job token, which the project must allow once:
+# Settings > CI/CD > Job token permissions > Allow Git push requests to the repository.
+
+stages:
+  - release
+
+release:
+  stage: release
+  image: docker:29-cli
+  services:
+    - docker:29-dind
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+    # The whole history, the version is worked out from the commits since the last tag
+    GIT_DEPTH: 0
+    # The image .releaserc.yml builds and pushes, in the container registry of the project
+    RELEASE_IMAGE: $CI_REGISTRY_IMAGE
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  # One release at a time, so two pushes never work out the same version
+  resource_group: release
+  script:
+    - apk add --no-cache git nodejs npm
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+    - >-
+      npx --yes
+      --package semantic-release@26
+      --package @semantic-release/exec@8
+      --package @semantic-release/gitlab@14
+      --package conventional-changelog-conventionalcommits@10
+      semantic-release

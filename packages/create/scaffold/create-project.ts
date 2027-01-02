@@ -18,7 +18,13 @@ import {
   readTemplateFile,
   templatesDir
 } from './template-files';
-import { DatabaseType, ModuleName, ProjectContext, Runtime } from './types';
+import {
+  DatabaseType,
+  ModuleName,
+  ProjectContext,
+  ReleasePlatform,
+  Runtime
+} from './types';
 
 export type CreateProjectOptions = {
   /** The directory the project is created in. */
@@ -37,6 +43,8 @@ export type CreateProjectOptions = {
   host?: string;
   /** Write the config file as YAML, `appweaver.yml`, instead of `appweaver.json`. Default: `false`. */
   yaml?: boolean;
+  /** The platform whose pipeline releases the project, when the release module is added. Default: `'github'`. */
+  releasePlatform?: ReleasePlatform;
   /** The modules to add, including the modules they require. */
   modules: ModuleName[];
 };
@@ -91,7 +99,8 @@ export async function createProject(
     port: options.port,
     runtime,
     database: options.database,
-    configFile
+    configFile,
+    ...(options.releasePlatform && { releasePlatform: options.releasePlatform })
   };
   initializeModules(files, configFile);
   const result = enableModules(files, context, [], options.modules);

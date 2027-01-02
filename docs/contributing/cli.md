@@ -335,7 +335,7 @@ unless `DATABASE_AI_DANGEROUS_ACTIONS_ENABLED` is `false`. Call it before any ne
 ### `weaver module` (alias: `mod`)
 
 Add and remove the optional modules of `@appweaver/create` (`data`, `web`, `redis`, `queue`, `scheduler`, `mailer`,
-`sms`, `s3`, `payments`, `blockchain`, `messaging`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker`, `kubernetes`) in the current project, with the scaffold templates
+`sms`, `s3`, `payments`, `blockchain`, `messaging`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker`, `kubernetes`, `release`) in the current project, with the scaffold templates
 of `@appweaver/create/scaffold`, install module packages, and create local modules.
 
 ```
@@ -348,6 +348,7 @@ weaver module remove <modules...> [options] (alias: rm)
 | Option              | Description                                                  | Default   |
 |---------------------|--------------------------------------------------------------|-----------|
 | `--database <type>` | `add` only: the database of the `data` module                | `sqlite`  |
+| `--release-platform <name>` | `add` only: the pipeline of the `release` module (`github`, `gitlab`, `none`) | `github` |
 | `--no-install`      | Skip the installation of the dependencies                    | installed |
 | `--dry-run`         | Print the file changes without applying them                 | false     |
 | `-f, --force`       | `add` only: overwrite the existing files instead of skipping | false     |
@@ -357,7 +358,8 @@ weaver module remove <modules...> [options] (alias: rm)
 leave to do by hand: one `weaver generate` and `weaver migration new add_<modules>` step for the modules declaring
 `migrates` (what they add to the database: `data`, `web`, `payments`, and `blockchain` and `messaging` when `data` is
 enabled, their `migratesWith`), then the `nextSteps` of each module (the seeders of `web`, the Stripe keys of `payments`, the network
-and wallet keys of `blockchain`, the mailbox of `messaging`, the series tables of `timeseries`). A new scaffold module with
+and wallet keys of `blockchain`, the mailbox of `messaging`, the series tables of `timeseries`, the job token permission or the
+pipeline of `release`). A new scaffold module with
 models or tables of its own declares `migrates`. `remove` ends with `moduleRemovalSteps`: the migration dropping what
 the removed modules added, or, with `data`, that the database keeps its tables. `create-appweaver` prints the same
 steps with its last line, the migration named `init` and without `weaver generate` when it ran it.
@@ -368,9 +370,11 @@ config values (of `appweaver.json` or `appweaver.yml`) and packages; in `src/` a
 (the `User` resource and its admin seeder), keeping the changed ones with a warning, like a changed base file a module
 replaced (the e2e test of `web`). Removing `data` warns of the files written in `database/migrations/` and
 `database/seeders/` it deletes with `database/` (the `projectDirs` of the module). With `--database` and no `data`
-added, `add` reports the option as ignored. The enabled modules are read from the project's
-dependencies, and for `locales`, `docker` and `kubernetes` from the `locales/` directory, the `Dockerfile` and
-`chart/Chart.yaml`.
+added, `add` reports the option as ignored, and so it does for `--release-platform` without `release`, refusing either
+option once its module is enabled. The enabled modules are read from the project's
+dependencies, and for `locales`, `docker`, `kubernetes` and `release` from the `locales/` directory, the `Dockerfile`,
+`chart/Chart.yaml` and `.releaserc.yml`, whose last plugin gives the release platform. Removing `docker` or `release`
+keeps a changed `.gitattributes` or `.gitlab-ci.yml` with a warning.
 
 `new <name>` creates a local module in `<APP_SOURCE_PATH>/modules/<name>/` (`module/local-module.ts`), enabled by
 `APP_MODULES_PATTERN`: `module.ts` (the manifest, with its `loggers` and commented `providers` and `services`),

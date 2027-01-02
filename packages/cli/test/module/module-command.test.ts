@@ -291,6 +291,70 @@ describe('module-command', () => {
       );
     });
 
+    test('adds the release module with the workflow of GitHub by default', async () => {
+      await run('add', 'release');
+
+      expect(logs).toContain('  create  .github/workflows/release.yml');
+      expect(logs).toContain('  create  .releaserc.yml');
+      expect(fs.existsSync(path.join(dir, '.gitlab-ci.yml'))).toBe(false);
+      expect(logs.at(-1)).toContain(
+        'is released by .github/workflows/release.yml'
+      );
+      expect(runProcess).not.toHaveBeenCalled();
+    });
+
+    test('adds the release module with the pipeline of the option', async () => {
+      await run('add', 'release', '--release-platform', 'gitlab');
+
+      expect(
+        fs.readFileSync(path.join(dir, '.releaserc.yml'), 'utf8')
+      ).toContain('"@semantic-release/gitlab"');
+      expect(fs.existsSync(path.join(dir, '.gitlab-ci.yml'))).toBe(true);
+      expect(fs.existsSync(path.join(dir, '.github'))).toBe(false);
+      expect(logs.at(-2)).toContain('Job token permissions');
+    });
+
+    test('rejects a release platform option of an enabled release module', async () => {
+      await run('add', 'release', '--release-platform', 'gitlab');
+
+      await expect(
+        run('add', 'redis', '--release-platform', 'github')
+      ).rejects.toThrow('process.exit(1)');
+      expect(errors[0]).toBe(
+        'Module release is already enabled with the gitlab platform.'
+      );
+    });
+
+    test('ignores the release platform option without the release module', async () => {
+      await run(
+        'add',
+        'scheduler',
+        '--release-platform',
+        'none',
+        '--no-install'
+      );
+
+      expect(logs).toContain(
+        'Ignoring --release-platform, the release module it configures is not added.'
+      );
+      expect(fs.existsSync(path.join(dir, '.releaserc.yml'))).toBe(false);
+    });
+
+    test('rejects an unknown release platform', async () => {
+      const stderr = jest
+        .spyOn(process.stderr, 'write')
+        .mockImplementation(() => true);
+
+      await expect(
+        run('add', 'release', '--release-platform', 'bitbucket')
+      ).rejects.toThrow('process.exit(1)');
+      expect(stderr).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Must be one of following: github, gitlab, none.'
+        )
+      );
+    });
+
     test('reports the enabled modules', async () => {
       await run('add', 'docker');
 
@@ -321,6 +385,17 @@ describe('module-command', () => {
       expect(fs.existsSync(path.join(dir, 'Dockerfile'))).toBe(false);
       expect(fs.existsSync(path.join(dir, 'docker-compose.yml'))).toBe(false);
       expect(runProcess).not.toHaveBeenCalled();
+    });
+
+    test('removes the release module with the pipeline of its platform', async () => {
+      await run('add', 'release', '--release-platform', 'gitlab');
+      logs.length = 0;
+
+      await run('remove', 'release');
+
+      expect(logs).toContain('  delete  .gitlab-ci.yml');
+      expect(logs).toContain('  delete  .releaserc.yml');
+      expect(fs.existsSync(path.join(dir, 'Dockerfile'))).toBe(true);
     });
 
     test('prints the migration dropping what the removed modules added to the database', async () => {

@@ -2,6 +2,7 @@ import { defaultConfigFile, findConfigFile, readConfig } from './config-file';
 import { detectDatabase } from './database-config';
 import { modules } from './modules';
 import { ProjectFiles } from './project-files';
+import { detectReleasePlatform, releaseConfigFile } from './release-config';
 import {
   moduleNames,
   ModuleName,
@@ -20,7 +21,8 @@ export type LoadedProject = {
  * Loads an existing project from its package.json and config files, appweaver.json or its YAML counterpart. A module is
  * enabled when the project depends on its packages, or for a module without packages, when its marker file or config
  * value exists. The database is the one of its Prisma driver adapter, SQLite without one, and the server listens on its
- * configured port, by default `5000`, and host, by default the `0.0.0.0` of the web module.
+ * configured port, by default `5000`, and host, by default the `0.0.0.0` of the web module. The release platform is
+ * the one of the plugin publishing the releases in its semantic-release config file.
  *
  * @param {string} dir - The project directory.
  * @param {ProjectFiles} [files] - The files the project is read from, by default the ones of its directory.
@@ -48,6 +50,7 @@ export function loadProject(
     ...pkg.devDependencies
   };
 
+  const releasePlatform = detectReleasePlatform(files.read(releaseConfigFile));
   const server = appConfig.config?.server;
   const port = Number(server?.port);
   const context: ProjectContext = {
@@ -56,7 +59,8 @@ export function loadProject(
     runtime: appConfig.config?.app?.runtime === 'bun' ? 'bun' : 'node',
     database: detectDatabase(dependencies) ?? 'sqlite',
     ...(typeof server?.host === 'string' && { host: server.host }),
-    ...(configFile !== defaultConfigFile && { configFile })
+    ...(configFile !== defaultConfigFile && { configFile }),
+    ...(releasePlatform && { releasePlatform })
   };
 
   const enabled = moduleNames.filter((name) => {

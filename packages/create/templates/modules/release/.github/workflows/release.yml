@@ -1,0 +1,59 @@
+# Releases the application on every push to the main branch, with semantic-release (.releaserc.yml):
+#
+#   1. the next version is worked out from the commit messages since the last v* tag,
+#   2. the Docker image of that version is built and pushed to the GitHub container registry (ghcr.io),
+#   3. the commit is tagged v<version>, with a GitHub release holding the release notes.
+#
+# A push without a fix: or feat: commit releases nothing.
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+# One release at a time, so two pushes never work out the same version
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      # The v<version> tag and its release
+      contents: write
+      # The image of the container registry
+      packages: write
+      # The comments on the issues and the pull requests a release ships
+      issues: write
+      pull-requests: write
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The whole history, the version is worked out from the commits since the last tag
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Log in to the container registry
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # The image .releaserc.yml builds and pushes, its name in lowercase as the registry requires
+      - name: Name the image
+        run: echo "RELEASE_IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - name: Release
+        run: >-
+          npx --yes
+          --package semantic-release@26
+          --package @semantic-release/exec@8
+          --package conventional-changelog-conventionalcommits@10
+          semantic-release

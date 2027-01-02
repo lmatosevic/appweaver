@@ -13,6 +13,8 @@ import {
   modules,
   parseDatabaseType,
   parseModuleNames,
+  parseReleasePlatform,
+  releasePlatforms,
   resolveModules,
   ScaffoldError
 } from '@appweaver/create/scaffold';
@@ -113,6 +115,11 @@ export function moduleCommand(program: Command): void {
       `Type of SQL database of the data module (${databaseTypes.join(', ')}). (default: sqlite)`,
       parseDatabaseType
     )
+    .option(
+      '--release-platform <name>',
+      `Platform whose pipeline releases the project with the release module (${releasePlatforms.join(', ')}). (default: github)`,
+      parseReleasePlatform
+    )
     .option('--no-install', 'Skip the installation of the dependencies.')
     .option('--dry-run', 'Print the changes without applying them.')
     .option(
@@ -132,6 +139,16 @@ export function moduleCommand(program: Command): void {
         }
         project.context.database = database;
       }
+      const releasePlatform = command.getOptionValue('releasePlatform');
+      if (releasePlatform) {
+        if (project.enabled.includes('release')) {
+          console.error(
+            `Module release is already enabled with the ${project.context.releasePlatform} platform.`
+          );
+          process.exit(1);
+        }
+        project.context.releasePlatform = releasePlatform;
+      }
       const isPackage = (name: string) => isPackageName(name, moduleNames);
       const packageNames = allNames.filter(isPackage);
       if (packageNames.length > 0) {
@@ -144,6 +161,11 @@ export function moduleCommand(program: Command): void {
       if (database && !requested.includes('data')) {
         console.log(
           'Ignoring --database, the data module it configures is not added.'
+        );
+      }
+      if (releasePlatform && !requested.includes('release')) {
+        console.log(
+          'Ignoring --release-platform, the release module it configures is not added.'
         );
       }
       if (requested.length === 0) {
@@ -187,7 +209,7 @@ export function moduleCommand(program: Command): void {
     .alias('rm')
     .description(
       'Remove modules from the project: their packages, configuration and files, including the template, ' +
-        'translation and Docker files.'
+        'translation, Docker and release files.'
     )
     .argument('<modules...>', 'Optional modules to remove.')
     .option('--no-install', 'Skip the installation of the dependencies.')

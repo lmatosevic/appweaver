@@ -12,6 +12,7 @@ import {
   DatabaseType,
   ModuleName,
   moduleNames,
+  ReleasePlatform,
   Runtime
 } from '../../scaffold/types';
 
@@ -89,10 +90,16 @@ describe('apply-modules', () => {
   /** A project on disk by its directory, or one staged in memory. */
   type Project = string | ProjectFiles;
 
+  type Options = {
+    database?: DatabaseType;
+    runtime?: Runtime;
+    releasePlatform?: ReleasePlatform;
+  };
+
   /** Creates a project in a new directory of the temporary one. */
   const create = async (
     modules: ModuleName[],
-    options: { database?: DatabaseType; runtime?: Runtime } = {}
+    options: Options = {}
   ): Promise<string> => {
     const dir = path.join(tempDir, `project-${count++}`);
     await createProject(projectOptions(dir, modules, options));
@@ -113,7 +120,7 @@ describe('apply-modules', () => {
   const projectOptions = (
     dir: string,
     modules: ModuleName[],
-    options: { database?: DatabaseType; runtime?: Runtime } = {}
+    options: Options = {}
   ) => ({
     dir,
     name: 'MyApp',
@@ -123,6 +130,7 @@ describe('apply-modules', () => {
     port: 5000,
     database: options.database ?? 'postgresql',
     runtime: options.runtime ?? 'node',
+    releasePlatform: options.releasePlatform,
     modules
   });
 
@@ -276,6 +284,7 @@ describe('apply-modules', () => {
           added,
           'docker',
           'kubernetes',
+          'release',
           'locales',
           'redis',
           'templates',
@@ -445,6 +454,213 @@ describe('apply-modules', () => {
     });
   });
 
+  describe('docker', () => {
+    test('keeps the shell scripts on LF line endings, and takes the version of a release', async () => {
+      const dir = await create(['docker'], { runtime: 'bun' });
+
+      expect(read(dir, '.gitattributes')).toContain('*.sh text eol=lf\n');
+      expect(read(dir, 'Dockerfile')).toContain(
+        'ARG APP_VERSION\nENV APP_VERSION=${APP_VERSION}\n'
+      );
+
+      await remove(dir, 'docker');
+      expect(fs.existsSync(path.join(dir, '.gitattributes'))).toBe(false);
+    });
+
+    test('keeps the git attributes changed in the project', async () => {
+      const dir = await create(['docker']);
+      fs.appendFileSync(path.join(dir, '.gitattributes'), '*.png binary\n');
+
+      const { files, context, enabled } = loadProject(dir);
+      const { warnings } = disableModules(files, context, enabled, ['docker']);
+
+      expect(warnings).toEqual(['Kept the changed file .gitattributes']);
+      expect(files.read('.gitattributes')).toContain('*.png binary');
+      expect(files.exists('Dockerfile')).toBe(false);
+    });
+  });
+
+  describe('release', () => {
+    const pipelines = ['.github/workflows/release.yml', '.gitlab-ci.yml'];
+
+    /** The plugins of the semantic-release config, each by its name. */
+    const plugins = (dir: string): string[] =>
+      parse(read(dir, '.releaserc.yml')).plugins.map(
+        (plugin: string | [string]) =>
+          typeof plugin === 'string' ? plugin : plugin[0]
+      );
+
+    test('releases with the workflow of GitHub by default', async () => {
+      const dir = await create(['docker', 'release']);
+
+      expect(plugins(dir)).toEqual([
+        '@semantic-release/commit-analyzer',
+        '@semantic-release/release-notes-generator',
+        '@semantic-release/exec',
+        '@semantic-release/github'
+      ]);
+      expect(read(dir, '.releaserc.yml')).toContain(
+        'run by the release job of .github/workflows/release.yml\n'
+      );
+      const workflow = parse(read(dir, pipelines[0]));
+      expect(workflow.jobs.release.permissions).toMatchObject({
+        contents: 'write',
+        packages: 'write'
+      });
+      expect(workflow.jobs.release.steps.at(-1).run).toContain(
+        '--package semantic-release@'
+      );
+      expect(fs.existsSync(path.join(dir, pipelines[1]))).toBe(false);
+      expect(loadProject(dir).context.releasePlatform).toBe('github');
+    });
+
+    test('releases with the pipeline of GitLab', async () => {
+      const dir = await create(['docker', 'release'], {
+        releasePlatform: 'gitlab'
+      });
+
+      expect(parse(read(dir, '.releaserc.yml')).plugins.at(-1)).toEqual([
+        '@semantic-release/gitlab',
+        { useJobToken: true }
+      ]);
+      const { release } = parse(read(dir, pipelines[1]));
+      expect(release.variables.RELEASE_IMAGE).toBe('$CI_REGISTRY_IMAGE');
+      expect(release.script.at(-1)).toContain(
+        '--package @semantic-release/gitlab@'
+      );
+      expect(fs.existsSync(path.join(dir, '.github'))).toBe(false);
+      expect(loadProject(dir).context.releasePlatform).toBe('gitlab');
+    });
+
+    test('leaves the pipeline of another platform to the project', async () => {
+      const dir = await create(['docker', 'release'], {
+        releasePlatform: 'none'
+      });
+
+      expect(plugins(dir)).toEqual([
+        '@semantic-release/commit-analyzer',
+        '@semantic-release/release-notes-generator',
+        '@semantic-release/exec'
+      ]);
+      expect(read(dir, '.releaserc.yml')).toMatch(
+        /^# Configuration of semantic-release \(https:\/\/semantic-release\.org\)\n/
+      );
+      expect(read(dir, '.releaserc.yml')).toMatch(/:latest"\n$/);
+      for (const file of pipelines) {
+        expect(fs.existsSync(path.join(dir, file))).toBe(false);
+      }
+      expect(loadProject(dir).context.releasePlatform).toBe('none');
+    });
+
+    test('builds the image of the version, named by the pipeline', async () => {
+      const dir = await create(['docker', 'release']);
+
+      const [, exec] = parse(read(dir, '.releaserc.yml')).plugins[2];
+      expect(exec.prepareCmd).toBe(
+        'docker build --build-arg APP_VERSION=${nextRelease.version} ' +
+          '-t "$RELEASE_IMAGE:${nextRelease.version}" -t "$RELEASE_IMAGE:latest" . ' +
+          '&& docker push "$RELEASE_IMAGE:${nextRelease.version}" && docker push "$RELEASE_IMAGE:latest"'
+      );
+    });
+
+    test.each(['github', 'gitlab', 'none'] as ReleasePlatform[])(
+      'adds and removes the release on %s like a created project',
+      async (releasePlatform) => {
+        const created = await create(['docker', 'release'], {
+          releasePlatform
+        });
+        const added = await create(['docker']);
+        const docker = snapshot(added);
+
+        const { files, context, enabled } = loadProject(added);
+        enableModules(files, { ...context, releasePlatform }, enabled, [
+          'release'
+        ]);
+        await files.commit();
+        expect(snapshot(added)).toEqual(snapshot(created));
+
+        await remove(added, 'release');
+        expect(snapshot(added)).toEqual(docker);
+        expect(fs.existsSync(path.join(added, '.github'))).toBe(false);
+      }
+    );
+
+    test('keeps the pipeline of GitLab changed in the project', async () => {
+      const dir = await create(['docker', 'release'], {
+        releasePlatform: 'gitlab'
+      });
+      fs.appendFileSync(
+        path.join(dir, '.gitlab-ci.yml'),
+        'test:\n  script: npm test\n'
+      );
+
+      const { files, context, enabled } = loadProject(dir);
+      const { warnings } = disableModules(files, context, enabled, ['release']);
+
+      expect(warnings).toEqual(['Kept the changed file .gitlab-ci.yml']);
+      expect(files.read('.gitlab-ci.yml')).toContain('npm test');
+      expect(files.exists('.releaserc.yml')).toBe(false);
+    });
+
+    test('leaves the workflow of another platform in place', async () => {
+      const dir = await create(['docker', 'release'], {
+        releasePlatform: 'gitlab'
+      });
+      const workflow = path.join(dir, '.github', 'workflows', 'release.yml');
+      fs.mkdirSync(path.dirname(workflow), { recursive: true });
+      fs.writeFileSync(workflow, 'name: Mine\n');
+
+      await remove(dir, 'release');
+
+      expect(fs.readFileSync(workflow, 'utf8')).toBe('name: Mine\n');
+      expect(fs.existsSync(path.join(dir, '.gitlab-ci.yml'))).toBe(false);
+    });
+
+    test.each([
+      [
+        'AGENTS.md',
+        'github',
+        '`.github/workflows/release.yml`, `.releaserc.yml`'
+      ],
+      ['CLAUDE.md', 'gitlab', '`.gitlab-ci.yml`, `.releaserc.yml`'],
+      ['CLAUDE.md', 'none', 'the releases are made by semantic-release']
+    ] as [string, ReleasePlatform, string][])(
+      'tells the agents of %s to write conventional commits on %s',
+      async (file, releasePlatform, text) => {
+        const dir = await create(['docker']);
+        const guidelines = '# MyApp\n\nMy own instructions.\n';
+        fs.writeFileSync(path.join(dir, file), guidelines);
+
+        const { files, context, enabled } = loadProject(dir);
+        enableModules(files, { ...context, releasePlatform }, enabled, [
+          'release'
+        ]);
+        await files.commit();
+
+        const added = read(dir, file);
+        expect(
+          added.startsWith(`${guidelines}\n## Commits and releases\n\n`)
+        ).toBe(true);
+        expect(added).toContain('[conventional commit]');
+        expect(added).toContain(text);
+
+        await remove(dir, 'release');
+        expect(read(dir, file)).toBe(guidelines);
+      }
+    );
+
+    test('writes the commit convention into the shared guidelines of two agents only', async () => {
+      const dir = await create(['docker']);
+      fs.writeFileSync(path.join(dir, 'AGENTS.md'), '# MyApp\n');
+      fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '@AGENTS.md\n');
+
+      await add(dir, 'release');
+
+      expect(read(dir, 'AGENTS.md')).toContain('## Commits and releases');
+      expect(read(dir, 'CLAUDE.md')).toBe('@AGENTS.md\n');
+    });
+  });
+
   describe('disableModules', () => {
     test.each([...combinations])(
       'removes the other modules, leaving %s like a created project',
@@ -472,6 +688,7 @@ describe('apply-modules', () => {
         'locales',
         'Dockerfile',
         '.dockerignore',
+        '.gitattributes',
         'docker-compose.yml',
         'start.sh'
       ]) {
