@@ -91,6 +91,28 @@ describe('load-project', () => {
       expect(loadProject(dir).context.host).toBe('0.0.0.0');
     });
 
+    test.each(['github', 'gitlab', 'none'] as const)(
+      'loads the %s platform of the release module',
+      async (releasePlatform) => {
+        await createProject({
+          dir,
+          name: 'MyApp',
+          packageName: 'my-app',
+          description: 'My description',
+          port: 5000,
+          database: 'sqlite',
+          runtime: 'node',
+          releasePlatform,
+          modules: ['docker', 'release']
+        });
+
+        const { context, enabled } = loadProject(dir);
+
+        expect(context.releasePlatform).toBe(releasePlatform);
+        expect(enabled).toEqual(['docker', 'release']);
+      }
+    );
+
     test('rejects a directory without a project', () => {
       expect(() => loadProject(dir)).toThrow(
         `No package.json file found in ${dir}`

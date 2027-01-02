@@ -88,7 +88,7 @@ Common options:
 
 | Flag                     | Description                                                                                                                            | Default      |
 |--------------------------|----------------------------------------------------------------------------------------------------------------------------------------|--------------|
-| `--add <modules...>`     | Added to the default ones: `redis`, `queue`, `scheduler`, `mailer`, `sms`, `s3`, `payments`, `blockchain`, `messaging`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker`, `kubernetes` | `data web`   |
+| `--add <modules...>`     | Added to the default ones: `redis`, `queue`, `scheduler`, `mailer`, `sms`, `s3`, `payments`, `blockchain`, `messaging`, `templates`, `locales`, `timeseries`, `telemetry`, `realtime`, `ai`, `mcp`, `docker`, `kubernetes`, `release` | `data web`   |
 | `--all`                  | Add every module                                                                                                                       | false        |
 | `--exclude <modules...>` | Modules to leave out of the default ones or of `--all`                                                                                 | none         |
 | `-o, --output-dir <dir>` | Output directory (use ./ for current working directory)                                                                                | project name |
@@ -96,6 +96,7 @@ Common options:
 | `--host <host>`          | Hostname or IP address the server of the `web` module binds to                                                                         | `0.0.0.0`    |
 | `--port <port>`          | Port number the server of the `web` module listens on                                                                                  | `5000`       |
 | `--runtime <name>`       | `node`, `bun`, the runtime of the application: Bun when run with Bun (`bun create @appweaver`, `bunx`), Node otherwise                 | detected     |
+| `--release-platform <name>` | `github`, `gitlab`, `none`, the pipeline of the `release` module                                                                    | `github`     |
 | `--yaml`                 | Write the config as `appweaver.yml` instead of `appweaver.json`                                                                        | JSON         |
 | `--agent <agent>`        | The AI agent to configure the guidelines and skill files for                                                                           | `claude`     |
 | `--no-install`           | Skip the installation of the dependencies                                                                                              | installs     |
@@ -430,7 +431,7 @@ const create = useMutation(api.user.create.mutationOptions());
 
 Project scaffolding tool. Generates a complete Appweaver application from a template with support for Node and Bun
 runtimes, multiple databases, and optional modules (Redis, queue, scheduler, mailer, SMS, templates, locales, time
-series, Docker), which `weaver module add` and `weaver module remove` manage later from the same templates. It also
+series, Docker, releases), which `weaver module add` and `weaver module remove` manage later from the same templates. It also
 creates module packages, a storage, mailer or SMS driver (i.e. for GCS, Postmark or Vonage) with its contract test, or a
 feature module, ready to publish.
 

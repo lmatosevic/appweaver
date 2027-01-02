@@ -1222,7 +1222,7 @@ describe('create', () => {
         'none',
         '--all',
         '--exclude',
-        'docker,kubernetes,scheduler'
+        'docker,kubernetes,release,scheduler'
       );
 
       expect(exists('my-app', 'Dockerfile')).toBe(false);
@@ -1578,6 +1578,92 @@ describe('create', () => {
       expect(dockerfile).toContain('USER node');
       expect(exists('my-app', 'Dockerfile.bun')).toBe(false);
       expect(exists('my-app', '.dockerignore')).toBe(true);
+      // The version of a release, and the line endings of start.sh
+      expect(dockerfile).toContain('ARG APP_VERSION\n');
+      expect(read('my-app', '.gitattributes')).toContain('*.sh text eol=lf');
+    });
+
+    test('releases the project with the workflow of GitHub by default', async () => {
+      const logs = await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--add',
+        'release'
+      );
+
+      expect(logs).toContain('Adding module docker, required by release.');
+      expect(read('my-app', '.releaserc.yml')).toContain(
+        '"@semantic-release/github"'
+      );
+      expect(exists('my-app', '.github', 'workflows', 'release.yml')).toBe(
+        true
+      );
+      expect(exists('my-app', '.gitlab-ci.yml')).toBe(false);
+      expect(logs.at(-1)).toContain(
+        'is released by .github/workflows/release.yml'
+      );
+    });
+
+    test('releases the project with the pipeline of the release platform', async () => {
+      const logs = await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--add',
+        'release',
+        '--release-platform',
+        'GitLab'
+      );
+
+      expect(read('my-app', '.releaserc.yml')).toContain(
+        '"@semantic-release/gitlab"'
+      );
+      expect(read('my-app', '.gitlab-ci.yml')).toContain(
+        'RELEASE_IMAGE: $CI_REGISTRY_IMAGE'
+      );
+      expect(exists('my-app', '.github')).toBe(false);
+      expect(logs.at(-1)).toContain('Job token permissions');
+    });
+
+    test('leaves the release pipeline to the project without a platform', async () => {
+      const logs = await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--add',
+        'release',
+        '--release-platform',
+        'none'
+      );
+
+      expect(read('my-app', '.releaserc.yml')).not.toContain(
+        '@semantic-release/git'
+      );
+      expect(exists('my-app', '.github')).toBe(false);
+      expect(exists('my-app', '.gitlab-ci.yml')).toBe(false);
+      expect(logs.at(-1)).toContain(
+        'Run "npx --yes --package semantic-release@'
+      );
+    });
+
+    test('ignores the release platform without the release module', async () => {
+      const logs = await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'none',
+        '--release-platform',
+        'gitlab'
+      );
+
+      expect(logs).toContain(
+        'Ignoring --release-platform, the release module it configures is left out.'
+      );
+      expect(exists('my-app', '.gitlab-ci.yml')).toBe(false);
     });
 
     test('generates the Bun Dockerfile for the Bun runtime', async () => {
@@ -1730,6 +1816,57 @@ describe('create', () => {
       );
     });
 
+    test('tells the agent to write conventional commits with the release module', async () => {
+      await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'claude',
+        '--add',
+        'release',
+        '--release-platform',
+        'gitlab'
+      );
+
+      const guidelines = read('my-app', 'CLAUDE.md');
+      expect(guidelines).toMatch(
+        /below this line\. -->\n\n## Commits and releases\n\nWrite \[conventional commit\]/
+      );
+      expect(guidelines).toContain('(`.gitlab-ci.yml`, `.releaserc.yml`)');
+      expect(guidelines).not.toMatch(/^ /m);
+    });
+
+    test('writes the guidelines of the release module like adding it to the project', async () => {
+      await run('MyApp', '--no-install', '--agent', 'codex', '--add', 'docker');
+      jest.restoreAllMocks();
+      const { enableModules, loadProject } = jest.requireActual('../scaffold');
+      const { files, context, enabled } = loadProject(
+        path.join(root, 'my-app')
+      );
+      enableModules(files, context, enabled, ['release']);
+      await files.commit();
+      const added = read('my-app', 'AGENTS.md');
+
+      await run(
+        'MyApp',
+        '--no-install',
+        '--agent',
+        'codex',
+        '--add',
+        'release',
+        '--force'
+      );
+
+      expect(added).toContain('## Commits and releases');
+      expect(read('my-app', 'AGENTS.md')).toBe(added);
+    });
+
+    test('tells nothing of the commits without the release module', async () => {
+      await run('MyApp', '--no-install', '--agent', 'claude');
+
+      expect(read('my-app', 'CLAUDE.md')).not.toContain('Commits and releases');
+    });
+
     test('creates no agent files for the none agent', async () => {
       await run('MyApp', '--no-install', '--agent', 'none');
 
@@ -1800,6 +1937,19 @@ describe('create', () => {
 
       expect(stderr).toContain('Must be one of following');
       expect(stderr).toContain('sqlite');
+      expect(exit).toHaveBeenCalledWith(1);
+    });
+
+    test('rejects an unknown release platform', () => {
+      const { stderr, exit } = runInvalid(
+        'MyApp',
+        '--release-platform',
+        'bitbucket'
+      );
+
+      expect(stderr).toContain(
+        'Must be one of following: github, gitlab, none.'
+      );
       expect(exit).toHaveBeenCalledWith(1);
     });
 

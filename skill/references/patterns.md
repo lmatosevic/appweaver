@@ -30,6 +30,7 @@ bun create @appweaver <name> [description] [options]     # a Bun project, as wit
 | `--host <host>`          | Hostname or IP address the server of `web` binds to                           | `0.0.0.0`    |
 | `--port <port>`          | Port number the server of `web` listens on                                    | `5000`       |
 | `--runtime <name>`       | Runtime of the application: `node` (with npm) or `bun` (with Bun)             | detected     |
+| `--release-platform <name>` | Pipeline of `release`: `github`, `gitlab`, or `none` for one of your own   | `github`     |
 | `--yaml`                 | Write the config as `appweaver.yml` instead of `appweaver.json`               | JSON         |
 | `--agent <agent>`        | The AI agent to configure the guidelines and skill files for                  | `claude`     |
 | `--no-install`           | Skip the installation of the dependencies                                     | installs     |
@@ -51,7 +52,7 @@ the default modules, added to it unless excluded, so a project is a web API by d
 `--add`, `--all`, or later with `weaver module add` (see [Managing modules](./workflow.md#managing-modules)).
 `--exclude` leaves out any module, with or without `--all`: `--exclude web` for a database worker without a server,
 `--exclude data web` for the core application alone, i.e. a one-shot task (`weaver run`). `--database`, `--host` and
-`--port` apply only with `data` and `web`:
+`--port` apply only with `data` and `web`, `--release-platform` with `release`:
 
 | Module           | Adds                                                                                                            | Without it                                  |
 | ---------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
@@ -71,8 +72,9 @@ the default modules, added to it unless excluded, so a project is a web API by d
 | `ai`             | `@appweaver/ai` and `@appweaver/openai`: `AiService` on a local Ollama in `dev`, the `mock` model in `test`     | no AI models                                |
 | `payments`       | `@appweaver/payments`, `@appweaver/stripe` (requires `data`), the Stripe keys of `.env`, `fake` gateway in test | no online payments                          |
 | `blockchain`     | `@appweaver/blockchain`, `@appweaver/ethereum`, the RPC URL and wallet key of `.env`, `mock` network in test    | no blockchain integration                   |
-| `docker`         | `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `start.sh`                                                 | no Docker files                             |
+| `docker`         | `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `start.sh`, `.gitattributes`                               | no Docker files                             |
 | `kubernetes`     | The Helm chart of the project in `chart/` (requires `docker`), with the parts of the enabled modules            | no Kubernetes deployment                    |
+| `release`        | `.releaserc.yml` and the pipeline of `--release-platform` (requires `docker`): versioned images by semantic-release | versions and images released by hand    |
 
 Options are given after the positional arguments, since `--add` and `--exclude` take every following value up to the
 next option. The name is sanitized into the package name and directory (`MyBlogAPI` → `my-blog-api`), which must be a
@@ -152,6 +154,11 @@ probes at `GET /health/ready`, which answers `{ "ready": true }` once every serv
 `{ "ready": false }` before, and again from the start of the shutdown) and needs no authentication. The
 `docker-compose.yml` services read `NODE_ENV` from `.env`, so the environment a container starts
 in stays up to the project. Mounted `storage`, `logs`, and `data` directories must be writable by the image user.
+
+The image takes its version as a build argument, `docker build --build-arg APP_VERSION=1.4.0 .`, which sets
+`APP_VERSION` (`app.version`, answered by `GET /api`); without it the application reads the `version` of
+`package.json`. The `.gitattributes` file keeps the shell scripts (`start.sh`) on LF line endings, since a script
+checked out with CRLF on Windows fails in the Linux container.
 
 **Linux hosts:** the `docker-compose.yml` services bind-mount the project's `./storage` and `./logs` directories, which
 on Linux keep the owner they have on the host. A directory Docker creates itself is owned by `root`, so the image user
@@ -258,6 +265,48 @@ bun run seed
 added dependency, run `npm install-scripts approve <pkg>`, or `npm install-scripts deny <pkg>` to silence the warning
 for one that does not need its script; both write the entry to the root `package.json`. Note that a `package.json`
 `allowScripts` field makes npm ignore `.npmrc` `allow-scripts` entirely.
+
+### Releases
+
+The `release` module (`weaver module add release`, or `--add release` when creating the project, requires `docker`)
+releases the project with [semantic-release](https://semantic-release.org): every push to the release branch works
+out the next version from the [conventional commit](https://www.conventionalcommits.org) messages since the last
+`v*` tag, builds the Docker image with that version (`APP_VERSION`), pushes it to the registry as `<version>` and
+`latest`, and tags the commit `v<version>` with a release holding the release notes.
+
+| Commit                                                        | Bump  | Example          |
+| ------------------------------------------------------------- | ----- | ---------------- |
+| `fix: ...`                                                    | patch | `1.4.2 -> 1.4.3` |
+| `feat: ...`                                                   | minor | `1.4.2 -> 1.5.0` |
+| `feat!: ...`, `fix!: ...` or a `BREAKING CHANGE:` footer line | major | `1.4.2 -> 2.0.0` |
+
+The highest bump of the pushed commits wins, a push with none of them (`chore:`, `docs:`, `refactor:`, `test:`, ...)
+releases nothing, and the first release is `1.0.0`. **Write every commit message of a project with a
+`.releaserc.yml` as a conventional commit**, and never bump the `version` of `package.json` by hand: the tags hold
+the version, the pipeline never commits, and the image carries the version as `APP_VERSION`.
+
+`--release-platform` (`github` by default) picks the pipeline written beside `.releaserc.yml`:
+
+| Platform | Files                           | Image                                | Set up once                                                                                           |
+| -------- | ------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `github` | `.github/workflows/release.yml` | `ghcr.io/<owner>/<repository>`       | nothing, the workflow grants its token the permissions                                                |
+| `gitlab` | `.gitlab-ci.yml`                | the container registry of the project | **Settings > CI/CD > Job token permissions > Allow Git push requests to the repository**, for the tag |
+| `none`   | none                            | `RELEASE_IMAGE` of your pipeline     | the pipeline itself                                                                                   |
+
+`.releaserc.yml` is the same on every platform but its last plugin, which publishes the GitHub or GitLab release and
+is left out with `none`. It builds and pushes `$RELEASE_IMAGE`, the name of the image without a tag, which the
+pipeline sets. A pipeline of your own (`none`) runs it on the release branch with the whole git history (no shallow
+clone), Docker logged in to the registry, `RELEASE_IMAGE` set and the permission to push the tag:
+
+```sh
+npx --yes --package semantic-release@26 --package @semantic-release/exec@8 --package conventional-changelog-conventionalcommits@10 semantic-release
+```
+
+semantic-release runs with `npx` in the pipeline, at the major versions written there, so it is no dependency of the
+project and `weaver upgrade` does not change it. The releases are made from `main`: change the `branches` of
+`.releaserc.yml` (and of the GitHub workflow) for another branch. The module adds a "Commits and releases" section to
+the `AGENTS.md` or `CLAUDE.md` of the project, which its removal takes out again, and removing it keeps a
+`.gitlab-ci.yml` the project added its own jobs to.
 
 ## Creating and starting the application server
 

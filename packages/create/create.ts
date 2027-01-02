@@ -13,12 +13,16 @@ import {
   moduleContracts,
   databaseTypes,
   defaultModules,
+  defaultReleasePlatform,
   ModuleName,
   moduleNames,
   moduleNextSteps,
   parseDatabaseType,
   parseModuleNames,
+  parseReleasePlatform,
   parseRuntime,
+  releaseGuidelines,
+  releasePlatforms,
   resolveModules,
   Runtime,
   runtimes,
@@ -185,6 +189,12 @@ function createProjectProgram(): Command {
       parseRuntime
     )
     .option(
+      '--release-platform <name>',
+      `Platform whose pipeline releases the project with the release module (${releasePlatforms.join(', ')}), none for a pipeline of your own.`,
+      parseReleasePlatform,
+      defaultReleasePlatform
+    )
+    .option(
       '--yaml',
       'Write the config file as YAML, appweaver.yml instead of appweaver.json.'
     )
@@ -291,6 +301,7 @@ async function createApp(
     runtime,
     database: command.getOptionValue('database'),
     yaml: command.getOptionValue('yaml'),
+    releasePlatform: command.getOptionValue('releasePlatform'),
     modules: selectedModules
   });
   for (const warning of warnings) {
@@ -335,7 +346,11 @@ async function createApp(
       `This is an [Appweaver](https://github.com/lmatosevic/appweaver) ` +
       `project. Follow the framework conventions, architecture,\nand ` +
       `usage documented in the guidelines:\n\n${guidelinesReference}\n\n` +
-      `<!-- Add your own project-specific instructions below this line. -->\n`;
+      `<!-- Add your own project-specific instructions below this line. -->\n` +
+      // What `weaver module add release` adds to the file of an existing project
+      (selectedModules.includes('release')
+        ? releaseGuidelines(command.getOptionValue('releasePlatform'))
+        : '');
     await fsp.writeFile(guidelinesFilePath, guidelinesContent, {
       encoding: 'utf8'
     });
@@ -355,7 +370,8 @@ async function createApp(
           name: sanitizedName,
           port: command.getOptionValue('port'),
           runtime,
-          database: command.getOptionValue('database')
+          database: command.getOptionValue('database'),
+          releasePlatform: command.getOptionValue('releasePlatform')
         },
         { migrationName: 'init', generated }
       )
@@ -455,10 +471,11 @@ function selectModules(command: Command): ModuleName[] {
   for (const [option, module] of [
     ['database', 'data'],
     ['port', 'web'],
-    ['host', 'web']
+    ['host', 'web'],
+    ['release-platform', 'release']
   ] as [string, ModuleName][]) {
     if (
-      command.getOptionValueSource(option) === 'cli' &&
+      command.getOptionValueSource(camelCase(option)) === 'cli' &&
       !resolved.includes(module)
     ) {
       console.log(
@@ -467,6 +484,11 @@ function selectModules(command: Command): ModuleName[] {
     }
   }
   return resolved;
+}
+
+/** The name Commander keeps the value of a kebab-case option under. */
+function camelCase(option: string): string {
+  return option.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase());
 }
 
 /** Turns a project name into its package name, i.e. `my-cool-app` of `MyCoolApp` or `My cool app`. */

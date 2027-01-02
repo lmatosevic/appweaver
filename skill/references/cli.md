@@ -478,8 +478,8 @@ weaver module|mod <command> [options]
 
 Add and remove the optional modules of `@appweaver/create` in an existing project, from the templates of the
 installed `@appweaver/cli`, install module packages, and create local modules. A module is enabled when the project
-depends on its packages, `locales`, `docker` and `kubernetes` when `locales/`, `Dockerfile` and `chart/Chart.yaml`
-exist.
+depends on its packages, `locales`, `docker`, `kubernetes` and `release` when `locales/`, `Dockerfile`,
+`chart/Chart.yaml` and `.releaserc.yml` exist.
 
 | Module      | Packages                | Requires | Files                                                                                                                              |
 | ----------- | ----------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -489,8 +489,9 @@ exist.
 | `mailer`    | `@appweaver/nodemailer` | —        | The email templates of `templates/` (`emails/`, `layouts/email`, `partials/email-button`), the `emails` texts of `locales/en.json` |
 | `templates` | `@appweaver/handlebars` | —        | `templates/`, the Dockerfile `COPY` of the templates                                                                               |
 | `locales`   | —                       | —        | `locales/en.json` (empty without the mailer), the Dockerfile `COPY` of the translation files                                       |
-| `docker`    | —                       | —        | `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `start.sh`, `database/mariadb-init.sh` (MySQL)                                |
+| `docker`    | —                       | —        | `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `start.sh`, `.gitattributes`, `database/mariadb-init.sh` (MySQL)              |
 | `kubernetes` | —                      | `docker` | The Helm chart of `chart/`: its templates, and the sections of `values.yaml` of every enabled module                               |
+| `release`   | —                       | `docker` | `.releaserc.yml`, and the pipeline of `--release-platform`: `.github/workflows/release.yml` or `.gitlab-ci.yml`                   |
 
 ### `weaver module list`
 
@@ -530,7 +531,9 @@ their values to `appweaver.json` (or `appweaver.yml`, keeping its comments), the
 differs is skipped and reported. Adding `locales` restores the `t` calls of the scaffolded templates still holding
 the English texts. The dependencies are installed when `package.json` changed. `--database` picks the database of
 the `data` module (`weaver module add data --database postgresql`), SQLite by default; it is refused once `data` is
-enabled, and reported as ignored when `data` is not added.
+enabled, and reported as ignored when `data` is not added. `--release-platform` picks the pipeline of the `release`
+module the same way (`weaver module add release --release-platform gitlab`), GitHub Actions by default, `none` for
+`.releaserc.yml` alone (see [patterns](./patterns.md#releases)).
 
 The command ends with its `Next steps`, what the added modules leave to do by hand. The modules changing the
 database share one migration step, naming what each adds:
@@ -550,6 +553,7 @@ Next steps:
 | `blockchain` | With `data`, the migration of the transactions and events, and the keys to set in `.env`     |
 | `messaging`  | With `data`, the migration of the received messages, and the mailbox to set in `.env`        |
 | `timeseries` | A migration once a model declares `series` fields, each getting its `<Model>Series` table    |
+| `release`    | The job token permission of GitLab, or what a pipeline of your own provides (`none`)         |
 
 A name that is not a scaffold module, with a scope, a `-` or a `/`, is a module package
 (`weaver module add @acme/appweaver-gcs`), installed with
@@ -561,6 +565,7 @@ that the package is not a module (no `appweaver.module` field in its `package.js
 | Option              | Description                                      | Default   |
 | ------------------- | ------------------------------------------------ | --------- |
 | `--database <type>` | `sqlite`, `postgresql`, `mysql` or `sqlserver`   | `sqlite`  |
+| `--release-platform <name>` | `github`, `gitlab` or `none`             | `github`  |
 | `--no-install`      | Skip the installation of the dependencies        | installed |
 | `--dry-run`         | Print the changes without applying them          | `false`   |
 | `-f, --force`       | Overwrite the existing files instead of skipping | `false`   |
@@ -573,12 +578,12 @@ weaver module remove|rm <modules...> [options]
 ```
 
 Remove the modules: their packages, their `appweaver.json` values (the ones changed in the project are kept), their
-files (the whole `templates/`, `locales/` and `database/` directories, the Docker files), and what they added to the
+files (the whole `templates/`, `locales/` and `database/` directories, the Docker and release files), and what they added to the
 other enabled modules. Removing `locales` writes the English texts of `locales/en.json` into the templates first.
 Removing `mailer` deletes the `emails` texts of `locales/en.json` that still hold their scaffolded value. A module that
 an enabled module requires is removed only along with it. In `src/` and `database/seeders/` only the unchanged files
 of `web` are deleted (the `User` resource and its admin seeder), the changed ones are kept with a warning, and so is a
-changed e2e test of `web`. Removing `data` deletes `database/` with its migrations and seeders, listing the ones written
+changed e2e test of `web`, a changed `.gitattributes` of `docker` and a changed `.gitlab-ci.yml` of `release`. Removing `data` deletes `database/` with its migrations and seeders, listing the ones written
 in the project in a warning.
 
 The command ends with its `Next steps` when a removed module changed the database (`web`, `payments`, `blockchain` and `messaging` with `data`): `weaver

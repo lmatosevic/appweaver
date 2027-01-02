@@ -20,6 +20,9 @@ provides factory methods for creating resource models, services, policies, and r
   `appweaver.yml` in YAML, never both
 - `appweaver.{env}.json` - environment-specific overrides, loaded over the `environments` section (optional)
 - `Dockerfile` - Docker image definition
+- `.releaserc.yml` - semantic-release configuration (optional): with it, write every commit message as a
+  [conventional commit](https://www.conventionalcommits.org) (`fix:`, `feat:`, `feat!:`, `chore:`, ...), the releases
+  are worked out from them, and never bump the `version` of `package.json` by hand
 
 **IMPORTANT:** `{env}` is controlled by `NODE_ENV` environment variable. The environment names are `test`, `local`,
 `dev`, `staging`, `qa`, and `prod` (`development` resolves to `dev`, `production` or an unset `NODE_ENV` to `prod`).

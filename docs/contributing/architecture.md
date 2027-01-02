@@ -849,7 +849,7 @@ with the `--add <modules...>` ones, or every module with `--all`, minus the `--e
 out the default modules too, with or without `--all` (`--exclude data web` for the core application alone). The
 modules are `data`, `web` (requires `data`), `redis`, `queue` (requires `redis`), `scheduler`, `mailer`, `sms`, `s3`,
 `payments` (requires `data`), `blockchain`, `templates`, `locales`, `timeseries` (requires `data`), `telemetry`, `realtime` (requires `web`), `ai`, `mcp` (requires
-`web`), `docker` and `kubernetes` (requires `docker`). The base project depends only on
+`web`), `docker`, `kubernetes` (requires `docker`) and `release` (requires `docker`). The base project depends only on
 `@appweaver/cli`, `common`, `core` and TypeBox, and a module
 adds its packages: `@appweaver/data`, `@appweaver/sharp`, Prisma and the driver adapter of `--database` (`data`, its
 `projectPackages`), `@appweaver/web` (`web`), `@appweaver/redis` (`redis`), `@appweaver/bullmq` (`queue`),
@@ -866,7 +866,7 @@ with `data`, its `migratesWith`, and the wallet sign-in is not scaffolded), `@ap
 `@appweaver/opentelemetry` (`telemetry`, with the OTLP endpoint and telemetry off in test), every
 `@appweaver/*` package at the framework version, the version of `@appweaver/create` (`scaffold/package-versions.ts`).
 `--database`, `--host` and `--port` configure `data` and `web` only (`ProjectContext`), and `weaver module add` takes
-`--database` for `data`. The `User` auth model and its admin seeder come with `web`, which brings the authentication, so
+`--database` for `data`, and both take `--release-platform` for `release`. The `User` auth model and its admin seeder come with `web`, which brings the authentication, so
 a project with `data` alone has no auth model. A module sets values in the other JSON files of the project with its
 `jsonFiles` (the
 `package.json` scripts of `data` and the `allowScripts` of its SQLite adapter on Node, the Jest e2e `globalSetup` and
@@ -888,6 +888,7 @@ project, so both apply the same templates. `@appweaver/cli` depends on `@appweav
 | `scaffold/project-files.ts`         | `ProjectFiles`, staging the writes and deletions until `commit` (dry runs print them)                                                                    |
 | `scaffold/compose-util.ts`          | Adds and removes the Redis service of `docker-compose.yml` with the `yaml` document API                                                                  |
 | `scaffold/chart-util.ts`            | `chartState`, what a set of modules puts into `chart/values.yaml`, and `syncChartValues`, moving the file from one state to another                      |
+| `scaffold/release-config.ts`        | The release platforms: the plugin and the pipeline file of each, the semantic-release versions, the guidelines section and the next steps               |
 | `templates/base/`                   | The minimal core application every module is added to                                                                                                    |
 | `templates/modules/<name>/`         | The files of a module, deleted when it is removed                                                                                                        |
 | `templates/modules/<a>+<b>/`        | The files of two modules enabled together (`mailer+templates`, `sms+templates` and `web+templates` hold the account templates and the hosted auth pages) |
@@ -944,6 +945,20 @@ project, each module alone, the two modules of each integration, the groups shar
 Docker files, the keys of `.env`) and every module. A new module is covered alone and with every other one, and a new
 integration is added to the list. Keep any new module or integration reversible: removal deletes its files and
 restores the config and packages.
+
+The `release` module is `.releaserc.yml` (its marker) and the pipeline running it, on the platform of
+`ProjectContext.releasePlatform` (`--release-platform`, `github` by default), which `loadProject` reads back from the
+plugin publishing the releases in `.releaserc.yml`. The pipeline files (`releasePipelineFiles`) are written and removed
+for their platform only, like the files of a single database, and the config file differs by the `RELEASE_RUNNER` and
+`RELEASE_PLUGIN` variables of `releaseVariables`. The image is `$RELEASE_IMAGE`, set by each pipeline, so the config
+names no platform variable. semantic-release runs with `npx` at the major versions of `releasePackages`, which the
+pipeline templates repeat (a test compares them), tested together on a GitLab project: bump them together. The
+integration of the module alone adds the "Commits and releases" section (`releaseGuidelines`) to the first of
+`AGENTS.md` and `CLAUDE.md` the project has, and `create.ts` appends the same text to the guidelines file it writes
+after the modules. The `docker` module carries what a release needs but does not depend on it: the `APP_VERSION` build
+argument of the Dockerfiles (an empty one falls back to the `version` of `package.json`) and `.gitattributes`. A
+scaffolded file a project shares with its own content (`keptWhenChanged`: `.gitattributes`, `.gitlab-ci.yml`) is kept
+with a warning when it was changed, like the changed source files.
 
 Templates and localization are scaffolded independently. Without `locales`, every `{{t "key"}}` of the scaffolded
 templates is replaced with the English message of the key in `templates/translations/en.json`, using

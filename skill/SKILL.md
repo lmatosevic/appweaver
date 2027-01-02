@@ -46,6 +46,9 @@ The basic file structure of the Appweaver project:
 - `Dockerfile` - the dockerfile used for building a docker image for deploying the application (`docker` module)
 - `chart/` - the Helm chart deploying that image to Kubernetes, its `values.yaml` holding what a deployment sets
   (`kubernetes` module, see [patterns](./references/patterns.md#kubernetes))
+- `.releaserc.yml` - the semantic-release configuration releasing the versioned Docker images from the conventional
+  commit messages, which every commit of such a project follows (`release` module, see
+  [patterns](./references/patterns.md#releases))
 - `tsconfig.json` - TypeScript 6.0 with `strict`, so `noImplicitAny` is on: type every parameter, and an object built
   key by key as `Record<string, unknown>`
 

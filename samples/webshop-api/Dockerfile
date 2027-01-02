@@ -26,6 +26,10 @@ FROM node:24.22.1-alpine AS deploy
 # Run in the production environment unless the container sets NODE_ENV itself
 ENV NODE_ENV=prod
 
+# The version the image is released as (--build-arg APP_VERSION=1.2.3), the one of package.json when not set
+ARG APP_VERSION
+ENV APP_VERSION=${APP_VERSION}
+
 # Create app directory
 WORKDIR /usr/app
 

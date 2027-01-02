@@ -76,6 +76,7 @@ npm run dev
 | `--host <host>`          | Hostname or IP address the server of `web` binds to                               | `0.0.0.0`    |
 | `--port <port>`          | Port number the server of `web` listens on                                        | `5000`       |
 | `--runtime <name>`       | `node`, `bun`, the runtime of the application                                     | detected     |
+| `--release-platform <name>` | `github`, `gitlab`, `none`, the pipeline of `release`                          | `github`     |
 | `--yaml`                 | Write the config as `appweaver.yml` instead of `appweaver.json`                   | JSON         |
 | `--agent <agent>`        | `claude`, `codex`, `junie`, `cursor`, `copilot`, `opencode`, `kiro`, `pi`, `none` | `claude`     |
 | `--no-install`           | Skip the installation of the dependencies                                         | installs     |
@@ -113,8 +114,9 @@ refused). A module installs its packages, and a module required by an added one 
 | `realtime`       | `@appweaver/realtime`, requires `web`, on the Redis pub/sub with `redis`                                          | no WebSocket or SSE connections             |
 | `ai`             | `@appweaver/ai`, `@appweaver/openai`, a local Ollama endpoint, the `mock` model in test                           | no AI models                                |
 | `mcp`            | `@appweaver/mcp`, requires `web`                                                                                  | no MCP server                               |
-| `docker`         | `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `start.sh`                                                   | no Docker files                             |
+| `docker`         | `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `start.sh`, `.gitattributes`                                 | no Docker files                             |
 | `kubernetes`     | The Helm chart of the project in `chart/`, requires `docker`, with the parts of the enabled modules               | no Kubernetes deployment                    |
+| `release`        | `.releaserc.yml` and the GitHub or GitLab pipeline of semantic-release, requires `docker`, versioned Docker images | versions and images released by hand        |
 
 The modules of an existing project are managed with the `weaver` CLI, from the same templates, each change
 reversible:

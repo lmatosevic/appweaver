@@ -1,6 +1,11 @@
 import { getDatabaseAdapter, getDatabaseUrl } from './database-config';
 import { packageOverrides } from './package-versions';
 import {
+  defaultReleasePlatform,
+  releaseConfigFile,
+  releaseNextSteps
+} from './release-config';
+import {
   moduleNames,
   ModuleName,
   ProjectContext,
@@ -404,6 +409,18 @@ export const modules: Record<ModuleName, ModuleDefinition> = {
     nextSteps: ({ name }) => [
       `Build the image and push it to a registry of the cluster, set image.repository, the hosts and the secrets of chart/values.yaml in a values file of the deployment, then run "helm upgrade --install ${name} ./chart -f <values-file>".`
     ]
+  },
+  release: {
+    name: 'release',
+    description:
+      'Releases by semantic-release: .releaserc.yml working out the version from the conventional commits, pushing the Docker image of it and tagging the commit, with the pipeline of the release platform (GitHub Actions, GitLab CI, or none)',
+    packages: [],
+    requires: ['docker'],
+    enabledConfig: () => [],
+    disabledConfig: [],
+    marker: releaseConfigFile,
+    nextSteps: ({ releasePlatform }) =>
+      releaseNextSteps(releasePlatform ?? defaultReleasePlatform)
   }
 };
 
